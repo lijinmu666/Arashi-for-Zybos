@@ -5,8 +5,6 @@ import android.os.Build;
 import android.os.Bundle;
 import com.lijinmu.arashi.R;
 import android.view.WindowInsetsController;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import androidx.activity.ComponentActivity;
 
 public abstract class BasePage extends ComponentActivity {
@@ -30,15 +28,10 @@ public abstract class BasePage extends ComponentActivity {
         getWindow().setNavigationBarColor(android.graphics.Color.TRANSPARENT);
         getWindow().setStatusBarContrastEnforced(false);
         getWindow().setNavigationBarContrastEnforced(false);
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
-        scroll.setBackgroundColor(Ui.background(this));
-        LinearLayout content = Ui.column(this);
-        content.setPadding(Ui.dp(this, 20), Ui.dp(this, 16), Ui.dp(this, 20), Ui.dp(this, 32));
-        scroll.addView(content);
-        setContentView(scroll);
-        
+        // Compose installs the actual content. Main only needs a themed background
+        // while its asynchronous device check is running.
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Ui.background(this)));
+
         try {
             WindowInsetsController controller = getWindow().getDecorView().getWindowInsetsController();
             if (controller != null) controller.setSystemBarsAppearance(Ui.dark(this) ? 0

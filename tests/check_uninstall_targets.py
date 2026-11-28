@@ -63,7 +63,8 @@ stubs.update({
  public void putLong(String k,long v){put(k,v);} public void putString(String k,String v){put(k,v);}
 }''',
 'android/os/ResultReceiver.java': '''package android.os; public class ResultReceiver {public ResultReceiver(Object h){} protected void onReceiveResult(int c,Bundle b){}}''',
-'android/os/SystemClock.java': '''package android.os; public class SystemClock {public static long elapsedRealtime(){return 0;}}''',
+'android/os/Looper.java': '''package android.os; public class Looper {public static boolean mainThread;private static final Looper MAIN=new Looper();public static Looper getMainLooper(){return MAIN;}public static Looper myLooper(){return mainThread?MAIN:null;}}''',
+'android/os/SystemClock.java': '''package android.os; public class SystemClock {public static long now;public static long elapsedRealtime(){return now;}}''',
 'android/util/Log.java': '''package android.util; public class Log {
  public static int i(String t,String m){return 0;} public static int w(String t,String m){return 0;} public static int w(String t,String m,Throwable e){return 0;}
 }''',

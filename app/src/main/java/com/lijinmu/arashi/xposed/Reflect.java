@@ -3,11 +3,12 @@ package com.lijinmu.arashi.xposed;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class Reflect {
 
-private static final ConcurrentHashMap<String, Holder> FIELD_CACHE = new ConcurrentHashMap<>();
+private static final ConcurrentHashMap<Class<?>, ConcurrentHashMap<String, Holder>> FIELD_CACHE = new ConcurrentHashMap<>();
 
 private static final class Holder {
         final Field field;
@@ -84,8 +85,10 @@ private static Field lookupField(Class<?> clazz, String name) {
         if (clazz == null || name == null) {
             return null;
         }
-        String key = clazz.getName() + '#' + name;
-        Holder holder = FIELD_CACHE.computeIfAbsent(key, k -> {
+        // Class identity includes the defining loader; names alone collide across loaders.
+        ConcurrentHashMap<String, Holder> fields = FIELD_CACHE.computeIfAbsent(
+                clazz, ignored -> new ConcurrentHashMap<>());
+        Holder holder = fields.computeIfAbsent(name, k -> {
             for (Class<?> c = clazz; c != null; c = c.getSuperclass()) {
                 try {
                     Field f = c.getDeclaredField(name);
@@ -149,7 +152,7 @@ public static Object defaultReturnValue(Class<?> returnType) {
         if (instance == null) {
             return null;
         }
-        Method m = findMethodByArgs(instance.getClass(), name, args);
+        Method m = findMethodByArgs(instance.getClass(), name, args, false);
         if (m == null) {
             throw new NoSuchMethodException(name);
         }
@@ -159,7 +162,7 @@ public static Object defaultReturnValue(Class<?> returnType) {
 
 public static Object callStaticMethod(Class<?> clazz, String name, Object... args)
             throws Exception {
-        Method m = findMethodByArgs(clazz, name, args);
+        Method m = findMethodByArgs(clazz, name, args, true);
         if (m == null) {
             throw new NoSuchMethodException(name);
         }
@@ -167,17 +170,61 @@ public static Object callStaticMethod(Class<?> clazz, String name, Object... arg
         return m.invoke(null, args);
     }
 
-    private static Method findMethodByArgs(Class<?> clazz, String name, Object[] args) {
-        int n = args == null ? 0 : args.length;
-        Class<?> c = clazz;
-        while (c != null) {
-            for (Method m : c.getDeclaredMethods()) {
-                if (m.getName().equals(name) && m.getParameterTypes().length == n) {
-                    return m;
+    private static Method findMethodByArgs(Class<?> clazz, String name, Object[] args, boolean isStatic) {
+        int count = args == null ? 0 : args.length;
+        Method best = null;
+        int bestScore = Integer.MAX_VALUE;
+        for (Class<?> owner = clazz; owner != null; owner = owner.getSuperclass()) {
+            for (Method method : owner.getDeclaredMethods()) {
+                Class<?>[] parameters = method.getParameterTypes();
+                if (!method.getName().equals(name) || parameters.length != count
+                        || Modifier.isStatic(method.getModifiers()) != isStatic) continue;
+                int score = 0;
+                for (int i = 0; i < count; i++) {
+                    int match = argumentScore(parameters[i], args[i]);
+                    if (match < 0) { score = Integer.MAX_VALUE; break; }
+                    score += match;
+                }
+                if (score < bestScore || (score == bestScore && best != null
+                        && moreSpecific(parameters, best.getParameterTypes()))) {
+                    best = method;
+                    bestScore = score;
                 }
             }
-            c = c.getSuperclass();
         }
-        return null;
+        return best;
+    }
+
+    private static int argumentScore(Class<?> type, Object value) {
+        if (value == null) return type.isPrimitive() ? -1 : 10;
+        Class<?> actual = value.getClass();
+        if (actual == type) return 0;
+        if (!type.isPrimitive()) return type.isAssignableFrom(actual) ? 5 : -1;
+        if (type == boolean.class) return actual == Boolean.class ? 1 : -1;
+        if (type == char.class) return actual == Character.class ? 1 : -1;
+        // Method.invoke permits unboxing followed by primitive widening, never narrowing.
+        String targets;
+        if (actual == Byte.class) targets = "BSIJFD";
+        else if (actual == Short.class) targets = "SIJFD";
+        else if (actual == Character.class) targets = "CIJFD";
+        else if (actual == Integer.class) targets = "IJFD";
+        else if (actual == Long.class) targets = "JFD";
+        else if (actual == Float.class) targets = "FD";
+        else if (actual == Double.class) targets = "D";
+        else return -1;
+        char code = type == byte.class ? 'B' : type == short.class ? 'S' : type == int.class ? 'I'
+                : type == long.class ? 'J' : type == float.class ? 'F' : type == double.class ? 'D' : '?';
+        int distance = targets.indexOf(code);
+        return distance < 0 ? -1 : 1 + distance;
+    }
+
+    private static boolean moreSpecific(Class<?>[] candidate, Class<?>[] current) {
+        boolean strict = false;
+        for (int i = 0; i < candidate.length; i++) {
+            if (candidate[i] == current[i]) continue;
+            if (!current[i].isAssignableFrom(candidate[i])) return false;
+            strict = true;
+        }
+        return strict;
     }
 }

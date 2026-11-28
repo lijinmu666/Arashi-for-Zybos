@@ -3,7 +3,6 @@ package com.lijinmu.arashi.settings;
 import com.lijinmu.arashi.ui.BasePage;
 import com.lijinmu.arashi.ui.MiuixPages;
 
-import android.content.Context;
 import android.content.SharedPreferences;
 import com.lijinmu.arashi.xposed.HookConfig;
 

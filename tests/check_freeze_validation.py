@@ -31,9 +31,9 @@ stubs['android/content/Intent.java'] = '''package android.content; public class 
 stubs['android/os/ResultReceiver.java'] = '''package android.os; public class ResultReceiver {
  public ResultReceiver(Object h){}protected void onReceiveResult(int c,Bundle b){}public void send(int c,Bundle b){onReceiveResult(c,b);}
 }'''
-stubs['android/content/Context.java'] = stubs['android/content/Context.java'].replace('public int prompts;', 'public int prompts;public int response=1;public Intent prompt;').replace(
+stubs['android/content/Context.java'] = stubs['android/content/Context.java'].replace('public int prompts;', 'public int prompts;public int response=1,secondResponse=-1;public long responseDelay;public Intent prompt;').replace(
  'prompts++;throw new AssertionError("Unexpected prompt");',
- 'prompts++;prompt=i;((android.os.ResultReceiver)i.get("decision_receiver")).send(response,new android.os.Bundle());')
+ 'prompts++;prompt=i;android.os.SystemClock.now+=responseDelay;((android.os.ResultReceiver)i.get("decision_receiver")).send(response,new android.os.Bundle());if(secondResponse>=0)((android.os.ResultReceiver)i.get("decision_receiver")).send(secondResponse,new android.os.Bundle());')
 stubs['com/lijinmu/arashi/uninstall/UninstallScreenState.java'] = stubs['com/lijinmu/arashi/uninstall/UninstallScreenState.java'].replace(
  'return true;', 'return off;').replace('public static boolean isScreenOff', 'public static boolean off;public static boolean isScreenOff')
 stubs['com/android/server/pm/PackageManagerService.java'] = '''package com.android.server.pm; public class PackageManagerService {
@@ -203,6 +203,13 @@ public class Check {
   list(UninstallConfig.BLOCKED_TARGETS);list(UninstallConfig.WHITELIST);
   c.resolver.policy.putBoolean(UninstallConfig.WHITELIST_ONLY,true);single(3,null,false,false);reason("非白名单拒绝");
   c.resolver.policy.putBoolean(UninstallConfig.WHITELIST_ONLY,false);
+  int prompts=c.prompts;
+  android.os.Looper.mainThread=true;single(2,null,false,false);reason("系统主线程无法等待确认");check(c.prompts==prompts);
+  list(UninstallConfig.WHITELIST,"uid:2000");single(2,null,true,false);reason("白名单");
+  list(UninstallConfig.WHITELIST);android.os.Looper.mainThread=false;
+  c.response=1;c.responseDelay=10000;single(2,null,false,false);reason("超时默认拒绝");
+  c.responseDelay=0;c.response=0;c.secondResponse=1;single(2,null,false,false);reason("弹窗拒绝");
+  c.response=1;c.secondResponse=0;single(2,null,true,false);reason("弹窗允许");c.secondResponse=-1;
   c.response=0;single(2,null,false,false);reason("弹窗拒绝");check("freeze".equals(c.prompt.get("operation")));
   c.response=1;single(2,null,true,false);reason("弹窗允许");
   c.response=2;single(2,null,false,false);reason("超时默认拒绝");

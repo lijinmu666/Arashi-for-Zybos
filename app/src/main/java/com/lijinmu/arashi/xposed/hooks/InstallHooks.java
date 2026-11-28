@@ -25,8 +25,6 @@ public final class InstallHooks {
 
     private static final String TAG = "[Arashi-Install]";
 
-    private static volatile Object zybServiceInstance;
-
     private InstallHooks() {
     }
 
@@ -338,11 +336,11 @@ hookZybosServiceCtor(mod, cl);
             for (Constructor<?> ctor : Reflect.getDeclaredConstructors(clz)) {
                 mod.hook(ctor).intercept(chain -> {
                     Object result = chain.proceed();
-                    zybServiceInstance = chain.getThisObject();
+                    Object instance = chain.getThisObject();
                     if (ConfigManager.isEnabled(HookConfig.KEY_CLEAR_BLACKLIST)) {
-                        clearListField(zybServiceInstance, "allowClassList");
-                        clearListField(zybServiceInstance, "disallowClassList");
-                        clearListField(zybServiceInstance, "disallowPackageList");
+                        clearListField(instance, "allowClassList");
+                        clearListField(instance, "disallowClassList");
+                        clearListField(instance, "disallowPackageList");
                         Log.i(TAG, "ZybosSysApiService disallow lists cleared");
                     }
                     return result;

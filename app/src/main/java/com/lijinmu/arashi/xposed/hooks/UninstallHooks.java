@@ -9,6 +9,7 @@ import android.content.pm.VersionedPackage;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.ResultReceiver;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 
@@ -872,16 +873,22 @@ public final class UninstallHooks {
         if (UninstallScreenState.isScreenOff(context)) {
             return new Decision(false, UninstallScreenState.SCREEN_OFF_REASON);
         }
+        // System boot and handler work must never wait for an Activity on this same thread.
+        if (Looper.myLooper() != null && Looper.myLooper() == Looper.getMainLooper()) {
+            return new Decision(false, "系统主线程无法等待确认");
+        }
         if (!PROMPT_SLOT.tryAcquire()) {
             Log.w(TAG, "Another package operation confirmation is pending");
             return new Decision(false, "已有待确认请求");
         }
         CountDownLatch decided = new CountDownLatch(1);
         AtomicInteger response = new AtomicInteger(-1);
+        long deadline = SystemClock.elapsedRealtime() + seconds * 1000L;
         ResultReceiver receiver = new ResultReceiver(null) {
             @Override protected void onReceiveResult(int resultCode, Bundle resultData) {
-                response.set(resultCode);
-                decided.countDown();
+                int result = resultCode == 1 && SystemClock.elapsedRealtime() >= deadline ? 2 : resultCode;
+                // A recreated/dismissed Activity must not overwrite the first decision.
+                if (response.compareAndSet(-1, result)) decided.countDown();
             }
         };
         Intent prompt = new Intent();
@@ -893,7 +900,7 @@ public final class UninstallHooks {
         prompt.putExtra(UninstallConfig.OPERATION, operation);
         prompt.putExtra("caller_uid", uid);
         prompt.putExtra("caller_packages", packages == null ? new String[0] : packages);
-        prompt.putExtra("deadline_elapsed", SystemClock.elapsedRealtime() + seconds * 1000L);
+        prompt.putExtra("deadline_elapsed", deadline);
         prompt.putExtra("decision_receiver", receiver);
         try {
             long identity = Binder.clearCallingIdentity();
@@ -902,7 +909,8 @@ public final class UninstallHooks {
             } finally {
                 Binder.restoreCallingIdentity(identity);
             }
-            boolean finished = decided.await(seconds, TimeUnit.SECONDS);
+            long remaining = Math.max(0, deadline - SystemClock.elapsedRealtime());
+            boolean finished = decided.await(remaining, TimeUnit.MILLISECONDS);
             if (!finished) {
                 Log.w(TAG, "Confirmation timed out uid=" + uid + " target=" + target);
                 return new Decision(false, "超时默认拒绝");

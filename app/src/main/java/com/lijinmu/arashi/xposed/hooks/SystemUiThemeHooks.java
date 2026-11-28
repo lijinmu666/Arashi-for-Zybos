@@ -13,8 +13,6 @@ import android.widget.ImageView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
-import com.lijinmu.arashi.xposed.ConfigManager;
-import com.lijinmu.arashi.xposed.HookConfig;
 import com.lijinmu.arashi.xposed.Reflect;
 import com.lijinmu.arashi.xposed.SystemUiThemeColors;
 import io.github.libxposed.api.XposedModule;

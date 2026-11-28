@@ -225,23 +225,11 @@ if (!isSystemServer && cached == null) {
 
     private static Bundle callProvider(ContentResolver resolver) {
         try {
-            Bundle result = resolver.call(SettingsProvider.URI,
+            return resolver.call(SettingsProvider.URI,
                     SettingsProvider.METHOD_GET_ALL, isSystemServer ? "system_server" : null, null);
-            if (result != null) {
-                return result;
-            }
         } catch (Throwable ignored) {
+            return null;
         }
-        try {
-            Bundle result = resolver.call(
-                    android.net.Uri.parse("content://" + SettingsProvider.AUTHORITY),
-                    SettingsProvider.METHOD_GET_ALL, isSystemServer ? "system_server" : null, null);
-            if (result != null) {
-                return result;
-            }
-        } catch (Throwable ignored) {
-        }
-        return null;
     }
 
     private static Context getContext() {

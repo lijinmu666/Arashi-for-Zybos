@@ -157,7 +157,6 @@ object MiuixPages {
         val title: String,
         val body: String,
         val buttonLabel: String = "知道了",
-        val loading: Boolean = false,
         val feedback: Boolean = false,
         val id: Long = System.nanoTime(),
     )
@@ -197,10 +196,6 @@ object MiuixPages {
 
     @JvmStatic fun showDetails(a: Activity, title: String, body: String) {
         a.runOnUiThread { messageState(a).value = Message(title, body) }
-    }
-
-    @JvmStatic fun showProgress(a: Activity, title: String, detail: String) {
-        a.runOnUiThread { messageState(a).value = Message(title, detail, loading = true) }
     }
 
     @JvmStatic fun showSignatureWarning(a: Activity) {
@@ -369,11 +364,6 @@ object MiuixPages {
             summary = displayed?.body,
             onDismissRequest = { message.value = null },
         ) {
-            if (displayed?.loading == true) {
-                Box(Modifier.fillMaxWidth().padding(bottom = 16.dp), contentAlignment = Alignment.Center) {
-                    LoadingIndicator(displayed.title)
-                }
-            }
             TextButton(
                 displayed?.buttonLabel ?: "知道了",
                 { message.value = null },
