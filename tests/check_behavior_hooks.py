@@ -43,6 +43,7 @@ Interceptor i=hooks.get(e); return i==null?p.run():i.run(new Chain(o,a,p));
     'com/android/server/adb/AdbService.java': '''package com.android.server.adb;
 public class AdbService {
 public boolean shouldDisableWifiAdb() {return true;}
+public boolean isAdbWifiSupported() {return false;}
 public void systemReady() {}
 private void setAdbEnabled(boolean e, byte t) {}
 }''',
@@ -75,9 +76,15 @@ private void registerZybEnforcedDisabledObserver() {}
 private void refreshZybEnforcedDisabledPackages() {}
 public void systemReady() {}
 private void setEnabledSetting() {}
+private void setEnabledSettings() {}
+private void setEnabledSettingInternalLocked() {}
 private void updateSettingsInternalLI() {}
 private void markPackageUninstalledForUserLPw() {}
 }''',
+    'com/android/server/pm/InstallPackageHelper.java': '''package com.android.server.pm;
+public class InstallPackageHelper { private void updateSettingsInternalLI() {} }''',
+    'com/android/server/pm/DeletePackageHelper.java': '''package com.android.server.pm;
+public class DeletePackageHelper { private void markPackageUninstalledForUserLPw() {} }''',
     'BehaviorHooksCheck.java': '''import com.lijinmu.arashi.xposed.*;
 import com.lijinmu.arashi.xposed.hooks.BehaviorHooks;
 import com.android.server.adb.AdbService;
@@ -197,6 +204,11 @@ for (String operation : new String[]{"enable","default-state","install","uninsta
 }
 // Android's administrator protections and actual enabled state are never rewritten.
 check(!m.hooks.containsKey(policy.getMethod("isPackageStateProtected",int.class,String.class)));
+check(m.deoptimized.contains(pms.getDeclaredMethod("setEnabledSettings")));
+check(m.deoptimized.contains(pms.getDeclaredMethod("setEnabledSettingInternalLocked")));
+check(m.deoptimized.contains(Class.forName("com.android.server.pm.InstallPackageHelper").getDeclaredMethod("updateSettingsInternalLI")));
+check(m.deoptimized.contains(Class.forName("com.android.server.pm.DeletePackageHelper").getDeclaredMethod("markPackageUninstalledForUserLPw")));
+check(m.deoptimized.contains(AdbService.class.getDeclaredMethod("isAdbWifiSupported")));
 ConfigManager.enabled.remove(HookConfig.KEY_DISABLE_FORCED_FREEZE);
 m.call(setter,protectedApps,new Object[]{blocked},()->{protectedApps.setZybEnforcedDisabledPackages(blocked);return null;});
 check(protectedApps.isZybEnforcedDisabled("test.blocked"));

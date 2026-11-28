@@ -1,0 +1,1990 @@
+{
+  "7.10.0": {
+    "sha256": "7bc2aff795b74c70afa13596dfb7d2bbd6452e30d6ddc29508f21b026efa67c4",
+    "classes": {
+      "com.android.server.ZybosSysApiService": {
+        "fields": {
+          "allowClassList": "Ljava/util/ArrayList;",
+          "disallowClassList": "Ljava/util/ArrayList;",
+          "disallowPackageList": "Ljava/util/ArrayList;"
+        },
+        "methods": {
+          "-$$Nest$mhandleInstallEvent(Lcom/android/server/ZybosSysApiService;Landroid/content/Context;Landroid/content/Intent;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "handleInstallEvent(Landroid/content/Context;Landroid/content/Intent;)V": {
+            "flags": 17,
+            "code_units": 134
+          },
+          "isDisallowClass(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 81
+          },
+          "isDisallowInstallPackage()Z": {
+            "flags": 1,
+            "code_units": 10
+          },
+          "isDisallowPackage(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 46
+          },
+          "isDisallowUSB()Z": {
+            "flags": 1,
+            "code_units": 3
+          },
+          "isSilentInstallDisallow(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 24
+          },
+          "setClassListDisallow(Ljava/util/List;)V": {
+            "flags": 1,
+            "code_units": 40
+          },
+          "setPackageListDisallow(Ljava/util/List;)V": {
+            "flags": 1,
+            "code_units": 40
+          },
+          "silentUninstallApk(Ljava/lang/String;Z)V": {
+            "flags": 1,
+            "code_units": 32
+          },
+          "systemReady()V": {
+            "flags": 1,
+            "code_units": 9
+          }
+        },
+        "absent": [
+          "startPadMsWatchdog",
+          "ensurePadMsAlive"
+        ]
+      },
+      "com.android.server.ZybosSysApiService$3": {
+        "fields": {},
+        "methods": {
+          "run()V": {
+            "flags": 1,
+            "code_units": 34
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.adb.AdbService": {
+        "fields": {},
+        "methods": {
+          "-$$Nest$msetAdbEnabled(Lcom/android/server/adb/AdbService;ZB)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "isAdbWifiSupported()Z": {
+            "flags": 1,
+            "code_units": 42
+          },
+          "setAdbEnabled(ZB)V": {
+            "flags": 17,
+            "code_units": 158
+          },
+          "systemReady()V": {
+            "flags": 1,
+            "code_units": 85
+          }
+        },
+        "absent": [
+          "shouldDisableWifiAdb"
+        ]
+      },
+      "com.android.server.am.ActivityManagerService": {
+        "fields": {},
+        "methods": {
+          "clearApplicationUserData(Ljava/lang/String;ZLandroid/content/pm/IPackageDataObserver;I)Z": {
+            "flags": 1,
+            "code_units": 389
+          }
+        },
+        "absent": [
+          "deleteIllegalApps",
+          "mZybMustDeletedApps"
+        ]
+      },
+      "com.android.server.am.ActivityManagerService$LocalService": {
+        "fields": {},
+        "methods": {
+          "zybForceStopPackage(Ljava/lang/String;I)V": {
+            "flags": 1,
+            "code_units": 29
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.ProtectedPackages": {
+        "fields": {},
+        "methods": {},
+        "absent": [
+          "isZybEnforcedDisabled",
+          "setZybEnforcedDisabledPackages",
+          "mZybEnforcedDisabledPackages"
+        ]
+      },
+      "com.android.server.pm.PackageManagerService": {
+        "fields": {
+          "mProtectedPackages": "Lcom/android/server/pm/ProtectedPackages;"
+        },
+        "methods": {
+          "-$$Nest$mclearApplicationUserDataLIF(Lcom/android/server/pm/PackageManagerService;Lcom/android/server/pm/Computer;Ljava/lang/String;I)Z": {
+            "flags": 4169,
+            "code_units": 5
+          },
+          "-$$Nest$msetEnabledSettings(Lcom/android/server/pm/PackageManagerService;Ljava/util/List;ILjava/lang/String;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "deleteExistingPackageAsUser(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;I)V": {
+            "flags": 1,
+            "code_units": 6
+          },
+          "deletePackageVersioned(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;II)V": {
+            "flags": 1,
+            "code_units": 11
+          },
+          "setEnabledSettingInternalLocked(Lcom/android/server/pm/Computer;Lcom/android/server/pm/PackageSetting;Landroid/content/pm/PackageManager$ComponentEnabledSetting;ILjava/lang/String;)Z": {
+            "flags": 17,
+            "code_units": 131
+          },
+          "setEnabledSettings(Ljava/util/List;ILjava/lang/String;)V": {
+            "flags": 17,
+            "code_units": 1303
+          }
+        },
+        "absent": [
+          "mZybBlacklistApp",
+          "registerZybEnforcedDisabledObserver",
+          "refreshZybEnforcedDisabledPackages",
+          "setEnabledSetting",
+          "updateSettingsInternalLI",
+          "markPackageUninstalledForUserLPw",
+          "setApplicationEnabledSetting",
+          "deletePackageVersionedInternal",
+          "deletePackageAsUser",
+          "setApplicationHiddenSettingAsUser",
+          "setPackagesSuspendedAsUser",
+          "clearApplicationUserData"
+        ]
+      },
+      "com.android.server.pm.PackageManagerService$IPackageManagerImpl": {
+        "fields": {},
+        "methods": {
+          "clearApplicationUserData(Ljava/lang/String;Landroid/content/pm/IPackageDataObserver;I)V": {
+            "flags": 1,
+            "code_units": 97
+          },
+          "setApplicationEnabledSetting(Ljava/lang/String;IIILjava/lang/String;)V": {
+            "flags": 1,
+            "code_units": 36
+          },
+          "setApplicationHiddenSettingAsUser(Ljava/lang/String;ZI)Z": {
+            "flags": 1,
+            "code_units": 353
+          },
+          "setComponentEnabledSetting(Landroid/content/ComponentName;IIILjava/lang/String;)V": {
+            "flags": 1,
+            "code_units": 36
+          },
+          "setComponentEnabledSettings(Ljava/util/List;ILjava/lang/String;)V": {
+            "flags": 1,
+            "code_units": 43
+          },
+          "setPackagesSuspendedAsUser([Ljava/lang/String;ZLandroid/os/PersistableBundle;Landroid/os/PersistableBundle;Landroid/content/pm/SuspendDialogInfo;Ljava/lang/String;I)[Ljava/lang/String;": {
+            "flags": 1,
+            "code_units": 47
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.InstallPackageHelper": {
+        "fields": {
+          "mZybBlacklistApp": "Landroid/util/ArraySet;"
+        },
+        "methods": {
+          "updateSettingsInternalLI(Lcom/android/server/pm/pkg/AndroidPackage;[ILcom/android/server/pm/InstallRequest;)V": {
+            "flags": 17,
+            "code_units": 830
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.DeletePackageHelper": {
+        "fields": {},
+        "methods": {
+          "deletePackageVersionedInternal(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;IIZ)V": {
+            "flags": 1,
+            "code_units": 357
+          },
+          "markPackageUninstalledForUserLPw(Lcom/android/server/pm/PackageSetting;Landroid/os/UserHandle;)V": {
+            "flags": 17,
+            "code_units": 117
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageInstallerService": {
+        "fields": {},
+        "methods": {
+          "createSessionInternal(Landroid/content/pm/PackageInstaller$SessionParams;Ljava/lang/String;Ljava/lang/String;I)I": {
+            "flags": 17,
+            "code_units": 1180
+          },
+          "uninstall(Landroid/content/pm/VersionedPackage;Ljava/lang/String;ILandroid/content/IntentSender;I)V": {
+            "flags": 1,
+            "code_units": 185
+          }
+        },
+        "absent": [
+          "enforceZybInstallerAllowed"
+        ]
+      },
+      "com.android.server.pm.PackageInstallerService$PackageDeleteObserverAdapter": {
+        "fields": {
+          "mPackageName": "Ljava/lang/String;"
+        },
+        "methods": {
+          "<init>(Landroid/content/Context;Landroid/content/IntentSender;Ljava/lang/String;ZI)V": {
+            "flags": 65537,
+            "code_units": 26
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageInstallerSession": {
+        "fields": {},
+        "methods": {
+          "-$$Nest$mhandleInstall(Lcom/android/server/pm/PackageInstallerSession;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "getInstallerPackageName()Ljava/lang/String;": {
+            "flags": 1,
+            "code_units": 7
+          },
+          "getInstallerUid()I": {
+            "flags": 1,
+            "code_units": 10
+          },
+          "handleInstall()V": {
+            "flags": 17,
+            "code_units": 104
+          }
+        },
+        "absent": [
+          "isZybInstallerPrivileged"
+        ]
+      },
+      "com.android.server.pm.PackageManagerShellCommand": {
+        "fields": {},
+        "methods": {
+          "doAbandonSession(IZ)I": {
+            "flags": 17,
+            "code_units": 43
+          },
+          "doCommitSession(IZ)I": {
+            "flags": 17,
+            "code_units": 160
+          },
+          "doCreateSession(Landroid/content/pm/PackageInstaller$SessionParams;Ljava/lang/String;I)I": {
+            "flags": 17,
+            "code_units": 28
+          },
+          "doWriteSplit(ILjava/lang/String;JLjava/lang/String;Z)I": {
+            "flags": 17,
+            "code_units": 213
+          },
+          "onCommand(Ljava/lang/String;)I": {
+            "flags": 1,
+            "code_units": 1824
+          },
+          "runIncrementalInstall()I": {
+            "flags": 17,
+            "code_units": 24
+          },
+          "runInstall()I": {
+            "flags": 17,
+            "code_units": 11
+          },
+          "runInstallCommit()I": {
+            "flags": 17,
+            "code_units": 105
+          },
+          "runInstallCreate()I": {
+            "flags": 17,
+            "code_units": 47
+          },
+          "runStreamingInstall()I": {
+            "flags": 17,
+            "code_units": 24
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wallpaper.ZybWallpaperInjector": {
+        "fields": {},
+        "methods": {
+          "allowedSetWallpaper(Ljava/lang/String;)Z": {
+            "flags": 9,
+            "code_units": 29
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wallpaper.WallpaperManagerService": {
+        "fields": {},
+        "methods": {
+          "-$$Nest$mclearWallpaperComponentLocked(Lcom/android/server/wallpaper/WallpaperManagerService;Lcom/android/server/wallpaper/WallpaperData;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "clearWallpaper(Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 86
+          },
+          "isSetWallpaperAllowed(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 83
+          },
+          "setWallpaper(Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Rect;ZLandroid/os/Bundle;ILandroid/app/IWallpaperManagerCallback;I)Landroid/os/ParcelFileDescriptor;": {
+            "flags": 1,
+            "code_units": 245
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;)V": {
+            "flags": 1,
+            "code_units": 11
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 12
+          },
+          "setWallpaperComponentChecked(Landroid/content/ComponentName;Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 16
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.ActivityTaskManagerService": {
+        "fields": {},
+        "methods": {
+          "-$$Nest$mstartActivityAsUser(Lcom/android/server/wm/ActivityTaskManagerService;Landroid/app/IApplicationThread;Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;Ljava/lang/String;Landroid/os/IBinder;Ljava/lang/String;IILandroid/app/ProfilerInfo;Landroid/os/Bundle;IZ)I": {
+            "flags": 4169,
+            "code_units": 5
+          },
+          "isDisabledDetailApp(Ljava/lang/String;Landroid/content/Intent;)Z": {
+            "flags": 17,
+            "code_units": 214
+          },
+          "startActivityAsUser(Landroid/app/IApplicationThread;Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;Ljava/lang/String;Landroid/os/IBinder;Ljava/lang/String;IILandroid/app/ProfilerInfo;Landroid/os/Bundle;I)I": {
+            "flags": 1,
+            "code_units": 30
+          },
+          "startActivityAsUser(Landroid/app/IApplicationThread;Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;Ljava/lang/String;Landroid/os/IBinder;Ljava/lang/String;IILandroid/app/ProfilerInfo;Landroid/os/Bundle;IZ)I": {
+            "flags": 17,
+            "code_units": 223
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.WindowManagerService": {
+        "fields": {
+          "mBootAnimationStopped": "Z",
+          "mDelayedExitAnimation": "Z",
+          "mDisplayEnabled": "Z",
+          "mGlobalLock": "Lcom/android/server/wm/WindowManagerGlobalLock;",
+          "mH": "Lcom/android/server/wm/WindowManagerService$H;",
+          "mSystemBooted": "Z"
+        },
+        "methods": {
+          "-$$Nest$mperformEnableScreen(Lcom/android/server/wm/WindowManagerService;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "performEnableScreen()V": {
+            "flags": 17,
+            "code_units": 384
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.WindowManagerService$H": {
+        "fields": {},
+        "methods": {
+          "handleMessage(Landroid/os/Message;)V": {
+            "flags": 1,
+            "code_units": 1156
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.statusbar.StatusBarManagerService": {
+        "fields": {},
+        "methods": {
+          "disableLocked(IIILandroid/os/IBinder;Ljava/lang/String;I)V": {
+            "flags": 17,
+            "code_units": 56
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.PhoneWindowManager": {
+        "fields": {},
+        "methods": {
+          "isUserSetupComplete()Z": {
+            "flags": 1,
+            "code_units": 38
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.GlobalActions": {
+        "fields": {
+          "mGlobalActionsAvailable": "Z",
+          "mHandler": "Landroid/os/Handler;",
+          "mShowTimeout": "Ljava/lang/Runnable;"
+        },
+        "methods": {
+          "-$$Nest$mensureLegacyCreated(Lcom/android/server/policy/GlobalActions;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "ensureLegacyCreated()V": {
+            "flags": 17,
+            "code_units": 22
+          },
+          "showDialog(ZZ)V": {
+            "flags": 1,
+            "code_units": 50
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.LegacyGlobalActions": {
+        "fields": {},
+        "methods": {
+          "showDialog(ZZ)V": {
+            "flags": 1,
+            "code_units": 25
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.om.OverlayManagerSettings": {
+        "fields": {
+          "mItems": "Ljava/util/ArrayList;"
+        },
+        "methods": {
+          "persist(Ljava/io/OutputStream;)V": {
+            "flags": 1,
+            "code_units": 6
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.om.OverlayManagerSettings$SettingsItem": {
+        "fields": {
+          "mOverlay": "Landroid/content/om/OverlayIdentifier;"
+        },
+        "methods": {
+          "-$$Nest$fgetmOverlay(Lcom/android/server/om/OverlayManagerSettings$SettingsItem;)Landroid/content/om/OverlayIdentifier;": {
+            "flags": 4169,
+            "code_units": 3
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.UserManagerInternal": {
+        "fields": {},
+        "methods": {
+          "getUserIds()[I": {
+            "flags": 1025,
+            "code_units": 0
+          }
+        },
+        "absent": []
+      }
+    }
+  },
+  "7.13.0": {
+    "sha256": "d2eb29f306a53d3e8d9a64b19d8242102959c7a607ac54b0398c50dadaba9d18",
+    "classes": {
+      "com.android.server.ZybosSysApiService": {
+        "fields": {
+          "allowClassList": "Ljava/util/ArrayList;",
+          "disallowClassList": "Ljava/util/ArrayList;",
+          "disallowPackageList": "Ljava/util/ArrayList;"
+        },
+        "methods": {
+          "isDisallowClass(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 84
+          },
+          "isDisallowInstallPackage()Z": {
+            "flags": 1,
+            "code_units": 10
+          },
+          "isDisallowPackage(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 47
+          },
+          "isDisallowUSB()Z": {
+            "flags": 1,
+            "code_units": 3
+          },
+          "isSilentInstallDisallow(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 25
+          },
+          "setClassListDisallow(Ljava/util/List;)V": {
+            "flags": 1,
+            "code_units": 40
+          },
+          "setPackageListDisallow(Ljava/util/List;)V": {
+            "flags": 1,
+            "code_units": 40
+          },
+          "silentUninstallApk(Ljava/lang/String;Z)V": {
+            "flags": 1,
+            "code_units": 33
+          },
+          "systemReady()V": {
+            "flags": 0,
+            "code_units": 9
+          }
+        },
+        "absent": [
+          "handleInstallEvent",
+          "startPadMsWatchdog",
+          "ensurePadMsAlive"
+        ]
+      },
+      "com.android.server.ZybosSysApiService$3": {
+        "fields": {},
+        "methods": {},
+        "absent": [
+          "run"
+        ]
+      },
+      "com.android.server.adb.AdbService": {
+        "fields": {},
+        "methods": {
+          "setAdbEnabled(ZB)V": {
+            "flags": 2,
+            "code_units": 186
+          },
+          "shouldDisableWifiAdb()Z": {
+            "flags": 2,
+            "code_units": 72
+          },
+          "isAdbWifiSupported()Z": {
+            "flags": 1,
+            "code_units": 30
+          },
+          "systemReady()V": {
+            "flags": 1,
+            "code_units": 152
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.am.ActivityManagerService": {
+        "fields": {
+          "mZybMustDeletedApps": "Landroid/util/ArraySet;"
+        },
+        "methods": {
+          "deleteIllegalApps()V": {
+            "flags": 2,
+            "code_units": 658
+          },
+          "clearApplicationUserData(Ljava/lang/String;ZLandroid/content/pm/IPackageDataObserver;I)Z": {
+            "flags": 1,
+            "code_units": 433
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.am.ActivityManagerService$LocalService": {
+        "fields": {},
+        "methods": {
+          "zybForceStopPackage(Ljava/lang/String;I)V": {
+            "flags": 1,
+            "code_units": 6
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.ProtectedPackages": {
+        "fields": {},
+        "methods": {},
+        "absent": [
+          "isZybEnforcedDisabled",
+          "setZybEnforcedDisabledPackages",
+          "mZybEnforcedDisabledPackages"
+        ]
+      },
+      "com.android.server.pm.PackageManagerService": {
+        "fields": {
+          "mZybBlacklistApp": "Landroid/util/ArraySet;",
+          "mProtectedPackages": "Lcom/android/server/pm/ProtectedPackages;"
+        },
+        "methods": {
+          "deletePackageVersionedInternal(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;IIZ)V": {
+            "flags": 2,
+            "code_units": 358
+          },
+          "markPackageUninstalledForUserLPw(Lcom/android/server/pm/PackageSetting;Landroid/os/UserHandle;)V": {
+            "flags": 2,
+            "code_units": 135
+          },
+          "setEnabledSetting(Ljava/lang/String;Ljava/lang/String;IIILjava/lang/String;)V": {
+            "flags": 2,
+            "code_units": 1252
+          },
+          "updateSettingsInternalLI(Lcom/android/server/pm/parsing/pkg/AndroidPackage;Lcom/android/server/pm/PackageManagerService$InstallArgs;[ILcom/android/server/pm/PackageManagerService$PackageInstalledInfo;)V": {
+            "flags": 2,
+            "code_units": 870
+          },
+          "clearApplicationUserData(Ljava/lang/String;Landroid/content/pm/IPackageDataObserver;I)V": {
+            "flags": 1,
+            "code_units": 91
+          },
+          "deleteExistingPackageAsUser(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;I)V": {
+            "flags": 1,
+            "code_units": 79
+          },
+          "deletePackageAsUser(Ljava/lang/String;ILandroid/content/pm/IPackageDeleteObserver;II)V": {
+            "flags": 1,
+            "code_units": 18
+          },
+          "deletePackageVersioned(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;II)V": {
+            "flags": 1,
+            "code_units": 10
+          },
+          "setApplicationEnabledSetting(Ljava/lang/String;IIILjava/lang/String;)V": {
+            "flags": 1,
+            "code_units": 30
+          },
+          "setApplicationHiddenSettingAsUser(Ljava/lang/String;ZI)Z": {
+            "flags": 1,
+            "code_units": 288
+          },
+          "setPackagesSuspendedAsUser([Ljava/lang/String;ZLandroid/os/PersistableBundle;Landroid/os/PersistableBundle;Landroid/content/pm/SuspendDialogInfo;Ljava/lang/String;I)[Ljava/lang/String;": {
+            "flags": 1,
+            "code_units": 378
+          }
+        },
+        "absent": [
+          "registerZybEnforcedDisabledObserver",
+          "refreshZybEnforcedDisabledPackages",
+          "setEnabledSettings",
+          "setEnabledSettingInternalLocked"
+        ]
+      },
+      "com.android.server.pm.PackageManagerService$IPackageManagerImpl": {
+        "fields": {},
+        "methods": {},
+        "absent": [
+          "setApplicationEnabledSetting",
+          "setComponentEnabledSetting",
+          "setComponentEnabledSettings",
+          "setApplicationHiddenSettingAsUser",
+          "setPackagesSuspendedAsUser",
+          "clearApplicationUserData"
+        ]
+      },
+      "com.android.server.pm.InstallPackageHelper": {
+        "fields": {},
+        "methods": {},
+        "absent": [
+          "mZybBlacklistApp",
+          "updateSettingsInternalLI"
+        ]
+      },
+      "com.android.server.pm.DeletePackageHelper": {
+        "fields": {},
+        "methods": {},
+        "absent": [
+          "markPackageUninstalledForUserLPw",
+          "deletePackageVersionedInternal"
+        ]
+      },
+      "com.android.server.pm.PackageInstallerService": {
+        "fields": {},
+        "methods": {
+          "createSessionInternal(Landroid/content/pm/PackageInstaller$SessionParams;Ljava/lang/String;Ljava/lang/String;I)I": {
+            "flags": 2,
+            "code_units": 1076
+          },
+          "uninstall(Landroid/content/pm/VersionedPackage;Ljava/lang/String;ILandroid/content/IntentSender;I)V": {
+            "flags": 1,
+            "code_units": 191
+          }
+        },
+        "absent": [
+          "enforceZybInstallerAllowed"
+        ]
+      },
+      "com.android.server.pm.PackageInstallerService$PackageDeleteObserverAdapter": {
+        "fields": {
+          "mPackageName": "Ljava/lang/String;"
+        },
+        "methods": {
+          "<init>(Landroid/content/Context;Landroid/content/IntentSender;Ljava/lang/String;ZI)V": {
+            "flags": 65537,
+            "code_units": 34
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageInstallerSession": {
+        "fields": {},
+        "methods": {
+          "handleInstall()V": {
+            "flags": 2,
+            "code_units": 182
+          },
+          "getInstallerPackageName()Ljava/lang/String;": {
+            "flags": 0,
+            "code_units": 7
+          },
+          "getInstallerUid()I": {
+            "flags": 1,
+            "code_units": 10
+          }
+        },
+        "absent": [
+          "isZybInstallerPrivileged"
+        ]
+      },
+      "com.android.server.pm.PackageManagerShellCommand": {
+        "fields": {},
+        "methods": {
+          "doAbandonSession(IZ)I": {
+            "flags": 2,
+            "code_units": 41
+          },
+          "doCommitSession(IZ)I": {
+            "flags": 2,
+            "code_units": 144
+          },
+          "doCreateSession(Landroid/content/pm/PackageInstaller$SessionParams;Ljava/lang/String;I)I": {
+            "flags": 2,
+            "code_units": 28
+          },
+          "doWriteSplit(ILjava/lang/String;JLjava/lang/String;Z)I": {
+            "flags": 2,
+            "code_units": 250
+          },
+          "runIncrementalInstall()I": {
+            "flags": 2,
+            "code_units": 24
+          },
+          "runInstall()I": {
+            "flags": 2,
+            "code_units": 9
+          },
+          "runInstallCommit()I": {
+            "flags": 2,
+            "code_units": 134
+          },
+          "runInstallCreate()I": {
+            "flags": 2,
+            "code_units": 45
+          },
+          "runStreamingInstall()I": {
+            "flags": 2,
+            "code_units": 24
+          },
+          "onCommand(Ljava/lang/String;)I": {
+            "flags": 1,
+            "code_units": 1692
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wallpaper.ZybWallpaperInjector": {
+        "fields": {},
+        "methods": {
+          "allowedSetWallpaper(Ljava/lang/String;)Z": {
+            "flags": 8,
+            "code_units": 29
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wallpaper.WallpaperManagerService": {
+        "fields": {},
+        "methods": {
+          "setWallpaperComponent(Landroid/content/ComponentName;I)V": {
+            "flags": 2,
+            "code_units": 199
+          },
+          "clearWallpaper(Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 87
+          },
+          "isSetWallpaperAllowed(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 83
+          },
+          "setWallpaper(Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Rect;ZLandroid/os/Bundle;ILandroid/app/IWallpaperManagerCallback;I)Landroid/os/ParcelFileDescriptor;": {
+            "flags": 1,
+            "code_units": 219
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;)V": {
+            "flags": 1,
+            "code_units": 8
+          },
+          "setWallpaperComponentChecked(Landroid/content/ComponentName;Ljava/lang/String;I)V": {
+            "flags": 1,
+            "code_units": 38
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.ActivityTaskManagerService": {
+        "fields": {},
+        "methods": {
+          "isDisabledDetailApp(Ljava/lang/String;Landroid/content/Intent;)Z": {
+            "flags": 2,
+            "code_units": 225
+          },
+          "startActivityAsUser(Landroid/app/IApplicationThread;Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;Ljava/lang/String;Landroid/os/IBinder;Ljava/lang/String;IILandroid/app/ProfilerInfo;Landroid/os/Bundle;IZ)I": {
+            "flags": 2,
+            "code_units": 167
+          },
+          "startActivityAsUser(Landroid/app/IApplicationThread;Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;Ljava/lang/String;Landroid/os/IBinder;Ljava/lang/String;IILandroid/app/ProfilerInfo;Landroid/os/Bundle;I)I": {
+            "flags": 1,
+            "code_units": 30
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.WindowManagerService": {
+        "fields": {
+          "mBootAnimationStopped": "Z",
+          "mDelayedExitAnimation": "Z",
+          "mDisplayEnabled": "Z",
+          "mGlobalLock": "Lcom/android/server/wm/WindowManagerGlobalLock;",
+          "mH": "Lcom/android/server/wm/WindowManagerService$H;",
+          "mSystemBooted": "Z"
+        },
+        "methods": {
+          "performEnableScreen()V": {
+            "flags": 2,
+            "code_units": 402
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.WindowManagerService$H": {
+        "fields": {},
+        "methods": {
+          "handleMessage(Landroid/os/Message;)V": {
+            "flags": 1,
+            "code_units": 1296
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.statusbar.StatusBarManagerService": {
+        "fields": {},
+        "methods": {
+          "disableLocked(IIILandroid/os/IBinder;Ljava/lang/String;I)V": {
+            "flags": 2,
+            "code_units": 58
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.PhoneWindowManager": {
+        "fields": {},
+        "methods": {
+          "isUserSetupComplete()Z": {
+            "flags": 1,
+            "code_units": 38
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.GlobalActions": {
+        "fields": {
+          "mGlobalActionsAvailable": "Z",
+          "mHandler": "Landroid/os/Handler;",
+          "mShowTimeout": "Ljava/lang/Runnable;"
+        },
+        "methods": {
+          "ensureLegacyCreated()V": {
+            "flags": 2,
+            "code_units": 22
+          },
+          "showDialog(ZZ)V": {
+            "flags": 1,
+            "code_units": 50
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.LegacyGlobalActions": {
+        "fields": {},
+        "methods": {
+          "showDialog(ZZ)V": {
+            "flags": 1,
+            "code_units": 25
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.om.OverlayManagerSettings": {
+        "fields": {
+          "mItems": "Ljava/util/ArrayList;"
+        },
+        "methods": {
+          "persist(Ljava/io/OutputStream;)V": {
+            "flags": 0,
+            "code_units": 6
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.om.OverlayManagerSettings$SettingsItem": {
+        "fields": {
+          "mOverlay": "Landroid/content/om/OverlayIdentifier;"
+        },
+        "methods": {},
+        "absent": []
+      },
+      "com.android.server.pm.UserManagerInternal": {
+        "fields": {},
+        "methods": {
+          "getUserIds()[I": {
+            "flags": 1025,
+            "code_units": 0
+          }
+        },
+        "absent": []
+      }
+    }
+  },
+  "7.14.0": {
+    "sha256": "46580a2c848d81d52d52df1b1e44feabfa0458c7d58c5bb8c31442d5f11d694f",
+    "classes": {
+      "com.android.server.ZybosSysApiService": {
+        "fields": {
+          "allowClassList": "Ljava/util/ArrayList;",
+          "disallowClassList": "Ljava/util/ArrayList;",
+          "disallowPackageList": "Ljava/util/ArrayList;"
+        },
+        "methods": {
+          "ensurePadMsAlive()V": {
+            "flags": 2,
+            "code_units": 163
+          },
+          "handleInstallEvent(Landroid/content/Context;Landroid/content/Intent;)V": {
+            "flags": 2,
+            "code_units": 153
+          },
+          "startPadMsWatchdog()V": {
+            "flags": 2,
+            "code_units": 54
+          },
+          "isDisallowClass(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 84
+          },
+          "isDisallowInstallPackage()Z": {
+            "flags": 1,
+            "code_units": 10
+          },
+          "isDisallowPackage(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 47
+          },
+          "isDisallowUSB()Z": {
+            "flags": 1,
+            "code_units": 3
+          },
+          "isSilentInstallDisallow(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 25
+          },
+          "setClassListDisallow(Ljava/util/List;)V": {
+            "flags": 1,
+            "code_units": 40
+          },
+          "setPackageListDisallow(Ljava/util/List;)V": {
+            "flags": 1,
+            "code_units": 40
+          },
+          "silentUninstallApk(Ljava/lang/String;Z)V": {
+            "flags": 1,
+            "code_units": 33
+          },
+          "systemReady()V": {
+            "flags": 0,
+            "code_units": 12
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.ZybosSysApiService$3": {
+        "fields": {},
+        "methods": {
+          "run()V": {
+            "flags": 1,
+            "code_units": 65
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.adb.AdbService": {
+        "fields": {},
+        "methods": {
+          "setAdbEnabled(ZB)V": {
+            "flags": 2,
+            "code_units": 186
+          },
+          "shouldDisableWifiAdb()Z": {
+            "flags": 2,
+            "code_units": 72
+          },
+          "isAdbWifiSupported()Z": {
+            "flags": 1,
+            "code_units": 30
+          },
+          "systemReady()V": {
+            "flags": 1,
+            "code_units": 152
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.am.ActivityManagerService": {
+        "fields": {
+          "mZybMustDeletedApps": "Landroid/util/ArraySet;"
+        },
+        "methods": {
+          "deleteIllegalApps()V": {
+            "flags": 2,
+            "code_units": 658
+          },
+          "clearApplicationUserData(Ljava/lang/String;ZLandroid/content/pm/IPackageDataObserver;I)Z": {
+            "flags": 1,
+            "code_units": 433
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.am.ActivityManagerService$LocalService": {
+        "fields": {},
+        "methods": {
+          "zybForceStopPackage(Ljava/lang/String;I)V": {
+            "flags": 1,
+            "code_units": 6
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.ProtectedPackages": {
+        "fields": {
+          "mZybEnforcedDisabledPackages": "Ljava/util/Set;"
+        },
+        "methods": {
+          "isZybEnforcedDisabled(Ljava/lang/String;)Z": {
+            "flags": 131073,
+            "code_units": 19
+          },
+          "setZybEnforcedDisabledPackages(Ljava/util/Set;)V": {
+            "flags": 131073,
+            "code_units": 18
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageManagerService": {
+        "fields": {
+          "mZybBlacklistApp": "Landroid/util/ArraySet;",
+          "mProtectedPackages": "Lcom/android/server/pm/ProtectedPackages;"
+        },
+        "methods": {
+          "deletePackageVersionedInternal(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;IIZ)V": {
+            "flags": 2,
+            "code_units": 377
+          },
+          "markPackageUninstalledForUserLPw(Lcom/android/server/pm/PackageSetting;Landroid/os/UserHandle;)V": {
+            "flags": 2,
+            "code_units": 152
+          },
+          "refreshZybEnforcedDisabledPackages()V": {
+            "flags": 2,
+            "code_units": 253
+          },
+          "registerZybEnforcedDisabledObserver()V": {
+            "flags": 2,
+            "code_units": 28
+          },
+          "setEnabledSetting(Ljava/lang/String;Ljava/lang/String;IIILjava/lang/String;)V": {
+            "flags": 2,
+            "code_units": 1314
+          },
+          "updateSettingsInternalLI(Lcom/android/server/pm/parsing/pkg/AndroidPackage;Lcom/android/server/pm/PackageManagerService$InstallArgs;[ILcom/android/server/pm/PackageManagerService$PackageInstalledInfo;)V": {
+            "flags": 2,
+            "code_units": 890
+          },
+          "clearApplicationUserData(Ljava/lang/String;Landroid/content/pm/IPackageDataObserver;I)V": {
+            "flags": 1,
+            "code_units": 91
+          },
+          "deleteExistingPackageAsUser(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;I)V": {
+            "flags": 1,
+            "code_units": 79
+          },
+          "deletePackageAsUser(Ljava/lang/String;ILandroid/content/pm/IPackageDeleteObserver;II)V": {
+            "flags": 1,
+            "code_units": 18
+          },
+          "deletePackageVersioned(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;II)V": {
+            "flags": 1,
+            "code_units": 10
+          },
+          "setApplicationEnabledSetting(Ljava/lang/String;IIILjava/lang/String;)V": {
+            "flags": 1,
+            "code_units": 30
+          },
+          "setApplicationHiddenSettingAsUser(Ljava/lang/String;ZI)Z": {
+            "flags": 1,
+            "code_units": 288
+          },
+          "setPackagesSuspendedAsUser([Ljava/lang/String;ZLandroid/os/PersistableBundle;Landroid/os/PersistableBundle;Landroid/content/pm/SuspendDialogInfo;Ljava/lang/String;I)[Ljava/lang/String;": {
+            "flags": 1,
+            "code_units": 378
+          }
+        },
+        "absent": [
+          "setEnabledSettings",
+          "setEnabledSettingInternalLocked"
+        ]
+      },
+      "com.android.server.pm.PackageManagerService$IPackageManagerImpl": {
+        "fields": {},
+        "methods": {},
+        "absent": [
+          "setApplicationEnabledSetting",
+          "setComponentEnabledSetting",
+          "setComponentEnabledSettings",
+          "setApplicationHiddenSettingAsUser",
+          "setPackagesSuspendedAsUser",
+          "clearApplicationUserData"
+        ]
+      },
+      "com.android.server.pm.InstallPackageHelper": {
+        "fields": {},
+        "methods": {},
+        "absent": [
+          "mZybBlacklistApp",
+          "updateSettingsInternalLI"
+        ]
+      },
+      "com.android.server.pm.DeletePackageHelper": {
+        "fields": {},
+        "methods": {},
+        "absent": [
+          "markPackageUninstalledForUserLPw",
+          "deletePackageVersionedInternal"
+        ]
+      },
+      "com.android.server.pm.PackageInstallerService": {
+        "fields": {},
+        "methods": {
+          "createSessionInternal(Landroid/content/pm/PackageInstaller$SessionParams;Ljava/lang/String;Ljava/lang/String;I)I": {
+            "flags": 2,
+            "code_units": 1190
+          },
+          "enforceZybInstallerAllowed(IILjava/lang/String;Ljava/lang/String;)V": {
+            "flags": 2,
+            "code_units": 190
+          },
+          "uninstall(Landroid/content/pm/VersionedPackage;Ljava/lang/String;ILandroid/content/IntentSender;I)V": {
+            "flags": 1,
+            "code_units": 191
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageInstallerService$PackageDeleteObserverAdapter": {
+        "fields": {
+          "mPackageName": "Ljava/lang/String;"
+        },
+        "methods": {
+          "<init>(Landroid/content/Context;Landroid/content/IntentSender;Ljava/lang/String;ZI)V": {
+            "flags": 65537,
+            "code_units": 34
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageInstallerSession": {
+        "fields": {},
+        "methods": {
+          "handleInstall()V": {
+            "flags": 2,
+            "code_units": 553
+          },
+          "isZybInstallerPrivileged()Z": {
+            "flags": 2,
+            "code_units": 67
+          },
+          "getInstallerPackageName()Ljava/lang/String;": {
+            "flags": 0,
+            "code_units": 7
+          },
+          "getInstallerUid()I": {
+            "flags": 1,
+            "code_units": 10
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageManagerShellCommand": {
+        "fields": {},
+        "methods": {
+          "doAbandonSession(IZ)I": {
+            "flags": 2,
+            "code_units": 41
+          },
+          "doCommitSession(IZ)I": {
+            "flags": 2,
+            "code_units": 144
+          },
+          "doCreateSession(Landroid/content/pm/PackageInstaller$SessionParams;Ljava/lang/String;I)I": {
+            "flags": 2,
+            "code_units": 28
+          },
+          "doWriteSplit(ILjava/lang/String;JLjava/lang/String;Z)I": {
+            "flags": 2,
+            "code_units": 250
+          },
+          "runIncrementalInstall()I": {
+            "flags": 2,
+            "code_units": 24
+          },
+          "runInstall()I": {
+            "flags": 2,
+            "code_units": 9
+          },
+          "runInstallCommit()I": {
+            "flags": 2,
+            "code_units": 134
+          },
+          "runInstallCreate()I": {
+            "flags": 2,
+            "code_units": 45
+          },
+          "runStreamingInstall()I": {
+            "flags": 2,
+            "code_units": 24
+          },
+          "onCommand(Ljava/lang/String;)I": {
+            "flags": 1,
+            "code_units": 1692
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wallpaper.ZybWallpaperInjector": {
+        "fields": {},
+        "methods": {
+          "allowedSetWallpaper(Ljava/lang/String;)Z": {
+            "flags": 8,
+            "code_units": 29
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wallpaper.WallpaperManagerService": {
+        "fields": {},
+        "methods": {
+          "setWallpaperComponent(Landroid/content/ComponentName;I)V": {
+            "flags": 2,
+            "code_units": 199
+          },
+          "clearWallpaper(Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 87
+          },
+          "isSetWallpaperAllowed(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 83
+          },
+          "setWallpaper(Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Rect;ZLandroid/os/Bundle;ILandroid/app/IWallpaperManagerCallback;I)Landroid/os/ParcelFileDescriptor;": {
+            "flags": 1,
+            "code_units": 219
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;)V": {
+            "flags": 1,
+            "code_units": 8
+          },
+          "setWallpaperComponentChecked(Landroid/content/ComponentName;Ljava/lang/String;I)V": {
+            "flags": 1,
+            "code_units": 38
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.ActivityTaskManagerService": {
+        "fields": {},
+        "methods": {
+          "isDisabledDetailApp(Ljava/lang/String;Landroid/content/Intent;)Z": {
+            "flags": 2,
+            "code_units": 225
+          },
+          "startActivityAsUser(Landroid/app/IApplicationThread;Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;Ljava/lang/String;Landroid/os/IBinder;Ljava/lang/String;IILandroid/app/ProfilerInfo;Landroid/os/Bundle;IZ)I": {
+            "flags": 2,
+            "code_units": 167
+          },
+          "startActivityAsUser(Landroid/app/IApplicationThread;Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;Ljava/lang/String;Landroid/os/IBinder;Ljava/lang/String;IILandroid/app/ProfilerInfo;Landroid/os/Bundle;I)I": {
+            "flags": 1,
+            "code_units": 30
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.WindowManagerService": {
+        "fields": {
+          "mBootAnimationStopped": "Z",
+          "mDelayedExitAnimation": "Z",
+          "mDisplayEnabled": "Z",
+          "mGlobalLock": "Lcom/android/server/wm/WindowManagerGlobalLock;",
+          "mH": "Lcom/android/server/wm/WindowManagerService$H;",
+          "mSystemBooted": "Z"
+        },
+        "methods": {
+          "performEnableScreen()V": {
+            "flags": 2,
+            "code_units": 402
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.WindowManagerService$H": {
+        "fields": {},
+        "methods": {
+          "handleMessage(Landroid/os/Message;)V": {
+            "flags": 1,
+            "code_units": 1296
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.statusbar.StatusBarManagerService": {
+        "fields": {},
+        "methods": {
+          "disableLocked(IIILandroid/os/IBinder;Ljava/lang/String;I)V": {
+            "flags": 2,
+            "code_units": 58
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.PhoneWindowManager": {
+        "fields": {},
+        "methods": {
+          "isUserSetupComplete()Z": {
+            "flags": 1,
+            "code_units": 38
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.GlobalActions": {
+        "fields": {
+          "mGlobalActionsAvailable": "Z",
+          "mHandler": "Landroid/os/Handler;",
+          "mShowTimeout": "Ljava/lang/Runnable;"
+        },
+        "methods": {
+          "ensureLegacyCreated()V": {
+            "flags": 2,
+            "code_units": 22
+          },
+          "showDialog(ZZ)V": {
+            "flags": 1,
+            "code_units": 50
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.LegacyGlobalActions": {
+        "fields": {},
+        "methods": {
+          "showDialog(ZZ)V": {
+            "flags": 1,
+            "code_units": 25
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.om.OverlayManagerSettings": {
+        "fields": {
+          "mItems": "Ljava/util/ArrayList;"
+        },
+        "methods": {
+          "persist(Ljava/io/OutputStream;)V": {
+            "flags": 0,
+            "code_units": 6
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.om.OverlayManagerSettings$SettingsItem": {
+        "fields": {
+          "mOverlay": "Landroid/content/om/OverlayIdentifier;"
+        },
+        "methods": {},
+        "absent": []
+      },
+      "com.android.server.pm.UserManagerInternal": {
+        "fields": {},
+        "methods": {
+          "getUserIds()[I": {
+            "flags": 1025,
+            "code_units": 0
+          }
+        },
+        "absent": []
+      }
+    }
+  },
+  "9.1.2": {
+    "sha256": "773b8f5284d8ab72c6c563d0aa8796fcfe1ac24c69ceb7373451fc4b8c1cf7ee",
+    "classes": {
+      "com.android.server.ZybosSysApiService": {
+        "fields": {
+          "allowClassList": "Ljava/util/ArrayList;",
+          "disallowClassList": "Ljava/util/ArrayList;",
+          "disallowPackageList": "Ljava/util/ArrayList;"
+        },
+        "methods": {
+          "-$$Nest$mensurePadMsAlive(Lcom/android/server/ZybosSysApiService;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "-$$Nest$mhandleInstallEvent(Lcom/android/server/ZybosSysApiService;Landroid/content/Context;Landroid/content/Intent;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "ensurePadMsAlive()V": {
+            "flags": 17,
+            "code_units": 161
+          },
+          "handleInstallEvent(Landroid/content/Context;Landroid/content/Intent;)V": {
+            "flags": 17,
+            "code_units": 152
+          },
+          "isDisallowClass(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 81
+          },
+          "isDisallowInstallPackage()Z": {
+            "flags": 1,
+            "code_units": 10
+          },
+          "isDisallowPackage(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 46
+          },
+          "isDisallowUSB()Z": {
+            "flags": 1,
+            "code_units": 3
+          },
+          "isSilentInstallDisallow(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 24
+          },
+          "setClassListDisallow(Ljava/util/List;)V": {
+            "flags": 1,
+            "code_units": 40
+          },
+          "setPackageListDisallow(Ljava/util/List;)V": {
+            "flags": 1,
+            "code_units": 40
+          },
+          "silentUninstallApk(Ljava/lang/String;Z)V": {
+            "flags": 1,
+            "code_units": 32
+          },
+          "startPadMsWatchdog()V": {
+            "flags": 17,
+            "code_units": 54
+          },
+          "systemReady()V": {
+            "flags": 1,
+            "code_units": 12
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.ZybosSysApiService$3": {
+        "fields": {},
+        "methods": {
+          "run()V": {
+            "flags": 1,
+            "code_units": 64
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.adb.AdbService": {
+        "fields": {},
+        "methods": {
+          "-$$Nest$msetAdbEnabled(Lcom/android/server/adb/AdbService;ZB)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "isAdbWifiSupported()Z": {
+            "flags": 1,
+            "code_units": 47
+          },
+          "setAdbEnabled(ZB)V": {
+            "flags": 17,
+            "code_units": 192
+          },
+          "shouldDisableWifiAdb()Z": {
+            "flags": 17,
+            "code_units": 71
+          },
+          "systemReady()V": {
+            "flags": 1,
+            "code_units": 182
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.am.ActivityManagerService": {
+        "fields": {},
+        "methods": {
+          "clearApplicationUserData(Ljava/lang/String;ZLandroid/content/pm/IPackageDataObserver;I)Z": {
+            "flags": 1,
+            "code_units": 389
+          }
+        },
+        "absent": [
+          "deleteIllegalApps",
+          "mZybMustDeletedApps"
+        ]
+      },
+      "com.android.server.am.ActivityManagerService$LocalService": {
+        "fields": {},
+        "methods": {
+          "zybForceStopPackage(Ljava/lang/String;I)V": {
+            "flags": 1,
+            "code_units": 29
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.ProtectedPackages": {
+        "fields": {
+          "mZybEnforcedDisabledPackages": "Ljava/util/Set;"
+        },
+        "methods": {
+          "isZybEnforcedDisabled(Ljava/lang/String;)Z": {
+            "flags": 131073,
+            "code_units": 19
+          },
+          "setZybEnforcedDisabledPackages(Ljava/util/Set;)V": {
+            "flags": 131073,
+            "code_units": 18
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageManagerService": {
+        "fields": {
+          "mProtectedPackages": "Lcom/android/server/pm/ProtectedPackages;"
+        },
+        "methods": {
+          "-$$Nest$mclearApplicationUserDataLIF(Lcom/android/server/pm/PackageManagerService;Lcom/android/server/pm/Computer;Ljava/lang/String;I)Z": {
+            "flags": 4169,
+            "code_units": 5
+          },
+          "-$$Nest$mrefreshZybEnforcedDisabledPackages(Lcom/android/server/pm/PackageManagerService;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "-$$Nest$msetEnabledSettings(Lcom/android/server/pm/PackageManagerService;Ljava/util/List;ILjava/lang/String;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "deleteExistingPackageAsUser(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;I)V": {
+            "flags": 1,
+            "code_units": 6
+          },
+          "deletePackageVersioned(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;II)V": {
+            "flags": 1,
+            "code_units": 11
+          },
+          "refreshZybEnforcedDisabledPackages()V": {
+            "flags": 17,
+            "code_units": 254
+          },
+          "registerZybEnforcedDisabledObserver()V": {
+            "flags": 17,
+            "code_units": 28
+          },
+          "setEnabledSettingInternalLocked(Lcom/android/server/pm/Computer;Lcom/android/server/pm/PackageSetting;Landroid/content/pm/PackageManager$ComponentEnabledSetting;ILjava/lang/String;)Z": {
+            "flags": 17,
+            "code_units": 131
+          },
+          "setEnabledSettings(Ljava/util/List;ILjava/lang/String;)V": {
+            "flags": 17,
+            "code_units": 1404
+          }
+        },
+        "absent": [
+          "mZybBlacklistApp",
+          "setEnabledSetting",
+          "updateSettingsInternalLI",
+          "markPackageUninstalledForUserLPw",
+          "setApplicationEnabledSetting",
+          "deletePackageVersionedInternal",
+          "deletePackageAsUser",
+          "setApplicationHiddenSettingAsUser",
+          "setPackagesSuspendedAsUser",
+          "clearApplicationUserData"
+        ]
+      },
+      "com.android.server.pm.PackageManagerService$IPackageManagerImpl": {
+        "fields": {},
+        "methods": {
+          "clearApplicationUserData(Ljava/lang/String;Landroid/content/pm/IPackageDataObserver;I)V": {
+            "flags": 1,
+            "code_units": 97
+          },
+          "setApplicationEnabledSetting(Ljava/lang/String;IIILjava/lang/String;)V": {
+            "flags": 1,
+            "code_units": 36
+          },
+          "setApplicationHiddenSettingAsUser(Ljava/lang/String;ZI)Z": {
+            "flags": 1,
+            "code_units": 353
+          },
+          "setComponentEnabledSetting(Landroid/content/ComponentName;IIILjava/lang/String;)V": {
+            "flags": 1,
+            "code_units": 36
+          },
+          "setComponentEnabledSettings(Ljava/util/List;ILjava/lang/String;)V": {
+            "flags": 1,
+            "code_units": 43
+          },
+          "setPackagesSuspendedAsUser([Ljava/lang/String;ZLandroid/os/PersistableBundle;Landroid/os/PersistableBundle;Landroid/content/pm/SuspendDialogInfo;Ljava/lang/String;I)[Ljava/lang/String;": {
+            "flags": 1,
+            "code_units": 47
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.InstallPackageHelper": {
+        "fields": {
+          "mZybBlacklistApp": "Landroid/util/ArraySet;"
+        },
+        "methods": {
+          "updateSettingsInternalLI(Lcom/android/server/pm/pkg/AndroidPackage;[ILcom/android/server/pm/InstallRequest;)V": {
+            "flags": 17,
+            "code_units": 860
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.DeletePackageHelper": {
+        "fields": {},
+        "methods": {
+          "deletePackageVersionedInternal(Landroid/content/pm/VersionedPackage;Landroid/content/pm/IPackageDeleteObserver2;IIZ)V": {
+            "flags": 1,
+            "code_units": 357
+          },
+          "markPackageUninstalledForUserLPw(Lcom/android/server/pm/PackageSetting;Landroid/os/UserHandle;)V": {
+            "flags": 17,
+            "code_units": 136
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageInstallerService": {
+        "fields": {},
+        "methods": {
+          "createSessionInternal(Landroid/content/pm/PackageInstaller$SessionParams;Ljava/lang/String;Ljava/lang/String;I)I": {
+            "flags": 17,
+            "code_units": 1250
+          },
+          "enforceZybInstallerAllowed(Lcom/android/server/pm/Computer;IILjava/lang/String;Ljava/lang/String;)V": {
+            "flags": 17,
+            "code_units": 189
+          },
+          "uninstall(Landroid/content/pm/VersionedPackage;Ljava/lang/String;ILandroid/content/IntentSender;I)V": {
+            "flags": 1,
+            "code_units": 185
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageInstallerService$PackageDeleteObserverAdapter": {
+        "fields": {
+          "mPackageName": "Ljava/lang/String;"
+        },
+        "methods": {
+          "<init>(Landroid/content/Context;Landroid/content/IntentSender;Ljava/lang/String;ZI)V": {
+            "flags": 65537,
+            "code_units": 26
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageInstallerSession": {
+        "fields": {},
+        "methods": {
+          "-$$Nest$mhandleInstall(Lcom/android/server/pm/PackageInstallerSession;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "getInstallerPackageName()Ljava/lang/String;": {
+            "flags": 1,
+            "code_units": 7
+          },
+          "getInstallerUid()I": {
+            "flags": 1,
+            "code_units": 10
+          },
+          "handleInstall()V": {
+            "flags": 17,
+            "code_units": 458
+          },
+          "isZybInstallerPrivileged()Z": {
+            "flags": 17,
+            "code_units": 74
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.PackageManagerShellCommand": {
+        "fields": {},
+        "methods": {
+          "doAbandonSession(IZ)I": {
+            "flags": 17,
+            "code_units": 43
+          },
+          "doCommitSession(IZ)I": {
+            "flags": 17,
+            "code_units": 160
+          },
+          "doCreateSession(Landroid/content/pm/PackageInstaller$SessionParams;Ljava/lang/String;I)I": {
+            "flags": 17,
+            "code_units": 28
+          },
+          "doWriteSplit(ILjava/lang/String;JLjava/lang/String;Z)I": {
+            "flags": 17,
+            "code_units": 213
+          },
+          "onCommand(Ljava/lang/String;)I": {
+            "flags": 1,
+            "code_units": 1760
+          }
+        },
+        "absent": [
+          "runInstall",
+          "runStreamingInstall",
+          "runIncrementalInstall",
+          "runInstallCreate",
+          "runInstallCommit"
+        ]
+      },
+      "com.android.server.wallpaper.ZybWallpaperInjector": {
+        "fields": {},
+        "methods": {
+          "allowedSetWallpaper(Ljava/lang/String;)Z": {
+            "flags": 9,
+            "code_units": 29
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wallpaper.WallpaperManagerService": {
+        "fields": {},
+        "methods": {
+          "-$$Nest$mclearWallpaperComponentLocked(Lcom/android/server/wallpaper/WallpaperManagerService;Lcom/android/server/wallpaper/WallpaperData;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "clearWallpaper(Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 86
+          },
+          "isSetWallpaperAllowed(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 83
+          },
+          "setWallpaper(Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Rect;ZLandroid/os/Bundle;ILandroid/app/IWallpaperManagerCallback;I)Landroid/os/ParcelFileDescriptor;": {
+            "flags": 1,
+            "code_units": 245
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;)V": {
+            "flags": 1,
+            "code_units": 11
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 12
+          },
+          "setWallpaperComponentChecked(Landroid/content/ComponentName;Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 16
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.ActivityTaskManagerService": {
+        "fields": {},
+        "methods": {
+          "-$$Nest$mstartActivityAsUser(Lcom/android/server/wm/ActivityTaskManagerService;Landroid/app/IApplicationThread;Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;Ljava/lang/String;Landroid/os/IBinder;Ljava/lang/String;IILandroid/app/ProfilerInfo;Landroid/os/Bundle;IZ)I": {
+            "flags": 4169,
+            "code_units": 5
+          },
+          "isDisabledDetailApp(Ljava/lang/String;Landroid/content/Intent;)Z": {
+            "flags": 17,
+            "code_units": 214
+          },
+          "startActivityAsUser(Landroid/app/IApplicationThread;Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;Ljava/lang/String;Landroid/os/IBinder;Ljava/lang/String;IILandroid/app/ProfilerInfo;Landroid/os/Bundle;I)I": {
+            "flags": 1,
+            "code_units": 30
+          },
+          "startActivityAsUser(Landroid/app/IApplicationThread;Ljava/lang/String;Ljava/lang/String;Landroid/content/Intent;Ljava/lang/String;Landroid/os/IBinder;Ljava/lang/String;IILandroid/app/ProfilerInfo;Landroid/os/Bundle;IZ)I": {
+            "flags": 17,
+            "code_units": 223
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.WindowManagerService": {
+        "fields": {
+          "mBootAnimationStopped": "Z",
+          "mDelayedExitAnimation": "Z",
+          "mDisplayEnabled": "Z",
+          "mGlobalLock": "Lcom/android/server/wm/WindowManagerGlobalLock;",
+          "mH": "Lcom/android/server/wm/WindowManagerService$H;",
+          "mSystemBooted": "Z"
+        },
+        "methods": {
+          "-$$Nest$mperformEnableScreen(Lcom/android/server/wm/WindowManagerService;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "performEnableScreen()V": {
+            "flags": 17,
+            "code_units": 384
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.wm.WindowManagerService$H": {
+        "fields": {},
+        "methods": {
+          "handleMessage(Landroid/os/Message;)V": {
+            "flags": 1,
+            "code_units": 1156
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.statusbar.StatusBarManagerService": {
+        "fields": {},
+        "methods": {
+          "disableLocked(IIILandroid/os/IBinder;Ljava/lang/String;I)V": {
+            "flags": 17,
+            "code_units": 56
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.PhoneWindowManager": {
+        "fields": {},
+        "methods": {
+          "isUserSetupComplete()Z": {
+            "flags": 1,
+            "code_units": 38
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.GlobalActions": {
+        "fields": {
+          "mGlobalActionsAvailable": "Z",
+          "mHandler": "Landroid/os/Handler;",
+          "mShowTimeout": "Ljava/lang/Runnable;"
+        },
+        "methods": {
+          "-$$Nest$mensureLegacyCreated(Lcom/android/server/policy/GlobalActions;)V": {
+            "flags": 4169,
+            "code_units": 4
+          },
+          "ensureLegacyCreated()V": {
+            "flags": 17,
+            "code_units": 22
+          },
+          "showDialog(ZZ)V": {
+            "flags": 1,
+            "code_units": 50
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.policy.LegacyGlobalActions": {
+        "fields": {},
+        "methods": {
+          "showDialog(ZZ)V": {
+            "flags": 1,
+            "code_units": 25
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.om.OverlayManagerSettings": {
+        "fields": {
+          "mItems": "Ljava/util/ArrayList;"
+        },
+        "methods": {
+          "persist(Ljava/io/OutputStream;)V": {
+            "flags": 1,
+            "code_units": 6
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.om.OverlayManagerSettings$SettingsItem": {
+        "fields": {
+          "mOverlay": "Landroid/content/om/OverlayIdentifier;"
+        },
+        "methods": {
+          "-$$Nest$fgetmOverlay(Lcom/android/server/om/OverlayManagerSettings$SettingsItem;)Landroid/content/om/OverlayIdentifier;": {
+            "flags": 4169,
+            "code_units": 3
+          }
+        },
+        "absent": []
+      },
+      "com.android.server.pm.UserManagerInternal": {
+        "fields": {},
+        "methods": {
+          "getUserIds()[I": {
+            "flags": 1025,
+            "code_units": 0
+          }
+        },
+        "absent": []
+      }
+    }
+  }
+}

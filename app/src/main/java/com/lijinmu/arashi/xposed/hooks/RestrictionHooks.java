@@ -70,6 +70,9 @@ hookDetailBlacklist(mod, cl);
                 if (ConfigManager.isEnabled(HookConfig.KEY_ALLOW_WALLPAPER)) return true;
                 return chain.proceed();
             });
+            // A12/A14 service methods call these small gates directly.
+            deoptimizeNamed(mod, target, "isSetWallpaperAllowed", "setWallpaper",
+                    "clearWallpaper", "setWallpaperComponent", "setWallpaperComponentChecked");
             Log.i(TAG, "Wallpaper gate registered: " + className + "." + methodName);
         } catch (Throwable error) {
             Log.w(TAG, "Wallpaper gate unavailable: " + className + "." + methodName, error);
@@ -93,9 +96,21 @@ hookDetailBlacklist(mod, cl);
                 }
                 return chain.proceed();
             });
+            deoptimizeNamed(mod, clz, "startActivityAsUser");
             Log.i(TAG, "isDisabledDetailApp hook registered");
         } catch (Throwable t) {
             Log.w(TAG, "isDisabledDetailApp hook failed: " + t);
+        }
+    }
+
+    private static void deoptimizeNamed(XposedModule mod, Class<?> owner, String... names) {
+        for (Method method : owner.getDeclaredMethods()) {
+            for (String name : names) {
+                if (!name.equals(method.getName())) continue;
+                try { mod.deoptimize(method); }
+                catch (Throwable error) { Log.w(TAG, "Cannot deoptimize restriction caller " + method, error); }
+                break;
+            }
         }
     }
 

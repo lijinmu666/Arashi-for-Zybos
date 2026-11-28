@@ -92,6 +92,17 @@ values.add("blocked");ConfigManager.blacklist=false;
 m.call(ctor,null,new Object[0],()->ctor.newInstance());check(values.contains("blocked"));
 values.clear();
 }
+// Policy pushes can replace startup lists; query hooks must still apply, then restore on disable.
+hookRestrictionListQueries(m,cl);
+Object vendor=Class.forName("com.android.server.ZybosSysApiService").getConstructor().newInstance();
+for(String name:new String[]{"isDisallowPackage","isDisallowClass"}) {
+ Method query=vendor.getClass().getMethod(name,String.class);
+ ConfigManager.blacklist=true;
+ check(Boolean.FALSE.equals(m.call(query,vendor,new Object[]{"blocked"},()->true)));
+ ConfigManager.blacklist=false;
+ check(Boolean.TRUE.equals(m.call(query,vendor,new Object[]{"blocked"},()->true)));
+}
+check(!m.hooks.containsKey(vendor.getClass().getMethod("isAllowClass",String.class)));
 System.out.println("Shell handlers, errors, configuration, session UID and blacklist layout checks passed");
 }}
 class ConfigManager {
@@ -142,6 +153,12 @@ public class PackageInstallerService {
 private void enforceZybInstallerAllowed(int uid,int pid,String process,String installer){}
 private void enforceZybInstallerAllowed(Computer snapshot,int uid,int pid,String process,String installer){}
 private int createSessionInternal(){return 0;}
+}''',
+        'com/android/server/ZybosSysApiService.java': '''package com.android.server;
+public class ZybosSysApiService {
+ public boolean isDisallowPackage(String name){return true;}
+ public boolean isDisallowClass(String name){return true;}
+ public boolean isAllowClass(String name){return true;}
 }''',
         'com/android/server/pm/Computer.java': '''package com.android.server.pm;
 public interface Computer {}''',

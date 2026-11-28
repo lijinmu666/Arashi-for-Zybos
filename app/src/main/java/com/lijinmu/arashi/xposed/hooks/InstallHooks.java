@@ -47,6 +47,7 @@ hookInstallPackageHelper(mod, cl);
 hookLegacyPackageManagerBlacklist(mod, cl);
 
 hookZybosServiceCtor(mod, cl);
+        hookRestrictionListQueries(mod, cl);
 
         Log.i(TAG, "system_server hooks initialized");
     }
@@ -314,6 +315,21 @@ hookZybosServiceCtor(mod, cl);
         } catch (ClassNotFoundException | NoSuchFieldException absent) {
             Log.i(TAG, owner + " vendor installation blacklist absent");
         } catch (Throwable error) { Log.w(TAG, owner + " blacklist hook failed", error); }
+    }
+
+    /** Policy can repopulate these lists after the constructor, on every sampled firmware. */
+    private static void hookRestrictionListQueries(XposedModule mod, ClassLoader cl) {
+        try {
+            Class<?> service = Class.forName("com.android.server.ZybosSysApiService", false, cl);
+            for (String name : new String[] { "isDisallowPackage", "isDisallowClass" }) {
+                Method query = Reflect.findMethodExact(service, name, String.class);
+                if (query == null || query.getReturnType() != boolean.class) continue;
+                mod.hook(query).intercept(chain ->
+                        ConfigManager.isEnabled(HookConfig.KEY_CLEAR_BLACKLIST) ? false : chain.proceed());
+            }
+        } catch (Throwable error) {
+            Log.w(TAG, "Restriction list query hooks unavailable", error);
+        }
     }
 
     private static void hookZybosServiceCtor(XposedModule mod, ClassLoader cl) {

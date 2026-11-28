@@ -38,9 +38,11 @@ stubs['com/lijinmu/arashi/uninstall/UninstallScreenState.java'] = stubs['com/lij
  'return true;', 'return off;').replace('public static boolean isScreenOff', 'public static boolean off;public static boolean isScreenOff')
 stubs['com/android/server/pm/PackageManagerService.java'] = '''package com.android.server.pm; public class PackageManagerService {
  public void setEnabledSetting(String p,String c,int s,int f,int u,String caller){}
+ public void setApplicationEnabledSetting(String p,int s,int f,int u,String caller){}
  public void deletePackageVersioned(android.content.pm.VersionedPackage p,
      android.content.pm.IPackageDeleteObserver2 o,int user,int flags){}
  public static class IPackageManagerImpl {
+  public void setApplicationEnabledSetting(String p,int s,int f,int u,String caller){}
   public boolean setApplicationHiddenSettingAsUser(String p,boolean hidden,int user){return true;}
   public String[] setPackagesSuspendedAsUser(String[] p,boolean s,Object a,Object l,Object d,String caller,int user){return p;}
   public void clearApplicationUserData(String p,android.content.pm.IPackageDataObserver o,int user){}
@@ -175,6 +177,8 @@ public class Check {
  public static void main(String[] args)throws Throwable {
   Method install=UninstallHooks.class.getDeclaredMethod("hookFreeze",XposedModule.class,ClassLoader.class);
   install.setAccessible(true);install.invoke(null,module,Check.class.getClassLoader());check(module.hooks.size()==2);
+  check(module.deoptimized.contains(PackageManagerService.class.getDeclaredMethod("setApplicationEnabledSetting",String.class,int.class,int.class,int.class,String.class)));
+  check(module.deoptimized.contains(PackageManagerService.IPackageManagerImpl.class.getDeclaredMethod("setApplicationEnabledSetting",String.class,int.class,int.class,int.class,String.class)));
   single=PackageManagerService.class.getDeclaredMethod("setEnabledSetting",String.class,String.class,int.class,int.class,int.class,String.class);
   batch=PackageManagerService.class.getDeclaredMethod("setEnabledSettings",List.class,int.class,String.class);
   c.resolver.policy=new Bundle();c.resolver.policy.putBoolean(UninstallConfig.ENABLED,true);

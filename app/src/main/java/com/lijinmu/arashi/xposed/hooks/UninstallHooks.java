@@ -113,9 +113,30 @@ public final class UninstallHooks {
                 });
                 count++;
             }
+            // A14's Binder implementation reaches the private batch gate through a
+            // synthetic nest bridge. Deoptimize both layers so the hook is not inlined away.
+            deoptimizeFreezeCallers(module, owner);
+            try {
+                deoptimizeFreezeCallers(module, Class.forName(
+                        "com.android.server.pm.PackageManagerService$IPackageManagerImpl", false, loader));
+            } catch (ClassNotFoundException absent) {
+                // Android 12 exposes the Binder API on PMS itself.
+            }
             Log.i(TAG, "Application freeze hooks=" + count);
         } catch (Throwable error) {
             Log.w(TAG, "Application freeze hook unavailable", error);
+        }
+    }
+
+    private static void deoptimizeFreezeCallers(XposedModule module, Class<?> owner) {
+        for (Method method : owner.getDeclaredMethods()) {
+            String name = method.getName();
+            if (!name.equals("setApplicationEnabledSetting")
+                    && !name.equals("setComponentEnabledSetting")
+                    && !name.equals("setComponentEnabledSettings")
+                    && !name.equals("-$$Nest$msetEnabledSettings")) continue;
+            try { module.deoptimize(method); }
+            catch (Throwable error) { Log.w(TAG, "Cannot deoptimize freeze caller " + method, error); }
         }
     }
 

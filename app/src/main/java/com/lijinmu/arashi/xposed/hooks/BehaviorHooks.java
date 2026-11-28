@@ -80,14 +80,22 @@ public final class BehaviorHooks {
             }
             for (Method caller : pms.getDeclaredMethods()) {
                 String name = caller.getName();
-                if (name.equals("systemReady") || name.equals("setEnabledSetting")
+                if (name.equals("systemReady") || name.equals("setEnabledSetting") || name.equals("setEnabledSettings")
+                        || name.equals("setEnabledSettingInternalLocked")
                         || name.equals("updateSettingsInternalLI")
                         || name.equals("markPackageUninstalledForUserLPw")
-                        || name.startsWith("access$")) deoptimize(module, caller);
+                        || name.startsWith("access$")
+                        || name.equals("-$$Nest$mrefreshZybEnforcedDisabledPackages")
+                        || name.equals("-$$Nest$msetEnabledSettings")) deoptimize(module, caller);
             }
         } catch (Throwable error) {
             Log.w(TAG, "Enforced-disabled PMS policy unavailable on this firmware", error);
         }
+        // Android 14 moved these two policy callers out of PackageManagerService.
+        deoptimizeNamed(module, loader, "com.android.server.pm.InstallPackageHelper",
+                "updateSettingsInternalLI");
+        deoptimizeNamed(module, loader, "com.android.server.pm.DeletePackageHelper",
+                "markPackageUninstalledForUserLPw");
     }
 
     private static void clearEnforcedDisabled(Object owner) {
@@ -108,20 +116,23 @@ public final class BehaviorHooks {
     private static void hookPadMsWatchdog(XposedModule module, ClassLoader loader) {
         try {
             Class<?> service = Class.forName("com.android.server.ZybosSysApiService", false, loader);
-            // Resolve both signatures before installing either interceptor.
-            Method start = service.getDeclaredMethod("startPadMsWatchdog");
-            Method ensure = service.getDeclaredMethod("ensurePadMsAlive");
-            if (start.getReturnType() != void.class || ensure.getReturnType() != void.class) return;
-            for (Method method : new Method[] { start, ensure }) {
-                method.setAccessible(true);
-                module.hook(method).intercept(chain ->
-                        ConfigManager.isEnabledCached(HookConfig.KEY_DISABLE_PADMS_WATCHDOG)
-                                ? null : chain.proceed());
+            for (String name : new String[] { "startPadMsWatchdog", "ensurePadMsAlive" }) {
+                try {
+                    Method method = service.getDeclaredMethod(name);
+                    if (method.getReturnType() != void.class) continue;
+                    method.setAccessible(true);
+                    module.hook(method).intercept(chain ->
+                            ConfigManager.isEnabledCached(HookConfig.KEY_DISABLE_PADMS_WATCHDOG)
+                                    ? null : chain.proceed());
+                } catch (NoSuchMethodException absent) {
+                    Log.w(TAG, "Optional PadMs watchdog entry absent: " + name, absent);
+                }
             }
             // These private methods can be inlined in systemReady and the synthetic accessor.
             for (Method caller : service.getDeclaredMethods()) {
                 if (caller.getName().equals("systemReady")
-                        || caller.getName().startsWith("access$")) deoptimize(module, caller);
+                        || caller.getName().startsWith("access$")
+                        || caller.getName().equals("-$$Nest$mensurePadMsAlive")) deoptimize(module, caller);
             }
             // The 7.14.0 periodic callback invokes ensurePadMsAlive via access$500.
             try {
@@ -175,6 +186,8 @@ public final class BehaviorHooks {
             // The small vendor policy helper can be inlined into this caller.
             deoptimize(module, service.getDeclaredMethod("setAdbEnabled", boolean.class, byte.class));
             deoptimize(module, ready);
+            // The capability query also invokes the small policy helper.
+            deoptimizeNamed(module, loader, service.getName(), "isAdbWifiSupported");
         } catch (Throwable error) {
             Log.w(TAG, "Vendor wireless debugging policy hook unavailable", error);
         }
@@ -230,6 +243,19 @@ public final class BehaviorHooks {
     private static void restore(ThreadLocal<Boolean> local, Boolean previous) {
         if (previous == null) local.remove();
         else local.set(previous);
+    }
+
+    private static void deoptimizeNamed(XposedModule module, ClassLoader loader,
+            String owner, String name) {
+        try {
+            for (Method method : Class.forName(owner, false, loader).getDeclaredMethods()) {
+                if (method.getName().equals(name)) deoptimize(module, method);
+            }
+        } catch (ClassNotFoundException absent) {
+            // Android 12 keeps these implementations in PackageManagerService.
+        } catch (Throwable error) {
+            Log.w(TAG, "Unable to resolve policy caller " + owner + "#" + name, error);
+        }
     }
 
     private static void deoptimize(XposedModule module, Method method) {
