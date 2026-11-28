@@ -15,6 +15,28 @@ stubs = {'io/github/libxposed/api/XposedModule.java': stubs['io/github/libxposed
     'public Object proceed(Object[] replacement) throws Throwable {'
     'System.arraycopy(replacement,0,args,0,args.length);return original.run();} '
     'public Object proceed() throws Throwable')}
+# Model libxposed's default protection: an interceptor exception before proceed
+# runs the original method, while PASSTHROUGH preserves intentional denials.
+api_stub = 'io/github/libxposed/api/XposedModule.java'
+stubs[api_stub] = stubs[api_stub].replace(
+    'public interface Action',
+    'public enum ExceptionMode { DEFAULT, PROTECTIVE, PASSTHROUGH } public interface Action'
+).replace(
+    'public void intercept(Interceptor i) { hooks.put(m,i); }',
+    'ExceptionMode mode=ExceptionMode.DEFAULT; '
+    'public Builder setExceptionMode(ExceptionMode value){mode=value;return this;} '
+    'public void intercept(Interceptor i) { final ExceptionMode selected=mode; '
+    'hooks.put(m,c->{try{return i.run(c);}catch(Throwable error){'
+    'if(selected==ExceptionMode.PASSTHROUGH)throw error;'
+    'if(c.proceeded){if(c.failure!=null)throw c.failure;return c.result;}'
+    'return c.proceed();}}); }'
+).replace(
+    'Object owner; Object[] args; Action original;',
+    'Object owner; Object[] args; Action original; boolean proceeded; Object result; Throwable failure;'
+).replace(
+    'return original.run();',
+    'proceeded=true;try{result=original.run();return result;}catch(Throwable error){failure=error;throw error;}'
+)
 stubs.update({
 'android/content/Context.java': '''package android.content; public class Context {
  public static final int MODE_PRIVATE=0; public int prompts;

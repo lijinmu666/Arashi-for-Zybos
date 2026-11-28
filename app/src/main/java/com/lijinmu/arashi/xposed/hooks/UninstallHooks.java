@@ -81,7 +81,7 @@ public final class UninstallHooks {
                         && types[1] == int.class && types[2] == String.class;
                 if (!single && !batch) continue;
                 method.setAccessible(true);
-                module.hook(method).intercept(chain -> {
+                module.hook(method).setExceptionMode(XposedModule.ExceptionMode.PASSTHROUGH).intercept(chain -> {
                     Context context = systemContext();
                     if (context == null) return chain.proceed();
                     if (single) {
@@ -145,6 +145,8 @@ public final class UninstallHooks {
         return state == 2 || state == 3 || state == 4;
     }
 
+    // Policy hooks use PASSTHROUGH: these exceptions intentionally reject the
+    // operation. PROTECTIVE would swallow them and execute the original mutation.
     private static Object denyFreeze(Decision decision) {
         if (!decision.spoofSuccess) {
             throw new SecurityException(decision.message);
@@ -195,7 +197,7 @@ public final class UninstallHooks {
 
     private static void hookHide(XposedModule module, Method method) {
         method.setAccessible(true);
-        module.hook(method).intercept(chain -> {
+        module.hook(method).setExceptionMode(XposedModule.ExceptionMode.PASSTHROUGH).intercept(chain -> {
             Context context = systemContext();
             String target = (String) chain.getArg(0);
             if (context == null || target == null || !(Boolean) chain.getArg(1)) return chain.proceed();
@@ -209,7 +211,7 @@ public final class UninstallHooks {
 
     private static void hookSuspend(XposedModule module, Method method, int callerIndex, int userIndex) {
         method.setAccessible(true);
-        module.hook(method).intercept(chain -> {
+        module.hook(method).setExceptionMode(XposedModule.ExceptionMode.PASSTHROUGH).intercept(chain -> {
             Context context = systemContext();
             String[] targets = (String[]) chain.getArg(0);
             if (context == null || targets == null || !(Boolean) chain.getArg(1)) return chain.proceed();
@@ -269,7 +271,7 @@ public final class UninstallHooks {
     private static void hookClear(XposedModule module, Method method, int observerIndex,
             int userIndex, boolean fromActivityManager) {
         method.setAccessible(true);
-        module.hook(method).intercept(chain -> {
+        module.hook(method).setExceptionMode(XposedModule.ExceptionMode.PASSTHROUGH).intercept(chain -> {
             Context context = systemContext();
             String target = (String) chain.getArg(0);
             String clearing = CLEARING_PACKAGE.get();
@@ -404,7 +406,7 @@ public final class UninstallHooks {
                 Log.w(TAG, "Zybos uninstall signature not found");
                 return;
             }
-            module.hook(method).intercept(chain -> {
+            module.hook(method).setExceptionMode(XposedModule.ExceptionMode.PASSTHROUGH).intercept(chain -> {
                 Context context = systemContext();
                 String target = (String) chain.getArg(0);
                 Decision decision = new Decision(true, "策略不可用");
@@ -473,7 +475,7 @@ public final class UninstallHooks {
                     continue;
                 }
                 method.setAccessible(true);
-                module.hook(method).intercept(chain -> {
+                module.hook(method).setExceptionMode(XposedModule.ExceptionMode.PASSTHROUGH).intercept(chain -> {
                     Context context = systemContext();
                     VersionedPackage target = (VersionedPackage) chain.getArg(0);
                     Decision decision = new Decision(true, "策略不可用");
@@ -522,7 +524,7 @@ public final class UninstallHooks {
                         continue;
                     }
                     method.setAccessible(true);
-                    module.hook(method).intercept(chain -> {
+                    module.hook(method).setExceptionMode(XposedModule.ExceptionMode.PASSTHROUGH).intercept(chain -> {
                         Object observer = chain.getArg(1);
                         VersionedPackage target = (VersionedPackage) chain.getArg(0);
                         boolean approved;
@@ -597,7 +599,7 @@ public final class UninstallHooks {
                 final int callbackIndex = observerIndex;
                 try {
                     method.setAccessible(true);
-                    module.hook(method).intercept(chain -> {
+                    module.hook(method).setExceptionMode(XposedModule.ExceptionMode.PASSTHROUGH).intercept(chain -> {
                         if (Boolean.TRUE.equals(INSTALLER_CALL.get())) {
                             return chain.proceed();
                         }

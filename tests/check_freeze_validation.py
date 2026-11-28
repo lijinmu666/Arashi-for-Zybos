@@ -172,6 +172,38 @@ public class Check {
    hideTarget.run();throw new AssertionError("Shell continued after denial");
   })));
   check(command.error.toString().trim().equals(CUSTOM_MESSAGE));
+  // Exercise pm -> Binder -> freeze with real framework exception protection.
+  // Output/exit status alone must never hide a state mutation on rejection.
+  list(UninstallConfig.BLACKLIST);list(UninstallConfig.WHITELIST);
+  for(String name:new String[]{"disable","disable-user","disable-until-used"}) {
+   int state=name.equals("disable")?2:name.equals("disable-user")?3:4;
+   for(boolean batchGate:new boolean[]{false,true}) {
+    for(int response:new int[]{UninstallConfig.DEFAULT_RESPONSE,UninstallConfig.CUSTOM_RESPONSE,UninstallConfig.SPOOF_SUCCESS}) {
+     c.resolver.policy.putInt(UninstallConfig.DENIAL_RESPONSE,response);
+     for(boolean allow:new boolean[]{false,true}) {
+      c.response=allow?1:0;
+      int[] storedState={0};
+      PackageManagerShellCommand cmd=new PackageManagerShellCommand();
+      int status=(Integer)module.call(shell,cmd,new Object[]{name},()->{
+       XposedModule.Action mutation=()->{storedState[0]=state;return null;};
+       try {
+        if(batchGate)module.call(batch,pms,new Object[]{List.of(new Setting("target.app",null,state)),10,"caller.app"},mutation);
+        else module.call(single,pms,new Object[]{"target.app",null,state,0,10,"caller.app"},mutation);
+        return 0;
+       } catch(SecurityException denied) {
+        // Shell command handlers may convert Binder security errors to an exit status.
+        return 1;
+       }
+      });
+      check(storedState[0]==(allow?state:0));
+      check(status==(!allow&&response!=UninstallConfig.SPOOF_SUCCESS?1:0));
+      check(cmd.error.toString().trim().equals(!allow&&response==UninstallConfig.CUSTOM_RESPONSE?CUSTOM_MESSAGE:""));
+     }
+    }
+   }
+  }
+  // A subsequent unmanaged command must not inherit the previous denial.
+  check(Integer.valueOf(0).equals(module.call(shell,new PackageManagerShellCommand(),new Object[]{"enable"},()->0)));
   check(UninstallConfig.normalizeTimeoutSeconds(20)==20);
  }
  public static void main(String[] args)throws Throwable {
