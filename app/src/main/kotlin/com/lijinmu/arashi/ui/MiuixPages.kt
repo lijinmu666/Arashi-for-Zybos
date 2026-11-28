@@ -1127,10 +1127,10 @@ private fun HookPage(
             HookItem("解除安装黑名单限制", "允许安装和平精英等在内被硬编码 mZybBlacklistApp 中的包名", HookConfig.KEY_CLEAR_BLACKLIST),
         ),
         "限制" to listOf(
-            HookItem("允许使用无线调试", "解除系统对无线调试的强制禁用，保留手动开关", HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING),
+            HookItem("允许使用无线调试", "阻止系统强制禁用无线调试", HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING),
             HookItem("阻止卸载应用", "清空系统自动清理应用的硬编码黑名单并阻止清理卸载执行", HookConfig.KEY_BLOCK_APP_UNINSTALL),
-            HookItem("禁用 PadMs 看门狗", "阻止系统监视和重新拉起 PadMs，修改后需重启系统", HookConfig.KEY_DISABLE_PADMS_WATCHDOG),
-            HookItem("禁用强制冻结应用", "移除系统强制禁用名单、禁止解冻及安装卸载时保留禁用状态的限制，修改后需重启系统", HookConfig.KEY_DISABLE_FORCED_FREEZE),
+            HookItem("禁用 PadMs 看门狗", "阻止系统恢复 PadMs", HookConfig.KEY_DISABLE_PADMS_WATCHDOG),
+            HookItem("禁用强制冻结应用", "解除系统强制禁用名单、禁止解冻及安装卸载时保留禁用状态的限制", HookConfig.KEY_DISABLE_FORCED_FREEZE),
             HookItem("允许 WiFi 网页登录", "允许连接到认证型 WiFi 并正常跳转到 “登录到网络” 登录验证网页", HookConfig.KEY_CAPTIVE_PORTAL),
             HookItem("允许 USB 文件传输", "允许挂载外部 USB 设备和使用数据传输", HookConfig.KEY_ALLOW_USB),
         ),
