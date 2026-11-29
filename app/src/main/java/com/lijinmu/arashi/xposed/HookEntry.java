@@ -16,6 +16,7 @@ import com.lijinmu.arashi.xposed.hooks.LauncherWallpaperHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherIconHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherFolderHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherUninstallHooks;
+import com.lijinmu.arashi.xposed.hooks.LauncherLaunchAnimationHooks;
 import com.lijinmu.arashi.xposed.hooks.RestrictionHooks;
 import com.lijinmu.arashi.xposed.hooks.SystemUIHooks;
 import com.lijinmu.arashi.xposed.hooks.UninstallHooks;
@@ -108,6 +109,9 @@ public final class HookEntry extends XposedModule {
             LauncherIconHooks.hookLauncher(this, param.getClassLoader(), "com.android.launcher3".equals(pkg));
             LauncherFolderHooks.hookLauncher(this, param.getClassLoader(), "com.android.launcher3".equals(pkg));
             LauncherUninstallHooks.hookLauncher(this, param.getClassLoader());
+            if ("com.zuoyebang.iot.pad.launcher14".equals(pkg)) {
+                LauncherLaunchAnimationHooks.hookLauncher(this, param.getClassLoader());
+            }
             NavigationAccessHooks.hookLauncher(this, param.getClassLoader(), "com.android.launcher3".equals(pkg));
         } else if ("com.zuoyebang.iot.zptcpservice".equals(pkg)) {
             ConfigManager.init(pkg);

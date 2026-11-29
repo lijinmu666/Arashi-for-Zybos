@@ -101,6 +101,8 @@ jobs:
         run: python3 tests/check_notification_reply.py
       - name: 验证导航与下拉面板限制拦截
         run: python3 tests/check_navigation_access.py
+      - name: 验证图标展开动画作用范围与异常回退
+        run: python3 tests/check_launcher_launch_animation.py
       - name: 验证 iOS 图标图层缩放与尺寸恢复
         run: python3 tests/check_ios_icon.py
       - name: 验证全局图标遮罩、多用户及停用恢复

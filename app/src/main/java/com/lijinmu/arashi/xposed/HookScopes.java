@@ -104,7 +104,8 @@ public final class HookScopes {
 
 
     private static boolean usesSystemServer(String key) {
-        return !HookConfig.KEY_AOSP_APP_DETAILS.equals(key)
+        return !HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key)
+                && !HookConfig.KEY_AOSP_APP_DETAILS.equals(key)
                 && !HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS.equals(key)
                 && !HookConfig.KEY_SYSTEMUI_MONET.equals(key)
                 && !HookConfig.KEY_AOSP_STATUS_ICONS.equals(key)
@@ -121,6 +122,9 @@ public final class HookScopes {
     }
 
     private static String[] applicationScopes(String key) {
+        if (HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key)) {
+            return new String[] { "com.zuoyebang.iot.pad.launcher14" };
+        }
         if (HookConfig.KEY_KEEP_NAVIGATION.equals(key)) {
             return new String[] { "com.android.systemui", "com.zuoyebang.iot.pad.launcher14", "com.android.launcher3" };
         }
@@ -186,6 +190,7 @@ public final class HookScopes {
         }
 
         public boolean isAvailable(String key) {
+            if (HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             if (HookConfig.KEY_DISABLE_FORCED_FREEZE.equals(key) && !BehaviorCompatibility.isForcedFreezeSupported()) return false;
             if (HookConfig.KEY_DISABLE_PADMS_WATCHDOG.equals(key) && !BehaviorCompatibility.isPadMsWatchdogSupported()) return false;
             if (HookConfig.KEY_DISABLE_INSTALLER_AUTH.equals(key) && !BehaviorCompatibility.isInstallerAuthSupported()) return false;
@@ -199,6 +204,9 @@ public final class HookScopes {
         }
 
         public String unavailableReason(String key) {
+            if (HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key) && android.os.Build.VERSION.SDK_INT < 34) {
+                return "图标展开动画需要 Android 14 或更新版本的作业帮桌面";
+            }
             if (HookConfig.KEY_DISABLE_FORCED_FREEZE.equals(key) && !BehaviorCompatibility.isForcedFreezeSupported()) return BehaviorCompatibility.INSTALLER_AUTH_REQUIREMENT;
             if (HookConfig.KEY_DISABLE_PADMS_WATCHDOG.equals(key) && !BehaviorCompatibility.isPadMsWatchdogSupported()) return BehaviorCompatibility.INSTALLER_AUTH_REQUIREMENT;
             if (HookConfig.KEY_DISABLE_INSTALLER_AUTH.equals(key) && !BehaviorCompatibility.isInstallerAuthSupported()) return BehaviorCompatibility.INSTALLER_AUTH_REQUIREMENT;
