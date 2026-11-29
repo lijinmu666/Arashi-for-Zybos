@@ -5,10 +5,47 @@ import subprocess
 import shutil
 import sys
 import tempfile
+import urllib.error
 import urllib.request
+import os
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 SHA256 = '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed'
+DEPENDENCY_URLS = (
+    'https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar',
+    'https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar',
+)
+
+
+def json_dependency(jar):
+    """Reuse verified bytes; retry temporary Maven errors without skipping the check."""
+    if jar.exists() and hashlib.sha256(jar.read_bytes()).hexdigest() == SHA256:
+        return
+    jar.parent.mkdir(parents=True, exist_ok=True)
+    for attempt in range(3):
+        for url in DEPENDENCY_URLS:
+            try:
+                with urllib.request.urlopen(url, timeout=30) as response:
+                    content = response.read()
+            except (urllib.error.URLError, TimeoutError) as error:
+                if isinstance(error, urllib.error.HTTPError) and error.code not in (408, 429, 500, 502, 503, 504):
+                    raise
+                last_error = error
+                print(f'JSON dependency download failed (attempt {attempt + 1}): {error}', flush=True)
+                continue
+            if hashlib.sha256(content).hexdigest() != SHA256:
+                raise RuntimeError('Unexpected JSON test dependency')
+            # Replace only after verification so partial downloads never become cache hits.
+            temporary = jar.with_suffix('.tmp')
+            temporary.write_bytes(content)
+            temporary.replace(jar)
+            return
+        if attempt < 2:
+            time.sleep(2 ** (attempt + 1))
+    raise RuntimeError('Unable to download JSON test dependency after retries') from last_error
+
+
 CHECK = r'''package com.lijinmu.arashi.tools;
 import org.json.*;
 import java.nio.charset.StandardCharsets;
@@ -79,11 +116,9 @@ STUBS = {
 }
 with tempfile.TemporaryDirectory(prefix='arashi-env-') as directory:
     tmp=Path(directory)
-    jar=Path(sys.argv[1]) if len(sys.argv)>1 else tmp/'json.jar'
-    if not jar.exists():
-        with urllib.request.urlopen('https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar',timeout=30) as response:
-            jar.write_bytes(response.read())
-    assert hashlib.sha256(jar.read_bytes()).hexdigest()==SHA256, 'Unexpected JSON test dependency'
+    cache = Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache')) / 'arashi-tests'
+    jar = Path(sys.argv[1]) if len(sys.argv) > 1 else cache / 'json-20240303.jar'
+    json_dependency(jar)
     for name,source in STUBS.items():
         target=tmp/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(source)
     real=ROOT/'app/src/main/java/com/lijinmu/arashi/tools'

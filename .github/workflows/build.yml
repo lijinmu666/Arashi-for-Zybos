@@ -88,6 +88,11 @@ jobs:
         run: python3 tests/check_freeze_validation.py
       - name: 验证 Android 12 和 14 息屏拒绝卸载弹窗
         run: python3 tests/check_uninstall_screen.py
+      - name: 缓存测试 JSON 依赖
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/arashi-tests
+          key: arashi-test-json-20240303-3cf6cd6892e32e2b
       - name: 验证 Zybos 环境配置读写
         run: python3 tests/check_zybos_env.py
       - name: 验证录屏音源选择与启动请求
