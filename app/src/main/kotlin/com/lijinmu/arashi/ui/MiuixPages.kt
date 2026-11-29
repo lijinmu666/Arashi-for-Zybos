@@ -1507,7 +1507,7 @@ private fun UninstallPage(
     onHistory: () -> Unit = { a.startActivity(Intent(a, UninstallHistoryActivity::class.java)) },
     onBlockedTargets: () -> Unit = { a.startActivity(Intent(a, UninstallListActivity::class.java).putExtra("blocked_targets", true)) },
     onUnmanagedTargets: () -> Unit = { a.startActivity(Intent(a, UninstallListActivity::class.java).putExtra("unmanaged_targets", true)) },
-) = Page(a, "包管理服务", back) {
+) = Page(a, "包管理服务管控", back) {
     IntroCard("管控应用的卸载、冻结、隐藏、暂停和清空数据请求，支持名单策略与弹窗确认")
     val prefs = a.getSharedPreferences(UninstallConfig.PREF_NAME, Context.MODE_PRIVATE)
     var moduleActive by rememberSystemServerActivation(a)
@@ -1550,7 +1550,7 @@ private fun UninstallPage(
         mutableIntStateOf(durations.indexOf(UninstallConfig.normalizeTimeoutSeconds(
             prefs.getInt(UninstallConfig.TIMEOUT_SECONDS, UninstallConfig.DEFAULT_TIMEOUT))))
     }
-    Group("包管理服务管控") {
+    Group("设置") {
         SwitchPreference(
             checked = enabled && moduleActive,
             onCheckedChange = { requested ->
@@ -1564,7 +1564,7 @@ private fun UninstallPage(
             },
             title = "启用管控验证",
             summary = if (moduleActive) "是否启用管控，有请求时会询问你是否允许"
-                else "等待 system_server Hook 激活，激活后恢复上次设置",
+                else "等待 system_server Hook 激活",
             enabled = moduleActive,
         )
         Column {
@@ -1606,7 +1606,7 @@ private fun UninstallPage(
             }
         }
         OverlayDropdownPreference(
-            items = listOf("默认", "伪装成功", "自定义"),
+            items = listOf("默认", "伪装", "自定义"),
             selectedIndex = response,
             title = "拒绝回调",
             summary = "设置拒绝请求时的回调",
@@ -1628,7 +1628,7 @@ private fun UninstallPage(
                 prefs.edit().putBoolean(UninstallConfig.KEEP_DATA, it).apply()
             },
             title = "默认保留数据卸载",
-            summary = "卸载应用时默认允许保留数据卸载",
+            summary = "卸载应用时默认以保留数据的方式卸载",
         )
     }
 
@@ -1672,7 +1672,8 @@ private fun UninstallPage(
                 value = denialMessage,
                 onValueChange = { denialMessage = it.take(UninstallConfig.MAX_MESSAGE_LENGTH) },
                 modifier = Modifier.fillMaxWidth(),
-                label = "回调文案（留空使用预设回调）",
+                label = "留空则使用默认的文案",
+                useLabelAsPlaceholder = true,
                 singleLine = true,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
