@@ -1506,6 +1506,7 @@ private fun UninstallPage(
     onBlockedTargets: () -> Unit = { a.startActivity(Intent(a, UninstallListActivity::class.java).putExtra("blocked_targets", true)) },
     onUnmanagedTargets: () -> Unit = { a.startActivity(Intent(a, UninstallListActivity::class.java).putExtra("unmanaged_targets", true)) },
 ) = Page(a, "包管理服务", back) {
+    IntroCard("管控应用的卸载、冻结、隐藏、暂停和清空数据请求，支持名单策略与弹窗确认。首次使用需启用 system_server 作用域并重启系统")
     val prefs = a.getSharedPreferences(UninstallConfig.PREF_NAME, Context.MODE_PRIVATE)
     var moduleActive by rememberSystemServerActivation(a)
     var enabled by remember { mutableStateOf(prefs.getBoolean(UninstallConfig.ENABLED, false)) }
