@@ -668,10 +668,6 @@ public final class UninstallHooks {
         if (policy == null) {
             return new Decision(true, "策略不可用");
         }
-        if (UninstallConfig.FREEZE.equals(operation) && (!policy.getBoolean(UninstallConfig.ENABLED, false)
-                || !policy.getBoolean(UninstallConfig.FREEZE_ENABLED, false))) {
-            return new Decision(true, "冻结验证未启用");
-        }
         Set<String> targetIdentity = Collections.singleton("pkg:" + target);
         boolean protectedTarget = matches(policy.getStringArrayList(UninstallConfig.BLOCKED_TARGETS), targetIdentity);
         if (!protectedTarget && matches(policy.getStringArrayList(UninstallConfig.UNMANAGED_TARGETS), targetIdentity)) {

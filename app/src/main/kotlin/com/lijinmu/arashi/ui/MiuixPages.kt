@@ -1532,7 +1532,6 @@ private fun UninstallPage(
         }
     }
     var whitelistOnly by remember { mutableStateOf(prefs.getBoolean(UninstallConfig.WHITELIST_ONLY, false)) }
-    var freezeEnabled by remember { mutableStateOf(prefs.getBoolean(UninstallConfig.FREEZE_ENABLED, false)) }
     var response by remember {
         val previous = if (prefs.getBoolean(UninstallConfig.SPOOF_RESULT, false))
             UninstallConfig.SPOOF_SUCCESS else UninstallConfig.DEFAULT_RESPONSE
@@ -1564,16 +1563,6 @@ private fun UninstallPage(
             summary = if (moduleActive) "是否启用管控，有请求时会询问你是否允许"
                 else "等待 system_server Hook 激活，激活后恢复上次设置",
             enabled = moduleActive,
-        )
-        SwitchPreference(
-            checked = freezeEnabled,
-            onCheckedChange = {
-                freezeEnabled = it
-                prefs.edit().putBoolean(UninstallConfig.FREEZE_ENABLED, it).apply()
-            },
-            title = "管控应用冻结",
-            summary = "将冻结应用的请求纳入管控，包括 disable、disable-user 等操作",
-            enabled = enabled && moduleActive,
         )
         Column {
             BasicComponent(

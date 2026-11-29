@@ -111,7 +111,6 @@ public class Check {
   Method shell=PackageManagerShellCommand.class.getDeclaredMethod("onCommand",String.class);
   c.resolver.policy=new Bundle();
   c.resolver.policy.putBoolean(UninstallConfig.ENABLED,true);
-  c.resolver.policy.putBoolean(UninstallConfig.FREEZE_ENABLED,true);
   list(UninstallConfig.BLACKLIST,"uid:2000");
   Object[] hideArgs={"target.app",true,10};
   XposedModule.Action hideTarget=()->module.call(hide,impl,hideArgs,()->true);
@@ -215,8 +214,10 @@ public class Check {
   batch=PackageManagerService.class.getDeclaredMethod("setEnabledSettings",List.class,int.class,String.class);
   c.resolver.policy=new Bundle();c.resolver.policy.putBoolean(UninstallConfig.ENABLED,true);
   list(UninstallConfig.BLACKLIST,"uid:2000");
-  single(2,null,true,false);check(c.resolver.records==0); // New switch defaults off.
-  c.resolver.policy.putBoolean(UninstallConfig.FREEZE_ENABLED,true);
+  // Freezing follows the master switch; absent or stale legacy settings cannot bypass it.
+  single(2,null,false,false);
+  c.resolver.policy.putBoolean("freeze_enabled",false);single(2,null,false,false);
+  c.resolver.policy.putBoolean("freeze_enabled",true);single(2,null,false,false);
   for(int state:new int[]{2,3,4}){
    single(state,null,false,false);reason("黑名单");
    check("freeze".equals(c.resolver.record.get("operation")));

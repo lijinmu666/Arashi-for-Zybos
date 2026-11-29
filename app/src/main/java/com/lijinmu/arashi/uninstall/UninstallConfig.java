@@ -6,7 +6,6 @@ import android.content.SharedPreferences;
 public final class UninstallConfig {
     public static final String PREF_NAME = "uninstall_validation";
     public static final String ENABLED = "enabled";
-    public static final String FREEZE_ENABLED = "freeze_enabled";
     public static final String OPERATION = "operation";
     public static final String UNINSTALL = "uninstall";
     public static final String FREEZE = "freeze";
