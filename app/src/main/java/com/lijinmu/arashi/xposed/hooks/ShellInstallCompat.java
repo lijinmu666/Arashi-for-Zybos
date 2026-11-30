@@ -1,6 +1,7 @@
 package com.lijinmu.arashi.xposed.hooks;
 
 import java.io.PrintWriter;
+import java.io.File;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
@@ -21,13 +22,18 @@ public final class ShellInstallCompat {
 
     public static int run(Object shell, String command) {
         try {
-            if ("install-incremental".equals(command)) {
-                throw new IllegalArgumentException("Incremental installation is unavailable on this firmware; use adb install --no-incremental");
-            }
             if ("install-commit".equals(command)) {
+                long timeout = 60000;
+                String option;
+                while ((option = (String) call(shell, "getNextOption", new Class<?>[0])) != null) {
+                    if (!"--staged-ready-timeout".equals(option))
+                        throw new IllegalArgumentException("Unsupported install-commit option: " + option);
+                    timeout = Long.parseLong(required(shell));
+                    if (timeout < 0) throw new IllegalArgumentException("Timeout must not be negative");
+                }
                 int id = Integer.parseInt(required(shell));
                 if (next(shell) != null) throw new IllegalArgumentException("Unexpected install-commit argument");
-                return (Integer) call(shell, "doCommitSession", new Class<?>[]{int.class, boolean.class}, id, true);
+                return commit(shell, id, timeout);
             }
             return createOrInstall(shell, command);
         } catch (Throwable error) {
@@ -45,15 +51,19 @@ public final class ShellInstallCompat {
                 shell.getClass().getClassLoader());
         Object params = type.getConstructor(int.class).newInstance(1);
         // Match normal pm install: replacement is enabled unless explicitly disabled.
-        flags(params, 2, true);
+        flags(params, 2 | 4194304, true);
+        call(params, "setPackageSource", new Class<?>[]{int.class}, 1);
         int user = -1;
         String installer = null;
         long size = -1;
         boolean multi = false;
+        boolean forceNonStaged = false;
+        boolean apex = false;
+        long stagedTimeout = 60000;
         String option;
         while ((option = (String) call(shell, "getNextOption", new Class<?>[0])) != null) {
             switch (option) {
-                case "-r": flags(params, 2, true); break;
+                case "-r": break; // Replacement is already the default; -R wins as on AOSP.
                 case "-R": flags(params, 2, false); break;
                 case "-t": flags(params, 4, true); break;
                 case "-d": flags(params, 128, true); break;
@@ -61,9 +71,35 @@ public final class ShellInstallCompat {
                 case "-s": flags(params, 8, true); break;
                 case "-f": flags(params, 16, true); break;
                 case "--dont-kill": flags(params, 4096, true); break;
-                case "--force-sdk": flags(params, 8192, true); break;
-                case "--instant": case "--ephemeral": flags(params, 2048, true); break;
-                case "--full": flags(params, 2048, false); break;
+                case "--force-sdk": break; // Retained by the native parser as a no-op.
+                case "--instantapp": case "--instant": case "--ephemeral":
+                    call(params, "setInstallAsInstantApp", new Class<?>[]{boolean.class}, true); break;
+                case "--full": call(params, "setInstallAsInstantApp", new Class<?>[]{boolean.class}, false); break;
+                case "--restrict-permissions": flags(params, 4194304, false); break;
+                case "--skip-enable": call(params, "setApplicationEnabledSettingPersistent", new Class<?>[0]); break;
+                case "--force-uuid":
+                    flags(params, 512, true);
+                    String volume = required(shell);
+                    set(params, "volumeUuid", "internal".equals(volume) ? null : volume); break;
+                case "--enable-rollback":
+                    flags(params, 262144, true);
+                    if (installer == null) installer = "com.android.shell"; break;
+                case "--update-ownership":
+                    flags(params, 33554432, true);
+                    if (installer == null) installer = "com.android.shell"; break;
+                case "--force-queryable": call(params, "setForceQueryable", new Class<?>[0]); break;
+                case "--preload": call(params, "setInstallAsVirtualPreload", new Class<?>[0]); break;
+                case "--apex":
+                    call(params, "setInstallAsApex", new Class<?>[0]);
+                    set(params, "isStaged", true); apex = true; break;
+                case "--force-non-staged": forceNonStaged = true; break;
+                case "--staged-ready-timeout":
+                    stagedTimeout = Long.parseLong(required(shell));
+                    if (stagedTimeout < 0) throw new IllegalArgumentException("Timeout must not be negative");
+                    break;
+                // These are explicit native install flags; PackageInstaller retains validation.
+                case "--bypass-low-target-sdk-block": flags(params, 16777216, true); break;
+                case "--skip-verification": flags(params, 524288, true); break;
                 case "--user":
                     String value = required(shell);
                     user = "all".equals(value) ? -1 : ("current".equals(value) || "cur".equals(value) ? -2 : Integer.parseInt(value));
@@ -78,7 +114,13 @@ public final class ShellInstallCompat {
                 case "--pkg": set(params, "appPackageName", required(shell)); break;
                 case "--abi":
                     String abi = required(shell);
-                    // Let PackageInstaller perform the final ABI validation.
+                    if (!"-".equals(abi)) {
+                        Class<?> build = Class.forName("android.os.Build", false, shell.getClass().getClassLoader());
+                        String[] supported = (String[]) build.getField("SUPPORTED_ABIS").get(null);
+                        boolean found = false;
+                        for (String candidate : supported) if (abi.equals(candidate)) found = true;
+                        if (!found) throw new IllegalArgumentException("ABI " + abi + " not supported on this device");
+                    }
                     set(params, "abiOverride", abi); break;
                 case "--install-location": set(params, "installLocation", Integer.parseInt(required(shell))); break;
                 case "--install-reason": set(params, "installReason", Integer.parseInt(required(shell))); break;
@@ -91,12 +133,16 @@ public final class ShellInstallCompat {
                 default: throw new IllegalArgumentException("Unsupported install option: " + option);
             }
         }
+        if (forceNonStaged) set(params, "isStaged", false);
         List<String> paths = new ArrayList<>();
         String path;
         while ((path = next(shell)) != null) paths.add(path);
         boolean createOnly = "install-create".equals(command);
         if (createOnly && !paths.isEmpty()) throw new IllegalArgumentException("install-create takes no APK paths");
         if (!createOnly && multi) throw new IllegalArgumentException("Use install-create for a multi-package parent");
+        boolean dataLoader = "install-incremental".equals(command) || "install-streaming".equals(command);
+        if (dataLoader) return ShellDataLoaderCompat.install(shell, params, installer, user,
+                paths, size, apex, stagedTimeout, "install-incremental".equals(command));
         if (!createOnly && paths.isEmpty()) paths.add("-");
         if (paths.contains("-") && (paths.size() != 1 || size <= 0))
             throw new IllegalArgumentException("Stdin installation requires one APK and -S SIZE");
@@ -123,12 +169,14 @@ public final class ShellInstallCompat {
                 return 0;
             }
             for (int i = 0; i < paths.size(); i++) {
+                String splitName = paths.size() > 1 ? new File(paths.get(i)).getName()
+                        : apex ? "base.apex" : "base.apk";
                 int result = (Integer) call(shell, "doWriteSplit",
                         new Class<?>[]{int.class, String.class, long.class, String.class, boolean.class},
-                        id, paths.get(i), size, i == 0 ? "base.apk" : "split_" + i + ".apk", false);
+                        id, paths.get(i), size, splitName, false);
                 if (result != 0) return result;
             }
-            int result = (Integer) call(shell, "doCommitSession", new Class<?>[]{int.class, boolean.class}, id, true);
+            int result = commit(shell, id, stagedTimeout);
             transferred = result == 0;
             return result;
         } finally {
@@ -137,6 +185,34 @@ public final class ShellInstallCompat {
                 catch (Throwable ignored) {}
             }
         }
+    }
+
+    static int commit(Object shell, int id, long timeout) throws Throwable {
+        int result = (Integer) call(shell, "doCommitSession", new Class<?>[]{int.class, boolean.class}, id, false);
+        if (result != 0) return result;
+        Object installer = packageInstaller(shell);
+        Object info = call(installer, "getSessionInfo", new Class<?>[]{int.class}, id);
+        if (info != null && Boolean.TRUE.equals(call(info, "isStaged", new Class<?>[0])) && timeout > 0) {
+            return (Integer) call(shell, "doWaitForStagedSessionReady",
+                    new Class<?>[]{int.class, long.class, PrintWriter.class}, id, timeout,
+                    (PrintWriter) call(shell, "getOutPrintWriter", new Class<?>[0]));
+        }
+        PrintWriter out = (PrintWriter) call(shell, "getOutPrintWriter", new Class<?>[0]);
+        out.println("Success");
+        out.flush();
+        return 0;
+    }
+
+    static Object packageInstaller(Object shell) throws Throwable {
+        Class<?> type = shell.getClass();
+        while (type != null) {
+            try {
+                Field field = type.getDeclaredField("mInterface");
+                field.setAccessible(true);
+                return call(field.get(shell), "getPackageInstaller", new Class<?>[0]);
+            } catch (NoSuchFieldException absent) { type = type.getSuperclass(); }
+        }
+        throw new NoSuchFieldException("PackageManagerShellCommand.mInterface");
     }
 
     private static String next(Object shell) throws Throwable {
@@ -159,7 +235,7 @@ public final class ShellInstallCompat {
         params.getClass().getField(name).set(params, value);
     }
 
-    private static Object call(Object target, String name, Class<?>[] types, Object... args) throws Throwable {
+    static Object call(Object target, String name, Class<?>[] types, Object... args) throws Throwable {
         for (Class<?> owner = target.getClass(); owner != null; owner = owner.getSuperclass()) {
             Method method;
             try { method = owner.getDeclaredMethod(name, types); }

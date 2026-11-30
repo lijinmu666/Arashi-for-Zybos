@@ -1117,14 +1117,15 @@ private fun HookPage(
     val tcpHistoryTitle = "TCP 拦截记录"
     val tcpHistorySummary = "查看触发时间、错误码、响应状态和调用详情"
     val backgroundListTitle = "后台保留白名单"
-    val backgroundListSummary = if (backgroundSelected.isEmpty()) "目前划卡后保留所有应用后台进程"
-        else "目前划卡后只保留已选择的 ${backgroundSelected.size} 个应用"
+    val backgroundListSummary = if (backgroundSelected.isEmpty()) "划卡及厂商熄屏清理时保护所有应用"
+        else "划卡及厂商熄屏清理时只保护已选择的 ${backgroundSelected.size} 个应用"
     val groups = listOf(
         "安装" to listOf(
             HookItem("允许外部应用安装", "绕过 PackageInstaller 安装限制，允许安装外部应用", HookConfig.KEY_EXTERNAL_INSTALL),
             HookItem("允许 Shell 安装", "绕过系统的 Shell 安装限制，允许 adb 和 pm install 安装应用", HookConfig.KEY_SHELL_INSTALL),
             HookItem("禁用安装器验证", "允许非特权安装器安装和更新其它应用", HookConfig.KEY_DISABLE_INSTALLER_AUTH),
             HookItem("解除安装黑名单限制", "允许安装和平精英等在内被硬编码 mZybBlacklistApp 中的包名", HookConfig.KEY_CLEAR_BLACKLIST),
+            HookItem("解除 SN 系统包扫描限制", "允许系统加载被设备序列号规则屏蔽的预装应用，重启后生效", HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER),
         ),
         "限制" to listOf(
             HookItem("允许使用无线调试", "阻止系统强制禁用无线调试", HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING),
@@ -1133,10 +1134,11 @@ private fun HookPage(
             HookItem("禁用强制冻结应用", "解除系统强制禁用名单、禁止解冻及安装卸载时保留禁用状态的限制", HookConfig.KEY_DISABLE_FORCED_FREEZE),
             HookItem("允许 WiFi 网页登录", "允许连接到认证型 WiFi 并正常跳转到 “登录到网络” 登录验证网页", HookConfig.KEY_CAPTIVE_PORTAL),
             HookItem("允许 USB 文件传输", "允许挂载外部 USB 设备和使用数据传输", HookConfig.KEY_ALLOW_USB),
+            HookItem("允许调试调用厂商接口", "允许 root 和 Shell 通过厂商系统接口的入口检查", HookConfig.KEY_ALLOW_ZYB_SYSTEM_API),
         ),
         "行为" to listOf(
             HookItem("允许打开开发者选项", "绕过系统设置检查，允许打开开发者选项的 Activity", HookConfig.KEY_DEV_OPTIONS),
-            HookItem("保留后台进程", "拦截系统在划卡后杀死应用后台进程", HookConfig.KEY_KEEP_BACKGROUND),
+            HookItem("保留后台进程", "拦截划卡清理和厂商熄屏清理，按后台保留白名单保护应用", HookConfig.KEY_KEEP_BACKGROUND),
             HookItem("允许任意应用设置壁纸", "允许任意应用设置壁纸，并移除新版桌面覆盖系统壁纸的静态背景。需要系统框架和桌面作用域", HookConfig.KEY_ALLOW_WALLPAPER),
             HookItem("恢复 Monet 颜色", "修复基于壁纸的动态配色", HookConfig.KEY_SYSTEMUI_MONET),
             HookItem("恢复通知长按操作", "允许使用通知卡片的长按菜单", HookConfig.KEY_NOTIFICATION_LONG_PRESS),
@@ -1214,6 +1216,7 @@ private fun HookPage(
                                 HookConfig.KEY_BLOCK_APP_UNINSTALL,
                                 HookConfig.KEY_BOOT_ANIMATION_NO_WAIT,
                                 HookConfig.KEY_CLEAR_BLACKLIST -> "重启系统后生效"
+                                HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER -> "重启系统后生效"
                                 HookConfig.KEY_STATUS_BAR_DATE -> "下一次时钟刷新后生效"
                                 HookConfig.KEY_ICON_LAUNCH_ANIMATION -> "设置已保存，首次安装后需重启桌面"
                                 HookConfig.KEY_IOS_ICONS -> "重启桌面后生效"

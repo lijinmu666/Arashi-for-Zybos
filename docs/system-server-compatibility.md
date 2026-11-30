@@ -39,7 +39,7 @@
 | 导航与下拉面板（框架侧） | StatusBarManagerService.disableLocked + PWM.isUserSetupComplete 匹配 | 匹配 | 匹配 | 匹配 |
 | 全局 iOS 图标遮罩 | OMS 字段/persist 匹配；Android 14 路径 | SDK < 34，按原设计跳过 | SDK < 34，按原设计跳过 | 同 7.10；随附 framework.jar 的字符串 FabricatedOverlay 接口可核对 |
 
-9.1.2 的 Shell 兼容实现保留现有限制：缺失原生 incremental handler 时 `install-incremental` 返回明确错误，需使用 `adb install --no-incremental`；未伪造增量安装成功。本次没有改变这项既有行为。
+9.1.2 的 Shell 兼容实现现通过原始 `PackageManagerShellCommandDataLoader` 创建 incremental/streaming 参数，使用真实会话 `addFile` 和原始提交处理，支持本地 APK、split、stdin 文件描述符及 V4 签名。IncFS 或 native loader 不可用时保留原始异常/失败结果，不回报伪造成功。实现和主机验证详见 [vendor-framework-boundaries.md](vendor-framework-boundaries.md)。
 
 ## 本次改动
 

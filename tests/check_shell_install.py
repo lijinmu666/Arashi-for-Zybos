@@ -124,6 +124,7 @@ return hooks.containsKey(e)?hooks.get(e).run(new Chain(o,args,original)):origina
 }
 ''',
         'com/lijinmu/arashi/xposed/hooks/ShellInstallCompat.java': (ROOT / 'app/src/main/java/com/lijinmu/arashi/xposed/hooks/ShellInstallCompat.java').read_text(),
+        'com/lijinmu/arashi/xposed/hooks/ShellDataLoaderCompat.java': (ROOT / 'app/src/main/java/com/lijinmu/arashi/xposed/hooks/ShellDataLoaderCompat.java').read_text(),
         'Reflect.java': reflect,
         'android/util/ArraySet.java': '''package android.util;
 public class ArraySet<E> extends java.util.HashSet<E>{}''',
@@ -131,6 +132,8 @@ public class ArraySet<E> extends java.util.HashSet<E>{}''',
 public class PackageManagerShellCommand {
 public int calls;public boolean throwing;public java.io.StringWriter errors=new java.io.StringWriter();
 public int created,written,committed,arg;
+public final PM mInterface=new PM();
+public static class PM {public PM getPackageInstaller(){return this;}public Object getSessionInfo(int id){return null;}}
 public String getNextOption(){return null;}public String getNextArg(){return arg++==0?"a.apk":null;}
 public java.io.PrintWriter getOutPrintWriter(){return new java.io.PrintWriter(new java.io.StringWriter());}
 public static class FD {public long getStatSize(){return 100;}public void close(){}}
@@ -147,7 +150,7 @@ private int runIncrementalInstall(){return run(12);}private int runInstallCommit
 private int runInstallCreate(){return run(14);}
 }''',
         'android/content/pm/PackageInstaller.java': '''package android.content.pm;
-public class PackageInstaller {public static class SessionParams {public int installFlags;public long sizeBytes;public SessionParams(int mode){}}}''',
+public class PackageInstaller {public static class SessionParams {public int installFlags;public long sizeBytes;public SessionParams(int mode){}public void setPackageSource(int s){}}}''',
         'com/android/server/pm/PackageInstallerService.java': '''package com.android.server.pm;
 public class PackageInstallerService {
 private void enforceZybInstallerAllowed(int uid,int pid,String process,String installer){}

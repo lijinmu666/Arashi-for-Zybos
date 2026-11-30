@@ -19,7 +19,32 @@ public final class ControlHooks {
 
     public static void hookSystemServer(XposedModule mod, ClassLoader cl) {
         hookKeepBackground(mod, cl);
+        hookScreenOffCleanup(mod, cl);
         Log.i(TAG, "control hooks initialized");
+    }
+
+    private static void hookScreenOffCleanup(XposedModule mod, ClassLoader cl) {
+        try {
+            Class<?> owner = Class.forName("com.android.server.ZybosProcessManagerService", false, cl);
+            Method stop = Reflect.findMethodExact(owner, "forceStopPackage", String.class);
+            if (stop == null || stop.getReturnType() != void.class) return;
+            mod.hook(stop).intercept(chain -> {
+                String process = (String) chain.getArg(0);
+                // Wake-lock owners can be reported as package:process.
+                String pkg = process == null ? null : process.split(":", 2)[0];
+                if (ConfigManager.shouldKeepBackground(pkg)) return null;
+                return chain.proceed();
+            });
+            for (Method caller : owner.getDeclaredMethods()) {
+                if (!caller.getName().equals("screenOffCheck")) continue;
+                try { mod.deoptimize(caller); }
+                catch (Throwable error) { Log.w(TAG, "Cannot deoptimize screen-off cleanup", error); }
+            }
+        } catch (ClassNotFoundException absent) {
+            // Optional vendor service; never replace a missing target with an AOSP kill hook.
+        } catch (Throwable error) {
+            Log.w(TAG, "Vendor screen-off cleanup hook unavailable", error);
+        }
     }
 
 private static void hookKeepBackground(XposedModule mod, ClassLoader cl) {
