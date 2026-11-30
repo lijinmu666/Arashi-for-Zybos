@@ -20,11 +20,19 @@ public final class HookSettingsSync {
             Map<String, ?> saved = remote.getAll();
             SharedPreferences.Editor editor = remote.edit();
             boolean changed = !Boolean.TRUE.equals(saved.get(HookConfig.KEY_REMOTE_READY));
+            Map<String, ?> values = local.getAll();
             for (String key : HookConfig.keys()) {
-                boolean value = HookConfig.KEY_AOSP_STATUS_ICONS.equals(key)
-                        ? HookConfig.statusBarIconsEnabled(local.getAll())
-                        : local.getBoolean(key, HookConfig.defaultEnabled(key));
-                value = value && HookConfig.isVersionSupported(key);
+                HookConfig.SwitchMode mode = HookConfig.switchMode(values, key);
+                // Publish the user's intent, not today's effective value. Remote readers
+                // must reevaluate defaults after OTA without requiring Arashi to open.
+                if (mode == HookConfig.SwitchMode.DEFAULT) {
+                    if (saved.containsKey(key)) {
+                        editor.remove(key);
+                        changed = true;
+                    }
+                    continue;
+                }
+                boolean value = mode == HookConfig.SwitchMode.ENABLED;
                 if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key)) {
                     value = value && android.os.Build.VERSION.SDK_INT >= 34
                             && service.getScope().contains("system");
