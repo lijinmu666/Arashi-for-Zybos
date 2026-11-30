@@ -60,6 +60,8 @@ public class ProviderCheck {
     expected = BehaviorCompatibility.supportsVersion(version, 13);
    check(HookConfig.defaultEnabled(key) == expected);
   }
+  check(!HookConfig.defaultEnabled(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER));
+  check(!HookConfig.defaultEnabled(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API));
   Prefs prefs = new Prefs();
   Bundle defaults = read(prefs);
   for (String key : HookConfig.keys())

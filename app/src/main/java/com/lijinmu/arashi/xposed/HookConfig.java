@@ -58,6 +58,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
     }
 
     public static boolean defaultEnabled(String key) {
+        if (KEY_ALLOW_ZYB_SYSTEM_API.equals(key) || KEY_DISABLE_SN_PACKAGE_FILTER.equals(key)) return false;
         if (!isVersionSupported(key)) return false;
         // All items in the Installation and Restrictions categories default to enabled.
         if (KEY_EXTERNAL_INSTALL.equals(key)
@@ -69,9 +70,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
                 || KEY_DISABLE_PADMS_WATCHDOG.equals(key)
                 || KEY_DISABLE_FORCED_FREEZE.equals(key)
                 || KEY_CAPTIVE_PORTAL.equals(key)
-                || KEY_ALLOW_USB.equals(key)
-                || KEY_ALLOW_ZYB_SYSTEM_API.equals(key)
-                || KEY_DISABLE_SN_PACKAGE_FILTER.equals(key)) return true;
+                || KEY_ALLOW_USB.equals(key)) return true;
         return !KEY_ICON_LAUNCH_ANIMATION.equals(key)
                 && !KEY_BOOT_ANIMATION_NO_WAIT.equals(key)
                 && !KEY_AOSP_APP_DETAILS.equals(key)

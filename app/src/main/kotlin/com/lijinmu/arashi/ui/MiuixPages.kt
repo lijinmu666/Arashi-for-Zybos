@@ -1125,14 +1125,12 @@ private fun HookPage(
             HookItem("允许 Shell 安装", "绕过系统的 Shell 安装限制，允许 adb 和 pm install 安装应用", HookConfig.KEY_SHELL_INSTALL),
             HookItem("禁用安装器验证", "允许非特权安装器安装和更新其它应用", HookConfig.KEY_DISABLE_INSTALLER_AUTH),
             HookItem("解除安装黑名单限制", "允许安装和平精英等在内被硬编码 mZybBlacklistApp 中的包名", HookConfig.KEY_CLEAR_BLACKLIST),
-            HookItem("解除 SN 系统包扫描限制", "允许系统加载被设备序列号规则屏蔽的预装应用，重启后生效", HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER),
         ),
         "限制" to listOf(
             HookItem("允许使用无线调试", "阻止系统强制禁用无线调试", HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING),
             HookItem("阻止卸载应用", "清空系统自动清理应用的硬编码黑名单并阻止清理卸载执行", HookConfig.KEY_BLOCK_APP_UNINSTALL),
             HookItem("禁用 PadMs 看门狗", "阻止系统恢复 PadMs", HookConfig.KEY_DISABLE_PADMS_WATCHDOG),
             HookItem("禁用强制冻结应用", "解除系统强制禁用名单、禁止解冻及安装卸载时保留禁用状态的限制", HookConfig.KEY_DISABLE_FORCED_FREEZE),
-            HookItem("允许调试调用厂商接口", "允许 root 和 Shell 通过厂商系统接口的入口检查", HookConfig.KEY_ALLOW_ZYB_SYSTEM_API),
             HookItem("允许 WiFi 网页登录", "允许连接到认证型 WiFi 并正常跳转到 “登录到网络” 登录验证网页", HookConfig.KEY_CAPTIVE_PORTAL),
             HookItem("允许 USB 文件传输", "允许挂载外部 USB 设备和使用数据传输", HookConfig.KEY_ALLOW_USB),
         ),
@@ -1216,7 +1214,6 @@ private fun HookPage(
                                 HookConfig.KEY_BLOCK_APP_UNINSTALL,
                                 HookConfig.KEY_BOOT_ANIMATION_NO_WAIT,
                                 HookConfig.KEY_CLEAR_BLACKLIST -> "重启系统后生效"
-                                HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER -> "重启系统后生效"
                                 HookConfig.KEY_STATUS_BAR_DATE -> "下一次时钟刷新后生效"
                                 HookConfig.KEY_ICON_LAUNCH_ANIMATION -> "设置已保存，首次安装后需重启桌面"
                                 HookConfig.KEY_IOS_ICONS -> "重启桌面后生效"
@@ -3054,6 +3051,43 @@ private fun AboutCard(
 private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) = Page(a, "关于 Arashi", back) {
     var versionTapCount by remember { mutableIntStateOf(0) }
     var lastVersionTapAt by remember { mutableLongStateOf(0L) }
+    val prefs = remember(a) { a.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE) }
+    var showUnpublishedHooks by remember { mutableStateOf(false) }
+    var disableSnPackageFilter by remember { mutableStateOf(false) }
+    var allowZybSystemApi by remember { mutableStateOf(false) }
+    OverlayDialog(
+        show = showUnpublishedHooks,
+        title = "未公开使用的 Hook",
+        onDismissRequest = { showUnpublishedHooks = false },
+    ) {
+        Column {
+            SwitchPreference(
+                title = "解除 SN 系统包扫描限制",
+                checked = disableSnPackageFilter,
+                onCheckedChange = { disableSnPackageFilter = it },
+            )
+            SwitchPreference(
+                title = "允许调试调用厂商接口",
+                checked = allowZybSystemApi,
+                onCheckedChange = { allowZybSystemApi = it },
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton("取消", { showUnpublishedHooks = false }, Modifier.weight(1f))
+                TextButton(
+                    "保存",
+                    {
+                        prefs.edit()
+                            .putBoolean(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER, disableSnPackageFilter)
+                            .putBoolean(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API, allowZybSystemApi)
+                            .apply()
+                        showUnpublishedHooks = false
+                    },
+                    Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
+        }
+    }
     AboutCard("版本号", BuildConfig.VERSION_NAME, onClick = {
             val now = SystemClock.elapsedRealtime()
             versionTapCount = if (now - lastVersionTapAt <= 1200L) versionTapCount + 1 else 1
@@ -3061,7 +3095,9 @@ private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) 
             if (versionTapCount >= 7) {
                 versionTapCount = 0
                 lastVersionTapAt = 0L
-                MiuixPages.showMessage(a, "", "棍母棍母棍母")
+                disableSnPackageFilter = prefs.getBoolean(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER, false)
+                allowZybSystemApi = prefs.getBoolean(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API, false)
+                showUnpublishedHooks = true
             }
     })
     AboutCard("作者", "李瑾沐", arrow = true, onClick = {
