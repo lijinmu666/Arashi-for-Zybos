@@ -1132,9 +1132,9 @@ private fun HookPage(
             HookItem("阻止卸载应用", "清空系统自动清理应用的硬编码黑名单并阻止清理卸载执行", HookConfig.KEY_BLOCK_APP_UNINSTALL),
             HookItem("禁用 PadMs 看门狗", "阻止系统恢复 PadMs", HookConfig.KEY_DISABLE_PADMS_WATCHDOG),
             HookItem("禁用强制冻结应用", "解除系统强制禁用名单、禁止解冻及安装卸载时保留禁用状态的限制", HookConfig.KEY_DISABLE_FORCED_FREEZE),
+            HookItem("允许调试调用厂商接口", "允许 root 和 Shell 通过厂商系统接口的入口检查", HookConfig.KEY_ALLOW_ZYB_SYSTEM_API),
             HookItem("允许 WiFi 网页登录", "允许连接到认证型 WiFi 并正常跳转到 “登录到网络” 登录验证网页", HookConfig.KEY_CAPTIVE_PORTAL),
             HookItem("允许 USB 文件传输", "允许挂载外部 USB 设备和使用数据传输", HookConfig.KEY_ALLOW_USB),
-            HookItem("允许调试调用厂商接口", "允许 root 和 Shell 通过厂商系统接口的入口检查", HookConfig.KEY_ALLOW_ZYB_SYSTEM_API),
         ),
         "行为" to listOf(
             HookItem("允许打开开发者选项", "绕过系统设置检查，允许打开开发者选项的 Activity", HookConfig.KEY_DEV_OPTIONS),
