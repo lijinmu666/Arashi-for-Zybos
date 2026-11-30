@@ -58,6 +58,27 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
         return !BehaviorCompatibility.requiresVersion(key) || BehaviorCompatibility.isSupported();
     }
 
+    /** A missing preference follows the preset; only user actions store a Boolean. */
+    public enum SwitchMode { DEFAULT, ENABLED, DISABLED }
+
+    public static SwitchMode switchMode(java.util.Map<String, ?> values, String key) {
+        Object saved = values.get(key);
+        if (saved instanceof Boolean) return (Boolean) saved ? SwitchMode.ENABLED : SwitchMode.DISABLED;
+        if (KEY_AOSP_STATUS_ICONS.equals(key)
+                && (values.containsKey(KEY_AOSP_BLUETOOTH)
+                || values.containsKey(KEY_AOSP_WIFI) || values.containsKey(KEY_AOSP_BATTERY))) {
+            return statusBarIconsEnabled(values) ? SwitchMode.ENABLED : SwitchMode.DISABLED;
+        }
+        return SwitchMode.DEFAULT;
+    }
+
+    /** Availability never changes the stored mode, even across firmware updates. */
+    public static boolean isEnabled(java.util.Map<String, ?> values, String key) {
+        if (!isVersionSupported(key)) return false;
+        SwitchMode mode = switchMode(values, key);
+        return mode == SwitchMode.DEFAULT ? defaultEnabled(key) : mode == SwitchMode.ENABLED;
+    }
+
     public static boolean defaultEnabled(String key) {
         if (KEY_ALLOW_ZYB_SYSTEM_API.equals(key) || KEY_DISABLE_SN_PACKAGE_FILTER.equals(key)) return false;
         if (!isVersionSupported(key)) return false;

@@ -65,10 +65,7 @@ public final class ConfigManager {
             }
             Map<String, Boolean> fresh = new HashMap<>();
             for (String key : HookConfig.keys()) {
-                Object value = values.get(key);
-                fresh.put(key, HookConfig.KEY_AOSP_STATUS_ICONS.equals(key)
-                        ? HookConfig.statusBarIconsEnabled(values) : value instanceof Boolean
-                        ? (Boolean) value : HookConfig.defaultEnabled(key));
+                fresh.put(key, HookConfig.isEnabled(values, key));
             }
             Set<String> selected = new HashSet<>();
             Object stored = values.get(HookConfig.KEY_KEEP_BACKGROUND_WHITELIST);

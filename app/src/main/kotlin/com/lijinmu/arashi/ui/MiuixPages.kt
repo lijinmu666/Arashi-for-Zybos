@@ -1067,32 +1067,6 @@ private fun HookPage(
         label = "搜索…",
     )
     val prefs = a.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE)
-    val screenRecordingSupported = remember { com.lijinmu.arashi.xposed.BehaviorCompatibility.isScreenRecordingSupported() }
-    LaunchedEffect(prefs, screenRecordingSupported) {
-        if (!screenRecordingSupported) prefs.edit().putBoolean(HookConfig.KEY_RECORD_INTERNAL_AUDIO, false).apply()
-    }
-    val installerAuthSupported = remember { com.lijinmu.arashi.xposed.BehaviorCompatibility.isInstallerAuthSupported() }
-    LaunchedEffect(prefs, installerAuthSupported) {
-        if (!installerAuthSupported) prefs.edit().putBoolean(HookConfig.KEY_DISABLE_INSTALLER_AUTH, false).apply()
-    }
-    val forcedFreezeSupported = remember { com.lijinmu.arashi.xposed.BehaviorCompatibility.isForcedFreezeSupported() }
-    LaunchedEffect(prefs, forcedFreezeSupported) {
-        if (!forcedFreezeSupported) prefs.edit().putBoolean(HookConfig.KEY_DISABLE_FORCED_FREEZE, false).apply()
-    }
-    val padMsWatchdogSupported = remember { com.lijinmu.arashi.xposed.BehaviorCompatibility.isPadMsWatchdogSupported() }
-    LaunchedEffect(prefs, padMsWatchdogSupported) {
-        if (!padMsWatchdogSupported) prefs.edit().putBoolean(HookConfig.KEY_DISABLE_PADMS_WATCHDOG, false).apply()
-    }
-    val behaviorSupported = remember { com.lijinmu.arashi.xposed.BehaviorCompatibility.isSupported() }
-    LaunchedEffect(prefs, behaviorSupported) {
-        if (!behaviorSupported) {
-            prefs.edit()
-                .putBoolean(HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING, false)
-                .putBoolean(HookConfig.KEY_BLOCK_APP_UNINSTALL, false)
-                .apply()
-        }
-    }
-
     var backgroundSelected by remember {
         mutableStateOf(prefs.getStringSet(HookConfig.KEY_KEEP_BACKGROUND_WHITELIST, emptySet()).orEmpty().toSet())
     }
@@ -1189,16 +1163,14 @@ private fun HookPage(
                         val available = scopes.isAvailable(entry.key)
                         var checked by remember(entry.key) {
                             mutableStateOf(
-                                if (entry.key == HookConfig.KEY_AOSP_STATUS_ICONS)
-                                    HookConfig.statusBarIconsEnabled(prefs.all)
-                                else prefs.getBoolean(entry.key, HookConfig.defaultEnabled(entry.key)),
+                                HookConfig.isEnabled(prefs.all, entry.key),
                             )
                         }
                         DisposableEffect(prefs, entry.key) {
                             val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
                                 if (key == entry.key) {
                                     a.runOnUiThread {
-                                        checked = prefs.getBoolean(entry.key, HookConfig.defaultEnabled(entry.key))
+                                        checked = HookConfig.isEnabled(prefs.all, entry.key)
                                     }
                                 }
                             }
