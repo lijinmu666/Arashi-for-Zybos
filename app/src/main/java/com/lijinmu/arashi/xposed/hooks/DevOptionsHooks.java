@@ -1,7 +1,6 @@
 package com.lijinmu.arashi.xposed.hooks;
 
 import android.content.Context;
-import android.content.ContentResolver;
 import android.util.Log;
 import android.os.Bundle;
 
@@ -23,7 +22,6 @@ public final class DevOptionsHooks {
     private static final String TAG = "[Arashi-DevOpt]";
 
     private static final String PROP_ALLOW = "sys.allow.development";
-    private static final String KEY_SPECIAL_ADB = "special_enable_adb_debug";
 
     private DevOptionsHooks() {
     }
@@ -37,7 +35,7 @@ public final class DevOptionsHooks {
 
         hookEnabler(mod, cl);
 
-        hookSpecialAdbDebug(mod, cl);
+        DevOptionsAccessHooks.hookSettings(mod, cl);
 
         hookSettingsSideMenu(mod, cl);
 
@@ -698,25 +696,4 @@ private static void hookEnabler(XposedModule mod, ClassLoader cl) {
         }
     }
 
-private static void hookSpecialAdbDebug(XposedModule mod, ClassLoader cl) {
-        try {
-            Class<?> clz = Class.forName("android.provider.Settings$Global", false, cl);
-            Method m = Reflect.findMethodExact(clz, "getInt",
-                    ContentResolver.class, String.class, int.class);
-            if (m == null) {
-                Log.w(TAG, "Settings.Global.getInt not found");
-                return;
-            }
-            mod.hook(m).intercept(chain -> {
-                if (KEY_SPECIAL_ADB.equals(chain.getArg(1))
-                        && ConfigManager.isEnabled(HookConfig.KEY_DEV_OPTIONS)) {
-                    return 1;
-                }
-                return chain.proceed();
-            });
-            Log.i(TAG, "Settings.Global.getInt hook registered");
-        } catch (Throwable t) {
-            Log.w(TAG, "Settings.Global.getInt hook failed: " + t);
-        }
-    }
 }
