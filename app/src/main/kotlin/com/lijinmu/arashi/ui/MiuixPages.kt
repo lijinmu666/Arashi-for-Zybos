@@ -1129,7 +1129,6 @@ private fun HookPage(
             HookItem("屏蔽锁机广播", "拦截 ZpTcpService 发出的所有 login.fail 广播，以此防止云控锁机", HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL),
         ),
         "美化" to listOf(
-            HookItem("图标展开动画（实验）", "点击桌面图标时，尝试让应用从图标位置缩放展开至全屏。需要 Android 14 作业帮桌面作用域，首次安装后需重启桌面", HookConfig.KEY_ICON_LAUNCH_ANIMATION),
             HookItem("原版状态栏图标", "将电池、WLAN、蓝牙图标恢复为 AOSP 原版样式", HookConfig.KEY_AOSP_STATUS_ICONS),
             HookItem("解除通知图标数量限制", "取消普通状态栏通知图标的固定数量上限，按可用宽度显示", HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS),
             HookItem("iOS 样式图标遮罩", "统一桌面应用图标、文件夹与最近任务图标的圆角，保留应用切换后的图标。需要桌面作用域；Android 14 及更新版本还需系统框架作用域以修改全局自适应图标遮罩", HookConfig.KEY_IOS_SYSTEM_ICON_MASK),
@@ -1190,7 +1189,6 @@ private fun HookPage(
                                 HookConfig.KEY_BOOT_ANIMATION_NO_WAIT,
                                 HookConfig.KEY_CLEAR_BLACKLIST -> "重启系统后生效"
                                 HookConfig.KEY_STATUS_BAR_DATE -> "下一次时钟刷新后生效"
-                                HookConfig.KEY_ICON_LAUNCH_ANIMATION -> "设置已保存，首次安装后需重启桌面"
                                 HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "图标遮罩已请求更新，请重启桌面刷新，部分系统图标需重启设备"
                                 else -> null
                             }
@@ -3029,6 +3027,7 @@ private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) 
     var showUnpublishedHooks by remember { mutableStateOf(false) }
     var disableSnPackageFilter by remember { mutableStateOf(false) }
     var allowZybSystemApi by remember { mutableStateOf(false) }
+    var iconLaunchAnimation by remember { mutableStateOf(false) }
     OverlayDialog(
         show = showUnpublishedHooks,
         title = "未公开使用的 Hook",
@@ -3045,6 +3044,11 @@ private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) 
                 checked = allowZybSystemApi,
                 onCheckedChange = { allowZybSystemApi = it },
             )
+            SwitchPreference(
+                title = "图标展开动画",
+                checked = iconLaunchAnimation,
+                onCheckedChange = { iconLaunchAnimation = it },
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton("取消", { showUnpublishedHooks = false }, Modifier.weight(1f))
                 TextButton(
@@ -3053,6 +3057,7 @@ private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) 
                         prefs.edit()
                             .putBoolean(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER, disableSnPackageFilter)
                             .putBoolean(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API, allowZybSystemApi)
+                            .putBoolean(HookConfig.KEY_ICON_LAUNCH_ANIMATION, iconLaunchAnimation)
                             .apply()
                         showUnpublishedHooks = false
                     },
@@ -3071,6 +3076,7 @@ private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) 
                 lastVersionTapAt = 0L
                 disableSnPackageFilter = prefs.getBoolean(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER, false)
                 allowZybSystemApi = prefs.getBoolean(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API, false)
+                iconLaunchAnimation = prefs.getBoolean(HookConfig.KEY_ICON_LAUNCH_ANIMATION, false)
                 showUnpublishedHooks = true
             }
     })
