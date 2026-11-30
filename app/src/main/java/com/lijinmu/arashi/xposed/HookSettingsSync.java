@@ -20,6 +20,10 @@ public final class HookSettingsSync {
             Map<String, ?> saved = remote.getAll();
             SharedPreferences.Editor editor = remote.edit();
             boolean changed = !Boolean.TRUE.equals(saved.get(HookConfig.KEY_REMOTE_READY));
+            if (saved.containsKey(HookConfig.KEY_IOS_ICONS)) {
+                editor.remove(HookConfig.KEY_IOS_ICONS);
+                changed = true;
+            }
             Map<String, ?> values = local.getAll();
             for (String key : HookConfig.keys()) {
                 HookConfig.SwitchMode mode = HookConfig.switchMode(values, key);
@@ -33,10 +37,6 @@ public final class HookSettingsSync {
                     continue;
                 }
                 boolean value = mode == HookConfig.SwitchMode.ENABLED;
-                if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key)) {
-                    value = value && android.os.Build.VERSION.SDK_INT >= 34
-                            && service.getScope().contains("system");
-                }
                 if (!Boolean.valueOf(value).equals(saved.get(key))) {
                     editor.putBoolean(key, value);
                     changed = true;

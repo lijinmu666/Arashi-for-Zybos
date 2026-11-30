@@ -94,7 +94,7 @@ assert 'SystemIconMaskHooks.hook(this)' not in entry
 assert 'GlobalIconMaskHooks.hookSystemServer(this, cl)' in entry
 scope = (JAVA / 'xposed/HookScopes.java').read_text()
 uses = scope.split('private static boolean usesSystemServer', 1)[1].split('private static String[] applicationScopes', 1)[0]
-assert 'KEY_IOS_SYSTEM_ICON_MASK' not in uses
+assert 'KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34' in uses
 with tempfile.TemporaryDirectory() as directory:
     base = Path(directory)
     for name, source in STUBS.items():

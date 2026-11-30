@@ -24,8 +24,7 @@ public final class LauncherFolderHooks {
 
     public static void hookLauncher(XposedModule module, ClassLoader loader, boolean launcher3) {
         try {
-            Class<?> background = Class.forName(launcher3 ? "com.android.launcher3.folder.c0"
-                    : "com.android.launcher3.folder.b0", false, loader);
+            Class<?> background = findBackground(loader);
             Method draw = Reflect.findMethodExact(background, "c", Canvas.class);
             Field size = declared(background, "l");
             Field left = declared(background, "m");
@@ -34,7 +33,7 @@ public final class LauncherFolderHooks {
             Field owner = declared(background, "k");
             if (draw == null) return;
             module.hook(draw).intercept(chain -> {
-                if (!ConfigManager.isEnabled(HookConfig.KEY_IOS_ICONS)) return chain.proceed();
+                if (!ConfigManager.isEnabledCached(HookConfig.KEY_IOS_SYSTEM_ICON_MASK)) return chain.proceed();
                 Object target = chain.getThisObject();
                 // Read all state before changing the canvas so fallback stays safe.
                 float side = size.getInt(target);
@@ -59,6 +58,20 @@ public final class LauncherFolderHooks {
         } catch (Throwable error) {
             Log.w("[Arashi-Icons]", "Folder preview background hook unavailable", error);
         }
+    }
+
+    private static Class<?> findBackground(ClassLoader loader) throws ClassNotFoundException {
+        for (String name : new String[] { "com.android.launcher3.folder.a0",
+                "com.android.launcher3.folder.b0", "com.android.launcher3.folder.c0" }) {
+            try {
+                Class<?> type = Class.forName(name, false, loader);
+                if (type.getDeclaredField("l").getType() == int.class
+                        && type.getDeclaredField("k").getType() == View.class
+                        && type.getDeclaredField("e").getType() == float.class
+                        && Reflect.findMethodExact(type, "c", Canvas.class) != null) return type;
+            } catch (ClassNotFoundException | NoSuchFieldException ignored) {}
+        }
+        throw new ClassNotFoundException("No compatible folder preview background");
     }
 
     private static Field declared(Class<?> type, String name) throws NoSuchFieldException {

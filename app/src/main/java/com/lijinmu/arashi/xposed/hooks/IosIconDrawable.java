@@ -8,17 +8,21 @@ import android.graphics.drawable.Drawable;
 final class IosIconDrawable extends Drawable implements Drawable.Callback {
     private static final Path MASK = mask();
     private final Drawable original;
-    private final Drawable artwork;
     private boolean drawing;
     private final Paint composite = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     IosIconDrawable(Drawable original, String ignoredIdentity) {
         this.original = original;
+        original.setCallback(this);
+    }
+
+    private Drawable artwork() {
         Drawable source = original;
-        // The dock's drawable already clips to the old corner shape. Remove
-        // that wrapper so it cannot cut off the new mask from inside.
-        if (source.getClass().getName().equals(
-                "com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock.j")) {
+        // The dock wrapper has its own old corner clip. Resolve its current
+        // child on every draw: reusing the wrapper must not freeze its artwork.
+        String name = source.getClass().getName();
+        if (name.equals("com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock.j")
+                || name.equals("com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock.i")) {
             try {
                 java.lang.reflect.Field field = source.getClass().getDeclaredField("a");
                 field.setAccessible(true);
@@ -26,8 +30,7 @@ final class IosIconDrawable extends Drawable implements Drawable.Callback {
                 if (inner instanceof Drawable) source = (Drawable) inner;
             } catch (ReflectiveOperationException ignored) {}
         }
-        artwork = source;
-        original.setCallback(this);
+        return source;
     }
 
     Drawable original() { return original; }
@@ -110,6 +113,7 @@ final class IosIconDrawable extends Drawable implements Drawable.Callback {
             canvas.translate(bounds.left, bounds.top);
             Rect viewport = new Rect(0, 0, bounds.width(), bounds.height());
             canvas.clipPath(maskFor(new RectF(viewport)));
+            Drawable artwork = artwork();
             if (artwork instanceof AdaptiveIconDrawable) {
                 AdaptiveIconDrawable adaptive = (AdaptiveIconDrawable) artwork;
                 // Android expands BOTH layers into the same viewport. Artwork
