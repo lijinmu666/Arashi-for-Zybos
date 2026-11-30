@@ -43,6 +43,14 @@ public class ProviderCheck {
  }
  static void check(boolean ok) { if (!ok) throw new AssertionError(); }
  public static void main(String[] args) {
+  for (String version : new String[]{"V7.10.0", "V8.99.99", "V9.0.99", "V9.1.0", "V9.1.1", "V9.1.1-test"})
+   check(BehaviorCompatibility.supportsScreenRecordingVersion(version));
+  for (String version : new String[]{"V9.1.2", "V9.1.2-test", "V9.1.3", "V9.2.0", "V9.10.0", "V10.0.0", "unknown", "", "9.1.1", "V9.1", "V9.1.-1", "V999999999999.0.0"})
+   check(!BehaviorCompatibility.supportsScreenRecordingVersion(version));
+  check(!BehaviorCompatibility.supportsScreenRecordingVersion(null));
+  boolean recordingSupported = BehaviorCompatibility.supportsScreenRecordingVersion(System.getProperty("test.os.version"));
+  check(HookConfig.isVersionSupported(HookConfig.KEY_RECORD_INTERNAL_AUDIO) == recordingSupported);
+  check(HookConfig.defaultEnabled(HookConfig.KEY_RECORD_INTERNAL_AUDIO) == recordingSupported);
   // Category defaults must respect firmware boundaries, including unreadable versions.
   for (String key : new String[]{HookConfig.KEY_EXTERNAL_INSTALL, HookConfig.KEY_SHELL_INSTALL,
     HookConfig.KEY_DISABLE_INSTALLER_AUTH, HookConfig.KEY_CLEAR_BLACKLIST,
@@ -60,6 +68,8 @@ public class ProviderCheck {
     expected = BehaviorCompatibility.supportsVersion(version, 13);
    check(HookConfig.defaultEnabled(key) == expected);
   }
+  check(!HookConfig.defaultEnabled(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER));
+  check(!HookConfig.defaultEnabled(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API));
   Prefs prefs = new Prefs();
   Bundle defaults = read(prefs);
   for (String key : HookConfig.keys())
@@ -83,6 +93,6 @@ public class ProviderCheck {
     compiler = [shutil.which('javac')] if shutil.which('javac') else ['java', 'com.sun.tools.javac.Main']
     subprocess.run(compiler + ['-d', directory, str(prop), str(check),
         str(ACTUAL / 'HookConfig.java'), str(ACTUAL / 'BehaviorCompatibility.java')], check=True)
-    for version in ('V7.10.0', 'V7.13.0', 'V7.14.0', 'V9.1.2', 'unknown'):
+    for version in ('V7.10.0', 'V7.13.0', 'V7.14.0', 'V9.1.1', 'V9.1.2', 'V9.1.3', 'V9.2.0', 'V10.0.0', 'unknown'):
         subprocess.run(['java', '-Dtest.os.version=' + version, '-cp', directory,
                         'ProviderCheck'], check=True)
