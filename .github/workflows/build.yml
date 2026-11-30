@@ -28,6 +28,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      - name: 验证桌面快捷方式与小组件移除
+        run: python3 tests/check_launcher_shortcut_removal.py
       - name: 验证桌面图标切换、遮罩与形状
         run: |
           python3 tests/check_launcher_icon_updates.py

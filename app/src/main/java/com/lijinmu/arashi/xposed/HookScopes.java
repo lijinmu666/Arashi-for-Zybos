@@ -104,7 +104,8 @@ public final class HookScopes {
 
 
     private static boolean usesSystemServer(String key) {
-        return !HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key)
+        return !HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
+                && !HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key)
                 && !HookConfig.KEY_AOSP_APP_DETAILS.equals(key)
                 && !HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS.equals(key)
                 && !HookConfig.KEY_SYSTEMUI_MONET.equals(key)
@@ -144,7 +145,8 @@ public final class HookScopes {
                 || HookConfig.KEY_AOSP_APP_DETAILS.equals(key)) {
             return new String[] { "com.android.settings" };
         }
-        if (HookConfig.KEY_ALLOW_WALLPAPER.equals(key)
+        if (HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
+                || HookConfig.KEY_ALLOW_WALLPAPER.equals(key)
                 || HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key)) {
             return new String[] { "com.zuoyebang.iot.pad.launcher14", "com.android.launcher3" };
         }
