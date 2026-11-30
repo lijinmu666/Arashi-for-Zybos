@@ -6,12 +6,12 @@
 
 | 设置 | 入口 | 行为 |
 |---|---|---|
-| 安装 → 解除 SN 系统包扫描限制 | InstallPackageHelper.shouldBlockPackage(String,int)，可选旧 PMS 布局 | 仅跳过厂商按 SN 判断的扫描排除；调用者 addForInitLI 去优化。开关默认关闭，切换后重启 |
+| 安装 → 解除 SN 系统包扫描限制 | InstallPackageHelper.shouldBlockPackage(String,int)，可选旧 PMS 布局 | 仅跳过厂商按 SN 判断的扫描排除；调用者 addForInitLI 去优化。开关默认开启，切换后重启 |
 | 限制末尾 → 允许调试调用厂商接口 | ZybosSysApiService.enforceCallerIsSystem() | 仅为真实 UID 0/2000 跳过厂商入口检查；onTransact 去优化。普通应用仍走原检查 |
 | 保留后台进程（已有） | 既有 AMS.LocalService.zybForceStopPackage，以及新增 ZybosProcessManagerService.forceStopPackage(String) | 沿用同一白名单，覆盖厂商熄屏清理；package:process 按包名匹配。普通 AOSP force-stop、kill、LMK 机制不变 |
 | 允许 Shell 安装（已有） | PackageManagerShellCommand.onCommand / ShellInstallCompat | 在厂商删除 runInstall 系列处理方法时，恢复 streaming/incremental DataLoader 流程、原生支持的安装参数和 staged 等待 |
 
-新增两个开关默认关闭，保留升级前设置；只需要系统框架作用域。安装 SN 规则只能在下一次包扫描时改变结果，不在运行中注入或重装系统应用。
+新增两个开关默认开启，已明确保存的用户选择继续保留；只需要系统框架作用域。安装 SN 规则只能在下一次包扫描时改变结果，不在运行中注入或重装系统应用。
 
 ## 保留 AOSP 机制
 
