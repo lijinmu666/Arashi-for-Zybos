@@ -115,7 +115,7 @@ public final class HookScopes {
                 && !HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL.equals(key)
                 && !HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key)
                 && !HookConfig.KEY_STATUS_BAR_DATE.equals(key)
-                && !(HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34)
+                && !HookConfig.KEY_IOS_ICONS.equals(key)
                 && !HookConfig.KEY_EXTERNAL_INSTALL.equals(key)
                 && !HookConfig.KEY_CAPTIVE_PORTAL.equals(key)
                 && !HookConfig.KEY_DEV_OPTIONS.equals(key)
@@ -147,7 +147,7 @@ public final class HookScopes {
         }
         if (HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
                 || HookConfig.KEY_ALLOW_WALLPAPER.equals(key)
-                || HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key)) {
+                || HookConfig.KEY_IOS_ICONS.equals(key)) {
             return new String[] { "com.zuoyebang.iot.pad.launcher14", "com.android.launcher3" };
         }
         if (HookConfig.KEY_NOTIFICATION_LONG_PRESS.equals(key)
@@ -192,6 +192,7 @@ public final class HookScopes {
         }
 
         public boolean isAvailable(String key) {
+            if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             if (HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key) && !BehaviorCompatibility.isScreenRecordingSupported()) return false;
             if (HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             if (HookConfig.KEY_DISABLE_FORCED_FREEZE.equals(key) && !BehaviorCompatibility.isForcedFreezeSupported()) return false;
@@ -206,6 +207,7 @@ public final class HookScopes {
         }
 
         public String unavailableReason(String key) {
+            if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return "系统图标遮罩需要 Android 14 或更新版本";
             if (HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key) && !BehaviorCompatibility.isScreenRecordingSupported()) return BehaviorCompatibility.SCREEN_RECORDING_REQUIREMENT;
             if (HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key) && android.os.Build.VERSION.SDK_INT < 34) {
                 return "图标展开动画需要 Android 14 或更新版本的作业帮桌面";

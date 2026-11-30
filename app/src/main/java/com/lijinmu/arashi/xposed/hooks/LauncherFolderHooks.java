@@ -33,7 +33,7 @@ public final class LauncherFolderHooks {
             Field owner = declared(background, "k");
             if (draw == null) return;
             module.hook(draw).intercept(chain -> {
-                if (!ConfigManager.isEnabledCached(HookConfig.KEY_IOS_SYSTEM_ICON_MASK)) return chain.proceed();
+                if (!ConfigManager.isEnabledCached(HookConfig.KEY_IOS_ICONS)) return chain.proceed();
                 Object target = chain.getThisObject();
                 // Read all state before changing the canvas so fallback stays safe.
                 float side = size.getInt(target);

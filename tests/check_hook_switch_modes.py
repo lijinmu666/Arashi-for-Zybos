@@ -97,25 +97,14 @@ public class ModeCheck {
   HookSettingsSync.publish(context, service);
   check(local.getAll().equals(before));
   check(!remote.data.containsKey(HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING));
-  // Unified icon mask inherits a legacy desktop choice only when it has no choice yet.
-  String mask = HookConfig.KEY_IOS_SYSTEM_ICON_MASK, legacy = HookConfig.KEY_IOS_ICONS;
-  check(HookConfig.switchMode(local.data, mask) == HookConfig.SwitchMode.DEFAULT);
-  local.data.put(legacy, true);
-  remote.data.put(legacy, true);
+  // Desktop and global masks have independent persisted choices.
+  String mask = HookConfig.KEY_IOS_SYSTEM_ICON_MASK, desktop = HookConfig.KEY_IOS_ICONS;
+  local.data.put(desktop, true); local.data.put(mask, false);
   HookSettingsSync.publish(context, service);
-  check(HookConfig.isEnabled(remote.data, mask));
-  check(!remote.data.containsKey(legacy));
-  local.data.put(mask, false);
+  check(HookConfig.isEnabled(remote.data, desktop)); check(!HookConfig.isEnabled(remote.data, mask));
+  local.data.put(desktop, false); local.data.put(mask, true);
   HookSettingsSync.publish(context, service);
-  check(!HookConfig.isEnabled(remote.data, mask));
-  local.data.put(legacy, false);
-  local.data.put(mask, true);
-  HookSettingsSync.publish(context, service);
-  check(HookConfig.isEnabled(remote.data, mask));
-  local.data.remove(mask);
-  local.data.remove(legacy);
-  HookSettingsSync.publish(context, service);
-  check(HookConfig.switchMode(remote.data, mask) == HookConfig.SwitchMode.DEFAULT);
+  check(!HookConfig.isEnabled(remote.data, desktop)); check(HookConfig.isEnabled(remote.data, mask));
   // User toggling overrides the preset and survives subsequent synchronization.
   local.data.put(HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING, false);
   HookSettingsSync.publish(context, service);

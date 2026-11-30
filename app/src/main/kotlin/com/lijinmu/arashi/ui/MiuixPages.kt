@@ -1132,7 +1132,8 @@ private fun HookPage(
         "美化" to listOf(
             HookItem("原版状态栏图标", "将电池、WLAN、蓝牙图标恢复为 AOSP 原版样式", HookConfig.KEY_AOSP_STATUS_ICONS),
             HookItem("解除通知图标数量限制", "取消普通状态栏通知图标的固定数量上限，按可用宽度显示", HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS),
-            HookItem("iOS 样式图标遮罩", "统一桌面应用图标、文件夹与最近任务图标的圆角，保留应用切换后的图标。需要桌面作用域；Android 14 及更新版本还需系统框架作用域以修改全局自适应图标遮罩", HookConfig.KEY_IOS_SYSTEM_ICON_MASK),
+            HookItem("桌面图标样式", "统一桌面、快捷方式、最近任务及卸载界面的图标样式。需要桌面作用域", HookConfig.KEY_IOS_ICONS),
+            HookItem("iOS 样式图标遮罩", "修改系统全局自适应图标遮罩，需要 Android 14 及更新版本和系统框架作用域", HookConfig.KEY_IOS_SYSTEM_ICON_MASK),
             HookItem("状态栏显示日期", "仿 iPadOS 在状态栏左侧时间后显示月日与星期，如 16:40  10月17日周六", HookConfig.KEY_STATUS_BAR_DATE),
         ),
     )
@@ -1190,7 +1191,8 @@ private fun HookPage(
                                 HookConfig.KEY_BOOT_ANIMATION_NO_WAIT,
                                 HookConfig.KEY_CLEAR_BLACKLIST -> "重启系统后生效"
                                 HookConfig.KEY_STATUS_BAR_DATE -> "下一次时钟刷新后生效"
-                                HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "图标遮罩已请求更新，请重启桌面刷新，部分系统图标需重启设备"
+                                HookConfig.KEY_IOS_ICONS -> "设置已保存，请重启桌面刷新图标"
+                                HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "系统遮罩已请求更新，部分系统图标需重启设备"
                                 else -> null
                             }
                             if (effectMessage != null && scopes.isAvailable(entry.key)) {

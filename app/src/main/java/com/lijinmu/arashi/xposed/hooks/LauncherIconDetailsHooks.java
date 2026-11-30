@@ -5,6 +5,8 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.view.View;
+import android.view.ViewParent;
+import android.content.ComponentName;
 import android.util.Log;
 import com.lijinmu.arashi.xposed.ConfigManager;
 import com.lijinmu.arashi.xposed.HookConfig;
@@ -35,12 +37,29 @@ final class LauncherIconDetailsHooks {
             if (draw != null) module.hook(draw).intercept(chain -> {
                 View view = (View) chain.getThisObject();
                 if (launcher3) updateRecentRadius(view);
-                if (!ConfigManager.isEnabledCached(HookConfig.KEY_IOS_SYSTEM_ICON_MASK)) return chain.proceed();
+                if (!ConfigManager.isEnabledCached(HookConfig.KEY_IOS_ICONS)) return chain.proceed();
                 Drawable original = (Drawable) Reflect.callMethod(view, "getDrawable");
                 if (original == null) return chain.proceed();
                 Rect bounds = new Rect(original.getBounds());
                 if (bounds.isEmpty()) return chain.proceed();
                 Canvas canvas = (Canvas) chain.getArg(0);
+                try {
+                    Object task = findTask(view, launcher3);
+                    ComponentName component = componentOf(task);
+                    if (component != null) {
+                        Object key = LauncherIconHooks.field(task, "key");
+                        int userId = ((Number) LauncherIconHooks.field(key, "userId")).intValue();
+                        LauncherIconHooks.bind(original, view.getContext(), new TaskBinding(component, userId));
+                        IosIconDrawable styled = LauncherIconHooks.styled(original);
+                        if (styled != null) {
+                            styled.setBounds(bounds);
+                            styled.setAlpha(original.getAlpha());
+                            styled.setColorFilter(original.getColorFilter());
+                            styled.draw(canvas);
+                            return null;
+                        }
+                    }
+                } catch (Exception error) { Log.w(TAG, "Task artwork unavailable", error); }
                 int save = canvas.save();
                 try {
                     canvas.clipPath(IosIconDrawable.maskFor(new RectF(bounds)));
@@ -50,9 +69,46 @@ final class LauncherIconDetailsHooks {
         } catch (Throwable error) { Log.w(TAG, "Recent-task icon hook unavailable", error); }
     }
 
+    private static final class TaskBinding {
+        final android.content.Intent intent;
+        final android.os.UserHandle user;
+        TaskBinding(ComponentName component, int userId) {
+            intent = new android.content.Intent().setComponent(component);
+            user = android.os.UserHandle.of(userId);
+        }
+    }
+
+    private static Object findTask(View icon, boolean launcher3) throws Exception {
+        for (ViewParent parent = icon.getParent(); parent instanceof View; parent = parent.getParent()) {
+            if (!isTaskView(parent.getClass())) continue;
+            if (!launcher3) {
+                Object containers = Reflect.callMethod(parent, "getTaskIdAttributeContainers");
+                if (containers instanceof Object[]) {
+                    for (Object container : (Object[]) containers) {
+                        if (container == null) continue;
+                        boolean matches = false;
+                        Object task = null;
+                        for (java.lang.reflect.Field field : container.getClass().getDeclaredFields()) {
+                            if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
+                            field.setAccessible(true);
+                            Object value = field.get(container);
+                            if (value == icon) matches = true;
+                            if (value != null && value.getClass().getName().equals(
+                                    "com.android.systemui.shared.recents.model.Task")) task = value;
+                        }
+                        if (matches) return task;
+                    }
+                    if (((Object[]) containers).length > 1) return null;
+                }
+            }
+            return Reflect.callMethod(parent, "getTask");
+        }
+        return null;
+    }
+
     private static void updateRecentRadius(View view) {
         try {
-            if (ConfigManager.isEnabledCached(HookConfig.KEY_IOS_SYSTEM_ICON_MASK)) {
+            if (ConfigManager.isEnabledCached(HookConfig.KEY_IOS_ICONS)) {
                 float radius = ((Number) Reflect.callMethod(view, "getRadius")).floatValue();
                 android.content.res.ColorStateList color = (android.content.res.ColorStateList)
                         Reflect.callMethod(view, "getCardBackgroundColor");
@@ -72,5 +128,19 @@ final class LauncherIconDetailsHooks {
                 }
             }
         } catch (Exception error) { Log.w(TAG, "Unable to update recent-task corner clipping", error); }
+    }
+    private static boolean isTaskView(Class<?> type) {
+        for (; type != null; type = type.getSuperclass()) {
+            if (type.getName().equals("com.android.quickstep.views.TaskView")) return true;
+        }
+        return false;
+    }
+
+    private static ComponentName componentOf(Object task) throws Exception {
+        if (task == null) return null;
+        Object key = LauncherIconHooks.field(task, "key");
+        Object component = key == null ? null : Reflect.callMethod(key, "getComponent");
+        if (!(component instanceof ComponentName)) component = Reflect.callMethod(task, "getTopComponent");
+        return component instanceof ComponentName ? (ComponentName) component : null;
     }
 }

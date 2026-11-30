@@ -20,10 +20,6 @@ public final class HookSettingsSync {
             Map<String, ?> saved = remote.getAll();
             SharedPreferences.Editor editor = remote.edit();
             boolean changed = !Boolean.TRUE.equals(saved.get(HookConfig.KEY_REMOTE_READY));
-            if (saved.containsKey(HookConfig.KEY_IOS_ICONS)) {
-                editor.remove(HookConfig.KEY_IOS_ICONS);
-                changed = true;
-            }
             Map<String, ?> values = local.getAll();
             for (String key : HookConfig.keys()) {
                 HookConfig.SwitchMode mode = HookConfig.switchMode(values, key);

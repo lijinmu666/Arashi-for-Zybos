@@ -8,15 +8,22 @@ import android.graphics.drawable.Drawable;
 final class IosIconDrawable extends Drawable implements Drawable.Callback {
     private static final Path MASK = mask();
     private final Drawable original;
+    private final Drawable replacement;
     private boolean drawing;
     private final Paint composite = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     IosIconDrawable(Drawable original, String ignoredIdentity) {
+        this(original, ignoredIdentity, null);
+    }
+
+    IosIconDrawable(Drawable original, String ignoredIdentity, Drawable replacement) {
         this.original = original;
+        this.replacement = replacement;
         original.setCallback(this);
     }
 
     private Drawable artwork() {
+        if (replacement != null) return replacement;
         Drawable source = original;
         // The dock wrapper has its own old corner clip. Resolve its current
         // child on every draw: reusing the wrapper must not freeze its artwork.

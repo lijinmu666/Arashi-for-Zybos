@@ -42,3 +42,11 @@ python tools/audit_launcher_icons.py 7.10.2=/path/launcher710.apk 9.1.2=/path/la
 ## ZPD1321 桌面未生效修正
 
 此前只在 `b8.x.a(Canvas, Rect)` 外部裁剪已烘焙的位图，类名匹配不代表形状能够改变。现在只对有准确 Activity 绑定的普通图标使用原始图层重新遮罩；保持原 renderer Paint 的颜色/透明度以及外层徽标绘制。回归新增同组件位图 generationId 改变、位图对象替换、Activity 别名切换以及重复绘制不重复查询的检查。此修正仍待 ZPD1321 真机验证。
+
+## 恢复独立桌面开关
+
+桌面相关 Hook 恢复使用 `hook_ios_icons`，界面名称“桌面图标样式”，仅需桌面作用域；系统全局遮罩独立使用 `hook_ios_system_icon_mask`，仅需 Android 14 及以上的系统框架作用域。删除两键之间的隐式迁移，保留各自保存的用户选择。
+
+深层快捷方式通过 Intent 的 `shortcut_id` 查询对应用户的 ShortcutInfo，使用 getShortcutIconDrawable，缺失时不回退成所属应用图标。传统自定义快捷方式保留自身位图，工厂新生成时保存其原始图层快照，以便摆脱厂商烘焙遮罩；已经从磁盘读取且缺乏原始图层的传统快捷方式只能裁剪现有位图，不能恢复已丢失的像素。
+
+最近任务按 TaskView 对应任务的组件及 userId 重新遮罩；分组卡片按 IconView 匹配容器，避免串用另一个任务。卸载确认页按 app_package_name 获取当前启用的入口 Activity，定位样本的 g8.h0/b8.s0 包装图标；拖拽预览在 setItemInfo 时绑定当前项目。关闭桌面样式时恢复传入的原生 Drawable。尚需真机确认这些入口的显示效果。

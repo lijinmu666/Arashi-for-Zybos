@@ -96,6 +96,40 @@ public android.view.View k=new android.view.View();public int calls;public void 
 'com/android/launcher3/folder/b0.java': '''package com.android.launcher3.folder;
 public class b0 {public float l;public void c(android.graphics.Canvas c){throw new AssertionError("wrong obfuscated class");}}''',
 })
+sources['android/content/Context.java'] = sources['android/content/Context.java'].replace('public <T>', 'public Context getApplicationContext(){return this;}public <T>')
+sources['com/lijinmu/arashi/xposed/HookConfig.java'] = sources['com/lijinmu/arashi/xposed/HookConfig.java'].replace('KEY_IOS_SYSTEM_ICON_MASK','KEY_IOS_ICONS')
+sources['android/content/ComponentName.java'] = sources['android/content/ComponentName.java'].replace('public int hashCode()', 'public String getPackageName(){return name;}public int hashCode()')
+sources['android/content/Intent.java'] = sources['android/content/Intent.java'].replace('ComponentName component;', 'ComponentName component;public String shortcut; public String getStringExtra(String k){return shortcut;}')
+sources['android/os/UserHandle.java'] = 'package android.os;public class UserHandle {public static UserHandle of(int id){return Process.USER;}}'
+sources['android/graphics/drawable/Drawable.java'] = sources['android/graphics/drawable/Drawable.java'].replace('public int getOpacity()', 'public int getAlpha(){return 255;}public ColorFilter getColorFilter(){return null;}public int getOpacity()')
+sources.update({
+'android/os/Bundle.java':'package android.os;public class Bundle {}',
+'android/content/pm/ShortcutInfo.java':'package android.content.pm;public class ShortcutInfo {public String getId(){return "test-shortcut";}}',
+'android/content/pm/PackageManager.java':'package android.content.pm;public class PackageManager {public android.content.Intent getLaunchIntentForPackage(String p){return null;}}',
+'android/view/Window.java':'package android.view;public class Window {public View getDecorView(){return new View();}}',
+'android/app/Activity.java':'''package android.app;public class Activity extends android.content.Context {
+public android.content.Intent getIntent(){return new android.content.Intent();}public android.content.pm.PackageManager getPackageManager(){return new android.content.pm.PackageManager();}public android.view.Window getWindow(){return new android.view.Window();}}''',
+'android/view/ViewGroup.java':'package android.view;public class ViewGroup extends View {public int getChildCount(){return 0;}public View getChildAt(int i){return null;}}',
+'android/graphics/drawable/DrawableWrapper.java':'''package android.graphics.drawable;
+public class DrawableWrapper extends Drawable {public Drawable inner;public Drawable getDrawable(){return inner;}public void draw(android.graphics.Canvas c){inner.draw(c);}}''',
+'android/graphics/drawable/BitmapDrawable.java':'''package android.graphics.drawable;
+public class BitmapDrawable extends Drawable {public android.graphics.Bitmap bitmap=new android.graphics.Bitmap();public android.graphics.Bitmap getBitmap(){return bitmap;}public void draw(android.graphics.Canvas c){}}''',
+})
+sources['android/content/pm/LauncherApps.java'] = sources['android/content/pm/LauncherApps.java'].replace('public static int loads;', '''public static class ShortcutQuery {
+public ShortcutQuery setPackage(String p){return this;}public ShortcutQuery setShortcutIds(java.util.List<String> ids){return this;}public ShortcutQuery setQueryFlags(int f){return this;}}
+public java.util.List<ShortcutInfo> getShortcuts(ShortcutQuery q,android.os.UserHandle u){return java.util.List.of(new ShortcutInfo());}
+public android.graphics.drawable.Drawable getShortcutIconDrawable(ShortcutInfo s,int d){return new android.graphics.drawable.Drawable(){public void draw(android.graphics.Canvas c){c.artwork=777;}};}
+public static int loads;''')
+
+sources['android/graphics/Bitmap.java'] = sources['android/graphics/Bitmap.java'].replace('public int generation;', 'public enum Config {ARGB_8888} public static Bitmap createBitmap(int w,int h,Config c){return new Bitmap();}public int generation;')
+sources['android/graphics/Canvas.java'] = sources['android/graphics/Canvas.java'].replace('public int depth', 'public Canvas(){}public Canvas(Bitmap b){}public int depth')
+sources['android/content/Context.java'] = sources['android/content/Context.java'].replace('public Context getApplicationContext()', 'public android.content.res.Resources getResources(){return new android.content.res.Resources();}public Context getApplicationContext()')
+sources['android/graphics/drawable/BitmapDrawable.java'] = sources['android/graphics/drawable/BitmapDrawable.java'].replace('public android.graphics.Bitmap bitmap=', 'public BitmapDrawable(){}public BitmapDrawable(android.content.res.Resources r,android.graphics.Bitmap b){bitmap=b;}public android.graphics.Bitmap bitmap=')
+sources['android/content/Context.java'] = sources['android/content/Context.java'].replace('public Context getApplicationContext()', 'public String getPackageName(){return "launcher";}public Context getApplicationContext()')
+sources['android/content/ComponentName.java'] = sources['android/content/ComponentName.java'].replace('public ComponentName(String n)', 'public ComponentName(String p,String n){name=p+n;}public ComponentName(String n)')
+sources['android/view/View.java'] = sources['android/view/View.java'].replace('public ViewParent getParent(){return null;}', 'public ViewParent parent;public ViewParent getParent(){return parent;}')
+sources['com/android/systemui/shared/recents/model/Task.java'] = 'package com.android.systemui.shared.recents.model;\npublic class Task {public Key key=new Key();public android.content.ComponentName getTopComponent(){return key.getComponent();}\npublic static class Key {public int userId;public android.content.ComponentName getComponent(){return new android.content.ComponentName("TaskActivity");}}}'
+sources['com/android/quickstep/views/TaskView.java'] = 'package com.android.quickstep.views;\npublic class TaskView extends android.view.View {public final com.android.systemui.shared.recents.model.Task task=new com.android.systemui.shared.recents.model.Task();public Object[] getTaskIdAttributeContainers(){return new Object[0];}public Object getTask(){return task;}}'
 for package, name in [('g8','v'),('b8','x')]:
     sources[f'{package}/{name}.java'] = f'''package {package};
 import android.graphics.*;import android.graphics.drawable.*;
@@ -140,10 +174,21 @@ public class Check {
  raw=new Canvas();m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==30);
  android.content.pm.LauncherApps.version=40;desktop.b=new Bitmap();
  raw=new Canvas();m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==40);
+ // A deep shortcut must use its own artwork rather than its owning app icon.
+ item.intent.shortcut="test-shortcut";desktop.b=new Bitmap();raw=new Canvas();
+ m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==777);
+ item.intent.shortcut=null;
  // Task icons also keep the current supplied artwork on every frame.
  var task=new com.android.quickstep.views.IconView();var icon=new b8.x();icon.setBounds(bounds);task.icon=icon;
  Canvas c=new Canvas();m.invoke(task,"onDraw",new Class[]{Canvas.class},c);check(c.artwork==1&&c.depth==0);
  icon.version=3;c=new Canvas();m.invoke(task,"onDraw",new Class[]{Canvas.class},c);check(c.artwork==3&&c.depth==0);
+ // Recent task header resolves its own task component, including BitmapDrawable headers.
+ var header=new com.android.quickstep.views.IconView();header.parent=new com.android.quickstep.views.TaskView();
+ var flat=new android.graphics.drawable.BitmapDrawable();flat.setBounds(bounds);header.icon=flat;
+ android.content.pm.LauncherApps.version=88;c=new Canvas();
+ m.invoke(header,"onDraw",new Class[]{Canvas.class},c);check(c.artwork==88&&c.depth==0);
+ android.content.pm.LauncherApps.version=89;flat.bitmap.generation++;c=new Canvas();
+ m.invoke(header,"onDraw",new Class[]{Canvas.class},c);check(c.artwork==89&&c.depth==0);
  LauncherFolderHooks.hookLauncher(m,Check.class.getClassLoader(),false);
  var folder=new com.android.launcher3.folder.a0();c=new Canvas();m.invoke(folder,"c",new Class[]{Canvas.class},c);
  check(folder.calls==0&&c.clips==1);ConfigManager.enabled=false;
