@@ -51,6 +51,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
 
     /** Version requirements always take precedence over defaults and saved values. */
     public static boolean isVersionSupported(String key) {
+        if (KEY_RECORD_INTERNAL_AUDIO.equals(key)) return BehaviorCompatibility.isScreenRecordingSupported();
         if (KEY_DISABLE_FORCED_FREEZE.equals(key)) return BehaviorCompatibility.isForcedFreezeSupported();
         if (KEY_DISABLE_INSTALLER_AUTH.equals(key)) return BehaviorCompatibility.isInstallerAuthSupported();
         if (KEY_DISABLE_PADMS_WATCHDOG.equals(key)) return BehaviorCompatibility.isPadMsWatchdogSupported();
