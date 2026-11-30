@@ -1,12 +1,8 @@
 package com.lijinmu.arashi.xposed.hooks;
 
-import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
-import android.graphics.drawable.BitmapDrawable;
-import android.content.ComponentName;
-import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewParent;
@@ -20,17 +16,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 public final class LauncherIconHooks {
-    private static final java.util.Map<Drawable, IosIconDrawable> DISPLAY_ICONS = new java.util.WeakHashMap<>();
-    private static final java.util.Map<Drawable, Source> SOURCES = new java.util.WeakHashMap<>();
-    private static final class Source {
-        final Context context;
-        final ComponentName component;
-        Source(Context context, ComponentName component) {
-            Context app = context.getApplicationContext();
-            this.context = app == null ? context : app;
-            this.component = component;
-        }
-    }
     private static final java.util.Map<Object, Float> CARD_RADII = new java.util.WeakHashMap<>();
     private static final ThreadLocal<Boolean> STYLING = new ThreadLocal<>();
     private static final String DOCK = "com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock.DockView";
@@ -49,7 +34,7 @@ public final class LauncherIconHooks {
                 Method method = ImageView.class.getDeclaredMethod(name, arg);
                 module.hook(method).intercept(chain -> {
                     Object result = chain.proceed();
-                    if (Boolean.TRUE.equals(STYLING.get()) || !ConfigManager.isEnabled(HookConfig.KEY_IOS_ICONS)) return result;
+                    if (Boolean.TRUE.equals(STYLING.get()) || !ConfigManager.isEnabledCached(HookConfig.KEY_IOS_SYSTEM_ICON_MASK)) return result;
                     ImageView image = (ImageView) chain.getThisObject();
                     try {
                         STYLING.set(true);
@@ -70,7 +55,7 @@ public final class LauncherIconHooks {
                 if (!Boolean.TRUE.equals(STYLING.get())) {
                     try {
                         STYLING.set(true);
-                        if (ConfigManager.isEnabled(HookConfig.KEY_IOS_ICONS)) {
+                        if (ConfigManager.isEnabledCached(HookConfig.KEY_IOS_SYSTEM_ICON_MASK)) {
                             styleImage(image);
                         } else if (image.getDrawable() instanceof IosIconDrawable) {
                             restoreCardRadius(image);
@@ -83,100 +68,33 @@ public final class LauncherIconHooks {
                 return chain.proceed();
             });
         } catch (Throwable error) { Log.w("[Arashi-Icons]", "Image refresh hook unavailable", error); }
-        // Launcher14 themed previews override the base renderer. Launcher3 uses
-        // d8.q; its d8.d0 subclass is a loading placeholder, not a themed icon.
-        for (String renderer : (launcher3 ? new String[] { "d8.q" } : new String[] { "g8.v", "g8.p0" })) try {
-            // Style only the displayed drawable, never the persistent icon cache.
+        // Use the launcher's current renderer. Re-fetching ApplicationInfo icons
+        // here discards activity aliases, live clocks, themed icons and updates.
+        for (String renderer : new String[] {
+                "g8.v", "g8.p0", "g8.o", "g8.m0", // launcher14 7.10.2
+                "b8.x", "b8.a1", "b8.p", "b8.x0", // launcher14 9.1.2
+                "d8.q" // older launcher3
+        }) try {
             Class<?> fastIcon = Class.forName(renderer, false, loader);
+            if (!Drawable.class.isAssignableFrom(fastIcon)) continue;
             Method draw = Reflect.findMethodExact(fastIcon, "a", Canvas.class, Rect.class);
-            if (draw != null) module.hook(draw).intercept(chain -> {
-                if (!ConfigManager.isEnabled(HookConfig.KEY_IOS_ICONS)) return chain.proceed();
-                Drawable target = (Drawable) chain.getThisObject();
+            if (draw == null) continue;
+            module.hook(draw).intercept(chain -> {
+                if (!ConfigManager.isEnabledCached(HookConfig.KEY_IOS_SYSTEM_ICON_MASK)) return chain.proceed();
+                Rect bounds = (Rect) chain.getArg(1);
+                if (bounds.isEmpty()) return chain.proceed();
+                Canvas canvas = (Canvas) chain.getArg(0);
+                int save = canvas.save();
                 try {
-                    String identity = null;
-                    Object callback = target.getCallback();
-                    if (callback instanceof View) identity = identityFromTag(((View) callback).getTag());
-                    IosIconDrawable styled;
-                    synchronized (DISPLAY_ICONS) {
-                        styled = DISPLAY_ICONS.get(target);
-                        if (styled == null) {
-                            Drawable source = sourceFor(target);
-                            if (source == null && identity != null && callback instanceof View) {
-                                try {
-                                    source = ((View) callback).getContext().getPackageManager().getApplicationIcon(identity);
-                                } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {}
-                            }
-                            if (source == null) {
-                                Bitmap bitmap = (Bitmap) field(target, "b");
-                                if (bitmap == null || bitmap.getConfig() == Bitmap.Config.HARDWARE) return chain.proceed();
-                                source = new BitmapDrawable(null, bitmap);
-                            }
-                            styled = new IosIconDrawable(source, identity);
-                            DISPLAY_ICONS.put(target, styled);
-                        }
-                    }
-                    styled.setBounds((Rect) chain.getArg(1));
-                    Canvas canvas = (Canvas) chain.getArg(0);
-                    android.graphics.Paint originalPaint = (android.graphics.Paint) field(target, "a");
-                    int save = canvas.saveLayer(new android.graphics.RectF(styled.getBounds()), originalPaint);
-                    try { styled.draw(canvas); }
-                    finally { canvas.restoreToCount(save); }
-                    return null;
-                } catch (Exception error) {
-                    Log.w("[Arashi-Icons]", "Unable to draw styled launcher icon", error);
+                    canvas.clipPath(IosIconDrawable.maskFor(new android.graphics.RectF(bounds)));
                     return chain.proceed();
-                }
+                } finally { canvas.restoreToCount(save); }
             });
+        } catch (ClassNotFoundException ignored) {
+            // Other sampled launcher versions use a different class name.
         } catch (Throwable error) { Log.w("[Arashi-Icons]", "Launcher icon renderer unavailable: " + renderer, error); }
         LauncherIconDetailsHooks.hookLauncher(module, loader, launcher3);
         Log.i("[Arashi-Icons]", "Launcher icon hooks registered");
-    }
-
-    static void registerSource(Drawable icon, Context context, Object item) throws IllegalAccessException {
-        if (icon == null || context == null) return;
-        ComponentName component = componentFromTag(item);
-        registerComponent(icon, context, component);
-    }
-
-    static void registerComponent(Drawable icon, Context context, ComponentName component) {
-        if (icon == null || context == null) return;
-        synchronized (SOURCES) {
-            Source previous = SOURCES.get(icon);
-            if (previous != null && previous.component.equals(component)
-                    && previous.context == context.getApplicationContext()) return;
-            if (component == null) SOURCES.remove(icon);
-            else SOURCES.put(icon, new Source(context, component));
-        }
-        synchronized (DISPLAY_ICONS) { DISPLAY_ICONS.remove(icon); }
-    }
-
-    private static Drawable sourceFor(Drawable icon) {
-        Source source;
-        synchronized (SOURCES) { source = SOURCES.get(icon); }
-        if (source == null) return null;
-        try { return source.context.getPackageManager().getActivityIcon(source.component); }
-        catch (android.content.pm.PackageManager.NameNotFoundException ignored) { return null; }
-    }
-
-    private static String identityFromTag(Object tag) throws IllegalAccessException {
-        ComponentName component = componentFromTag(tag);
-        return component == null ? null : component.getPackageName();
-    }
-
-    static ComponentName componentFromTag(Object tag) throws IllegalAccessException {
-        if (tag == null) return null;
-        for (Class<?> type = tag.getClass(); type != null; type = type.getSuperclass()) {
-            for (Field field : type.getDeclaredFields()) {
-                if (java.lang.reflect.Modifier.isStatic(field.getModifiers())) continue;
-                if (field.getType() != ComponentName.class && field.getType() != Intent.class) continue;
-                field.setAccessible(true);
-                Object value = field.get(tag);
-                ComponentName component = value instanceof Intent ? ((Intent) value).getComponent()
-                        : value instanceof ComponentName ? (ComponentName) value : null;
-                if (component != null) return component;
-            }
-        }
-        return null;
     }
 
     private static void styleImage(ImageView image) throws Exception {

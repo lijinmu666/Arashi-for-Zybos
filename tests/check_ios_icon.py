@@ -78,6 +78,19 @@ public class IconCheck {
   icon.setBounds(new Rect(0,0,192,192));icon.draw(new Canvas());
   rect(legacy.seen,0,0,192,192);rect(legacy.getBounds(),1,2,3,4);
   check(icon.original()==legacy);
+  // Both sampled dock wrappers may replace their child without replacing the wrapper.
+  for (boolean newer : new boolean[]{false,true}) {
+   Layer first=new Layer(),second=new Layer();
+   com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock.j dock = newer
+    ? new com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock.i(first)
+    : new com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock.j(first);
+   IosIconDrawable masked=new IosIconDrawable(dock,null);masked.setBounds(new Rect(0,0,64,64));
+   masked.draw(new Canvas());rect(first.seen,0,0,64,64);
+   dock.a=second;
+   if(dock instanceof com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock.i)
+    ((com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock.i)dock).a=second;
+   masked.draw(new Canvas());rect(second.seen,0,0,64,64);
+  }
   Layer fg=new Layer();fg.setBounds(new Rect(1,2,3,4));fg.fail=true;
   icon=new IosIconDrawable(new AdaptiveIconDrawable(null,fg),null);
   icon.setBounds(new Rect(0,0,72,72));Canvas c=new Canvas();
@@ -94,6 +107,15 @@ with tempfile.TemporaryDirectory(prefix='arashi-icons-') as directory:
     sources.update({'android/graphics/drawable/Drawable.java': DRAWABLE,
                     'android/graphics/drawable/AdaptiveIconDrawable.java': ADAPTIVE,
                     'com/lijinmu/arashi/xposed/hooks/IconCheck.java': CHECK})
+    dock = 'com/zuoyebang/iot/pad/launcher/mysubject/presentation/view/dock/'
+    sources[dock + 'j.java'] = """package com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock;
+import android.graphics.*;import android.graphics.drawable.*;
+public class j extends Drawable {public Drawable a;public j(Drawable child){a=child;}
+public void draw(Canvas c){throw new AssertionError("Old dock clip must not draw");}}"""
+    sources[dock + 'i.java'] = """package com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock;
+import android.graphics.drawable.*;
+public class i extends j {public Drawable a;
+public i(Drawable child){super(child);a=child;}}"""
     for name, source in sources.items():
         target = tmp / name
         target.parent.mkdir(parents=True, exist_ok=True)

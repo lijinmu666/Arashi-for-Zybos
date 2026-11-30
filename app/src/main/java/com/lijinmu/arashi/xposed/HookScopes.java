@@ -114,7 +114,7 @@ public final class HookScopes {
                 && !HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL.equals(key)
                 && !HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key)
                 && !HookConfig.KEY_STATUS_BAR_DATE.equals(key)
-                && !HookConfig.KEY_IOS_ICONS.equals(key)
+                && !(HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34)
                 && !HookConfig.KEY_EXTERNAL_INSTALL.equals(key)
                 && !HookConfig.KEY_CAPTIVE_PORTAL.equals(key)
                 && !HookConfig.KEY_DEV_OPTIONS.equals(key)
@@ -145,7 +145,7 @@ public final class HookScopes {
             return new String[] { "com.android.settings" };
         }
         if (HookConfig.KEY_ALLOW_WALLPAPER.equals(key)
-                || HookConfig.KEY_IOS_ICONS.equals(key)) {
+                || HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key)) {
             return new String[] { "com.zuoyebang.iot.pad.launcher14", "com.android.launcher3" };
         }
         if (HookConfig.KEY_NOTIFICATION_LONG_PRESS.equals(key)
@@ -196,7 +196,6 @@ public final class HookScopes {
             if (HookConfig.KEY_DISABLE_PADMS_WATCHDOG.equals(key) && !BehaviorCompatibility.isPadMsWatchdogSupported()) return false;
             if (HookConfig.KEY_DISABLE_INSTALLER_AUTH.equals(key) && !BehaviorCompatibility.isInstallerAuthSupported()) return false;
             if (BehaviorCompatibility.requiresVersion(key) && !BehaviorCompatibility.isSupported()) return false;
-            if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             return hasSelectedScope(key) && (!usesSystemServer(key) || systemActive);
         }
 
@@ -214,9 +213,6 @@ public final class HookScopes {
             if (HookConfig.KEY_DISABLE_INSTALLER_AUTH.equals(key) && !BehaviorCompatibility.isInstallerAuthSupported()) return BehaviorCompatibility.INSTALLER_AUTH_REQUIREMENT;
             if (BehaviorCompatibility.requiresVersion(key) && !BehaviorCompatibility.isSupported()) {
                 return BehaviorCompatibility.REQUIREMENT;
-            }
-            if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) {
-                return "全局图标遮罩需要 Android 14 或更新版本";
             }
             if (!scopeKnown) {
                 return "无法读取 LSPosed 作用域，请确认模块已启用并返回此页面";

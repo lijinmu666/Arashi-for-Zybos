@@ -1,0 +1,40 @@
+# 统一 iOS 样式图标遮罩
+
+## 行为
+
+- 保留 `hook_ios_system_icon_mask` 一个公开开关，同时控制桌面、Dock、文件夹、最近任务图标；Android 14 及以上继续使用原有系统全局自适应图标覆盖。
+- 删除原来的独立桌面图标开关。新键有明确布尔值时优先；新键缺失时继承旧 `hook_ios_icons` 的用户选择。两者都缺失则保持默认关闭，保留三态逻辑。
+- 远程设置发布用户意图，不再把 SDK 或作用域状态写成关闭。Android 14 需要系统框架和任意一个桌面作用域；Android 12/13 保留原来的桌面处理，系统全局覆盖仍仅支持 Android 14 及以上。
+- 应用图标绘制时继续调用桌面提供的原生 renderer，只增加形状裁剪。不再通过 `getApplicationIcon` / `getActivityIcon` 重新获取默认图，也不再持有独立的应用图标缓存。活动别名切换、主题图标、动态图标和刷新仍由桌面自己的流程负责。
+- Dock 对原有圆角包装进行解包；7.10.2 的 `dock.j` 和 9.1.2 的 `dock.i` 均在每次绘制时读取当前子图标，避免复用包装对象时仍绘制旧子图标。
+- 文件夹背景按字段类型和方法签名校验候选类，避免将 9.1.2 的预览参数类误当成 7.10.2 的背景类。
+
+## 云盘样本核对
+
+遍历 `AIbangOS 样本` 下全部版本目录及设备子目录，找到两份桌面 APK。两者包名均为 `com.zuoyebang.iot.pad.launcher14`。
+
+| 桌面版本 | versionCode | 普通 / 主题 / 时钟 / 占位图标 renderer | 文件夹背景 | Dock 圆角包装 |
+| --- | --- | --- | --- | --- |
+| 7.10.2 | 5071002 | `g8.v` / `g8.p0` / `g8.o` / `g8.m0` | `folder.b0` | `dock.j` |
+| 9.1.2 | 5090102 | `b8.x` / `b8.a1` / `b8.p` / `b8.x0` | `folder.a0` | `dock.i` |
+
+两份样本的图标渲染入口均为 `a(Canvas, Rect)`；最近任务为 `IconView.onDraw(Canvas)`。文件夹背景字段 `l/m/n` 为 int，`e` 为 float，`k` 为 View，入口为 `c(Canvas)`。
+
+SHA-256：
+
+- 7.10.2: `2ffba3f69c18ad38406553c3e15e6304f87fe6ad41aabe500d2451a6200ed1ed`
+- 9.1.2: `89b0058b2bf7ec349c767388619db9349b90ac96289ad69cd00b27a51cf32daf`
+
+复查命令：
+
+```sh
+python tools/audit_launcher_icons.py 7.10.2=/path/launcher710.apk 9.1.2=/path/launcher912.apk
+```
+
+## 验证和限制
+
+`check_launcher_icon_updates.py` 编译实际三个桌面 Hook 和 Drawable，执行 7.10/9.1 renderer 拦截器，验证同一对象换图、最近任务换图、关闭恢复原生绘制、异常后 Canvas 恢复以及文件夹类选择。
+
+`check_ios_icon.py` 验证自适应图层几何和两个 Dock 包装复用后换图；`check_hook_switch_modes.py` 验证旧键迁移、新键优先及远程设置；`check_system_icon_mask.py` 验证全局覆盖事务与关闭清理。
+
+上述为样本静态核对和 JVM 回归，并非真机渲染结果。遮罩不能还原图片资源本身已经裁掉的像素；已被桌面持久化为旧形状的位图须通过桌面正常的图标刷新重新生成。系统覆盖、模块安装或作用域变化后需重启桌面，部分系统图标需重启设备。应用更换别名后是否及时发出刷新仍由系统与桌面原生逻辑决定，Hook 不再用默认图标覆盖更新结果。原有 `com.android.launcher3` 路径保留，但本次云盘没有该包名的新样本。
