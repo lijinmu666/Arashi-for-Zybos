@@ -16,6 +16,21 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 public final class LauncherIconHooks {
+    private static final java.util.Map<Drawable, Artwork> ARTWORK = new java.util.WeakHashMap<>();
+    private static final class Artwork {
+        final android.content.ComponentName component;
+        final android.os.UserHandle user;
+        final Bitmap bitmap;
+        final int generation;
+        final IosIconDrawable icon;
+        Artwork(android.content.ComponentName component, android.os.UserHandle user, Bitmap bitmap, Drawable source) {
+            this.component = component;
+            this.user = user;
+            this.bitmap = bitmap;
+            this.generation = bitmap.getGenerationId();
+            this.icon = new IosIconDrawable(source, null);
+        }
+    }
     private static final java.util.Map<Object, Float> CARD_RADII = new java.util.WeakHashMap<>();
     private static final ThreadLocal<Boolean> STYLING = new ThreadLocal<>();
     private static final String DOCK = "com.zuoyebang.iot.pad.launcher.mysubject.presentation.view.dock.DockView";
@@ -84,6 +99,26 @@ public final class LauncherIconHooks {
                 Rect bounds = (Rect) chain.getArg(1);
                 if (bounds.isEmpty()) return chain.proceed();
                 Canvas canvas = (Canvas) chain.getArg(0);
+                // A flattened icon already has the vendor mask baked in. An
+                // outer clip cannot recover those pixels. Resolve ONLY the exact
+                // currently bound activity, and expire with the native artwork.
+                Drawable target = (Drawable) chain.getThisObject();
+                String type = target.getClass().getName();
+                if (type.equals("g8.v") || type.equals("b8.x") || type.equals("d8.q")) {
+                    try {
+                        Artwork artwork = currentArtwork(target);
+                        if (artwork != null) {
+                            artwork.icon.setBounds(bounds);
+                            android.graphics.Paint paint = (android.graphics.Paint) field(target, "a");
+                            int layer = canvas.saveLayer(new android.graphics.RectF(bounds), paint);
+                            try { artwork.icon.draw(canvas); }
+                            finally { canvas.restoreToCount(layer); }
+                            return null;
+                        }
+                    } catch (Exception error) {
+                        Log.w("[Arashi-Icons]", "Current activity artwork unavailable; keeping native icon", error);
+                    }
+                }
                 int save = canvas.save();
                 try {
                     canvas.clipPath(IosIconDrawable.maskFor(new android.graphics.RectF(bounds)));
@@ -95,6 +130,55 @@ public final class LauncherIconHooks {
         } catch (Throwable error) { Log.w("[Arashi-Icons]", "Launcher icon renderer unavailable: " + renderer, error); }
         LauncherIconDetailsHooks.hookLauncher(module, loader, launcher3);
         Log.i("[Arashi-Icons]", "Launcher icon hooks registered");
+    }
+
+    private static Artwork currentArtwork(Drawable target) throws Exception {
+        Object callback = target.getCallback();
+        if (!(callback instanceof View)) return null;
+        View view = (View) callback;
+        Object tag = view.getTag();
+        android.content.ComponentName component = null;
+        android.os.UserHandle user = android.os.Process.myUserHandle();
+        if (tag != null) {
+            for (Class<?> type = tag.getClass(); type != null; type = type.getSuperclass()) {
+                for (Field member : type.getDeclaredFields()) {
+                    if (java.lang.reflect.Modifier.isStatic(member.getModifiers())) continue;
+                    if (member.getType() == android.content.Intent.class) {
+                        member.setAccessible(true);
+                        android.content.Intent intent = (android.content.Intent) member.get(tag);
+                        if (intent != null && intent.getComponent() != null) component = intent.getComponent();
+                    } else if (member.getType() == android.content.ComponentName.class) {
+                        member.setAccessible(true);
+                        android.content.ComponentName value = (android.content.ComponentName) member.get(tag);
+                        if (value != null) component = value;
+                    } else if (member.getType() == android.os.UserHandle.class) {
+                        member.setAccessible(true);
+                        android.os.UserHandle value = (android.os.UserHandle) member.get(tag);
+                        if (value != null) user = value;
+                    }
+                }
+            }
+        }
+        if (component == null) return null;
+        Bitmap bitmap = (Bitmap) field(target, "b");
+        if (bitmap == null) return null;
+        synchronized (ARTWORK) {
+            Artwork previous = ARTWORK.get(target);
+            if (previous != null && previous.component.equals(component) && previous.user.equals(user)
+                    && previous.bitmap == bitmap && previous.generation == bitmap.getGenerationId()) return previous;
+            // LauncherApps resolves the enabled activity/alias for the item's user.
+            // Never fall back to ApplicationInfo's default icon or another alias.
+            android.content.pm.LauncherApps apps = view.getContext().getSystemService(android.content.pm.LauncherApps.class);
+            android.content.pm.LauncherActivityInfo activity = apps == null ? null : apps.resolveActivity(
+                    new android.content.Intent().setComponent(component), user);
+            if (activity == null || !component.equals(activity.getComponentName())) {
+                ARTWORK.remove(target);
+                return null;
+            }
+            Artwork fresh = new Artwork(component, user, bitmap, activity.getIcon(0));
+            ARTWORK.put(target, fresh);
+            return fresh;
+        }
     }
 
     private static void styleImage(ImageView image) throws Exception {

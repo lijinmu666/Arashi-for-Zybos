@@ -24,18 +24,38 @@ public class Canvas { public int depth,clips,artwork; public float tx,ty;
 '''
 sources['android/graphics/Paint.java'] = sources['android/graphics/Paint.java'].replace('public void setAlpha', 'public void setColor(int c){} public void setAlpha')
 sources.update({
-'android/graphics/drawable/Drawable.java': values['DRAWABLE'],
+'android/graphics/drawable/Drawable.java': values['DRAWABLE'].replace('public void setCallback(Callback c){}', 'Callback cb;public void setCallback(Callback c){cb=c;}public Callback getCallback(){return cb;}'),
 'android/graphics/drawable/AdaptiveIconDrawable.java': values['ADAPTIVE'],
-'android/graphics/Bitmap.java': 'package android.graphics; public class Bitmap {}',
-'android/content/Context.java': 'package android.content; public class Context {}',
+'android/graphics/Bitmap.java': 'package android.graphics; public class Bitmap {public int generation; public int getGenerationId(){return generation;}}',
+'android/content/Context.java': '''package android.content; public class Context {
+public <T>T getSystemService(Class<T> type){return type.cast(new android.content.pm.LauncherApps());}}''',
+'android/content/ComponentName.java': '''package android.content;public class ComponentName {
+public final String name; public ComponentName(String n){name=n;}
+public boolean equals(Object o){return o instanceof ComponentName&&name.equals(((ComponentName)o).name);}
+public int hashCode(){return name.hashCode();}}''',
+'android/content/Intent.java': '''package android.content;public class Intent {
+ComponentName component;public Intent setComponent(ComponentName c){component=c;return this;}
+public ComponentName getComponent(){return component;}}''',
+'android/os/UserHandle.java': 'package android.os;public class UserHandle {}',
+'android/os/Process.java': '''package android.os;public class Process {
+public static final UserHandle USER=new UserHandle();public static UserHandle myUserHandle(){return USER;}}''',
+'android/content/pm/LauncherApps.java': '''package android.content.pm;import android.content.*;
+public class LauncherApps {public static int loads;public static int version=10;
+public LauncherActivityInfo resolveActivity(Intent i,android.os.UserHandle u){loads++;return new LauncherActivityInfo(i.getComponent());}}''',
+'android/content/pm/LauncherActivityInfo.java': '''package android.content.pm;
+import android.graphics.*;import android.graphics.drawable.*;import android.content.*;
+public class LauncherActivityInfo {ComponentName c;public LauncherActivityInfo(ComponentName v){c=v;}
+public ComponentName getComponentName(){return c;}public Drawable getIcon(int density){int version=LauncherApps.version;
+return new Drawable(){public void draw(Canvas canvas){canvas.artwork=version;}};}}''',
 'android/content/res/Configuration.java': '''package android.content.res; public class Configuration {
 public int uiMode; public static final int UI_MODE_NIGHT_MASK=48,UI_MODE_NIGHT_YES=32;}''',
 'android/content/res/Resources.java': '''package android.content.res; public class Resources {
 public Configuration getConfiguration(){return new Configuration();}}''',
 'android/content/res/ColorStateList.java': 'package android.content.res; public class ColorStateList {public int getDefaultColor(){return 0;}}',
 'android/view/ViewParent.java': 'package android.view; public interface ViewParent {ViewParent getParent();}',
-'android/view/View.java': '''package android.view; public class View implements ViewParent {
-public ViewParent getParent(){return null;} public Object getTag(){return null;}
+'android/view/View.java': '''package android.view; public class View implements ViewParent,android.graphics.drawable.Drawable.Callback {
+public void invalidateDrawable(android.graphics.drawable.Drawable d){}public void scheduleDrawable(android.graphics.drawable.Drawable d,Runnable r,long t){}public void unscheduleDrawable(android.graphics.drawable.Drawable d,Runnable r){}
+public ViewParent getParent(){return null;} public Object tag;public Object getTag(){return tag;} public android.content.Context getContext(){return new android.content.Context();}
 public android.content.res.Resources getResources(){return new android.content.res.Resources();}}''',
 'android/widget/ImageView.java': '''package android.widget;
 import android.graphics.*;import android.graphics.drawable.*;
@@ -79,7 +99,7 @@ public class b0 {public float l;public void c(android.graphics.Canvas c){throw n
 for package, name in [('g8','v'),('b8','x')]:
     sources[f'{package}/{name}.java'] = f'''package {package};
 import android.graphics.*;import android.graphics.drawable.*;
-public class {name} extends Drawable {{public int version=1;public boolean fail;
+public class {name} extends Drawable {{public Paint a=new Paint(1);public Bitmap b=new Bitmap();public int version=1;public boolean fail;
 public void a(Canvas c,Rect r){{if(fail)throw new IllegalStateException();c.artwork=version;}}
 public void draw(Canvas c){{a(c,getBounds());}}}}
 '''
@@ -87,6 +107,7 @@ sources['Check.java'] = '''import android.graphics.*;
 import com.lijinmu.arashi.xposed.*;import com.lijinmu.arashi.xposed.hooks.*;
 import io.github.libxposed.api.XposedModule;
 public class Check {
+ static class Item {public android.content.Intent intent;}
  static void check(boolean b){if(!b)throw new AssertionError();}
  public static void main(String[] args)throws Throwable{
  XposedModule m=new XposedModule();LauncherIconHooks.hookLauncher(m,Check.class.getClassLoader(),false);
@@ -104,6 +125,21 @@ public class Check {
  try{m.invoke(target,"a",new Class[]{Canvas.class,Rect.class},c,bounds);throw new AssertionError();}
  catch(IllegalStateException expected){}check(c.depth==0);
  }
+ // Flattened desktop art must be replaced with the exact bound activity's raw art.
+ b8.x desktop=new b8.x();android.view.View view=new android.view.View();Item item=new Item();
+ item.intent=new android.content.Intent().setComponent(new android.content.ComponentName("AliasOne"));
+ view.tag=item;desktop.setCallback(view);Canvas raw=new Canvas();
+ m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==10&&raw.depth==0);
+ // No per-frame package lookup when native bitmap and component are unchanged.
+ int loads=android.content.pm.LauncherApps.loads;
+ m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},new Canvas(),bounds);check(loads==android.content.pm.LauncherApps.loads);
+ android.content.pm.LauncherApps.version=20;desktop.b.generation++;
+ raw=new Canvas();m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==20);
+ android.content.pm.LauncherApps.version=30;
+ item.intent.setComponent(new android.content.ComponentName("AliasTwo"));
+ raw=new Canvas();m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==30);
+ android.content.pm.LauncherApps.version=40;desktop.b=new Bitmap();
+ raw=new Canvas();m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==40);
  // Task icons also keep the current supplied artwork on every frame.
  var task=new com.android.quickstep.views.IconView();var icon=new b8.x();icon.setBounds(bounds);task.icon=icon;
  Canvas c=new Canvas();m.invoke(task,"onDraw",new Class[]{Canvas.class},c);check(c.artwork==1&&c.depth==0);
