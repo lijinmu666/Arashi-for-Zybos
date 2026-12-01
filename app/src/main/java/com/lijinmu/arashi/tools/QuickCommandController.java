@@ -37,30 +37,20 @@ public final class QuickCommandController {
         String command = "settings put " + table + " " + key + " " + value
                 + " && [ \"$(settings get " + table + " " + key + ")\" = '" + value + "' ]";
         executeAsync(title, () -> {
-            WorkMode alternate = mode == WorkMode.ROOT ? WorkMode.SHELL : WorkMode.ROOT;
-            RootShell.Result availability = mode.execute(activity, "id -u");
-            if (isModeAvailable(mode, availability)) {
-                return mode.execute(activity, command);
-            }
-            RootShell.Result alternateAvailability = alternate.execute(activity, "id -u");
-            if (isModeAvailable(alternate, alternateAvailability)) {
-                return alternate.execute(activity, command);
-            }
-            return writeSettingsWithPermission(key, system, value);
+            RootShell.Result commandResult = mode.execute(activity, command);
+            if (commandResult.ok) return commandResult;
+            RootShell.Result permissionResult = writeSettingsWithPermission(key, system, value);
+            if (permissionResult.ok) return permissionResult;
+            return new RootShell.Result(false, commandResult.output + "\n设置写入权限：" + permissionResult.output);
         }, completion);
-    }
-
-    private static boolean isModeAvailable(WorkMode mode, RootShell.Result probe) {
-        String uid = probe.output.trim();
-        return probe.ok && ("0".equals(uid) || (mode == WorkMode.SHELL && "2000".equals(uid)));
     }
 
     private RootShell.Result writeSettingsWithPermission(String key, boolean system, int value) {
         try {
             boolean canWriteSecure = canWriteSecureSettings(activity);
             if (!canWriteSecure && !(system && Settings.System.canWrite(activity))) {
-                String permission = system ? "修改系统设置或写入安全设置" : "写入安全设置";
-                return new RootShell.Result(false, "Shell 和 Root 均不可用。请在工作模式的备用权限中授予" + permission + "权限");
+                String permission = system ? "写入系统设置或写入安全设置" : "写入安全设置";
+                return new RootShell.Result(false, "指令执行失败，且未授予" + permission + "权限");
             }
             var resolver = activity.getContentResolver();
             boolean written = system ? Settings.System.putInt(resolver, key, value)

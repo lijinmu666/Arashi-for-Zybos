@@ -38,9 +38,16 @@ public enum WorkMode {
     }
 
     RootShell.Result execute(Context context, String command) {
-        return switch (this) {
-            case ROOT -> RootShell.run(command);
-            case SHELL -> ShizukuCommands.run(context, command);
-        };
+        String shellFailure = null;
+        if (this == SHELL) {
+            RootShell.Result shell = ShizukuCommands.run(context, command);
+            if (shell.ok) return shell;
+            shellFailure = shell.output;
+        }
+        RootShell.Result root = RootShell.run(command);
+        if (root.ok) return root;
+        return new RootShell.Result(false,
+                (shellFailure == null ? "" : "Shell：" + shellFailure + "\n")
+                        + "Root：" + root.output);
     }
 }

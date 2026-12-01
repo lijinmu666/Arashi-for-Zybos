@@ -49,6 +49,8 @@ jobs:
         run: python3 tests/check_hook_settings_provider.py
       - name: 验证 Hook 三态与 OTA 默认值
         run: python3 tests/check_hook_switch_modes.py
+      - name: 验证指令权限与设置写入回退
+        run: python3 tests/check_command_fallback.py
       - name: 验证作用域应用进程停止
         run: python3 tests/check_process_kill.py
       - name: 验证无线调试放行与自动卸载拦截

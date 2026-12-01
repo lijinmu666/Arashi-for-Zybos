@@ -2663,7 +2663,7 @@ private fun WorkModePage(a: ComponentActivity, back: () -> Unit) {
             }
         }
     }) {
-        IntroCard("关闭 Shell 开关时使用 Root 执行指令；备用权限用于 Shell 和 Root 均不可用时写入设置")
+        IntroCard("默认使用 Root；开启 Shell 后优先使用 Shell，失败时尝试 Root。设置写入失败时继续尝试已授予的写入权限，全部失败后报错")
         Group("备用权限") {
             SwitchPreference(
                 title = "写入系统设置",
@@ -2691,7 +2691,7 @@ private fun WorkModePage(a: ComponentActivity, back: () -> Unit) {
             )
             SwitchPreference(
                 title = "使用 Shell 权限执行指令",
-                summary = "通过 Shizuku 或 Sui 执行指令，关闭时使用 Root",
+                summary = "优先通过 Shizuku 或 Sui 执行指令，失败时尝试 Root",
                 checked = mode == WorkMode.SHELL,
                 onCheckedChange = { enabled ->
                     mode = if (enabled) WorkMode.SHELL else WorkMode.ROOT
