@@ -9,6 +9,7 @@ import com.lijinmu.arashi.xposed.BackgroundPolicy
 import com.lijinmu.arashi.tools.QuickCommandController
 import com.lijinmu.arashi.tools.ScopedAppStopper
 import com.lijinmu.arashi.tools.WorkMode
+import com.lijinmu.arashi.tools.DeviceFreezeMode
 import rikka.shizuku.Shizuku
 import com.lijinmu.arashi.tcp.TcpHistoryActivity
 import com.lijinmu.arashi.uninstall.UninstallHistoryActivity
@@ -2219,7 +2220,7 @@ private val deviceControlComponents = mapOf(
 @Suppress("DEPRECATION")
 private fun installedDeviceControlComponents(pm: PackageManager): Map<String, List<String>> {
     val systemPackages = pm.getInstalledApplications(
-        PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DISABLED_COMPONENTS,
+        PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES,
     ).map { it.packageName }.toSet()
 
     return deviceControlComponents.mapValues { (title, candidates) ->
@@ -2228,7 +2229,7 @@ private fun installedDeviceControlComponents(pm: PackageManager): Map<String, Li
                 ('/' !in target || try {
                     pm.getActivityInfo(
                         requireNotNull(ComponentName.unflattenFromString(target)),
-                        PackageManager.MATCH_DISABLED_COMPONENTS,
+                        PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES,
                     )
                     true
                 } catch (_: PackageManager.NameNotFoundException) {
@@ -2244,6 +2245,12 @@ private fun installedDeviceControlComponents(pm: PackageManager): Map<String, Li
 }
 
 private fun isDeviceControlTargetFrozen(pm: PackageManager, target: String): Boolean {
+    try {
+        pm.getApplicationInfo(target.substringBefore('/'), 0)
+    } catch (_: PackageManager.NameNotFoundException) {
+        // Hidden applications remain in the uninstalled-inclusive picker list.
+        return true
+    }
     val state = try {
         if ('/' in target) {
             pm.getComponentEnabledSetting(requireNotNull(ComponentName.unflattenFromString(target)))
@@ -2263,6 +2270,7 @@ private fun isDeviceControlTargetFrozen(pm: PackageManager, target: String): Boo
 @Composable
 private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit) {
     val commands = remember(a) { QuickCommandController(a) }
+    val rootAvailable = rememberRootAvailable(a)
     var showComponents by remember { mutableStateOf(false) }
     var availableComponents by remember(a) {
         mutableStateOf(installedDeviceControlComponents(a.packageManager))
@@ -2275,19 +2283,17 @@ private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit) {
     fun setComponentsFrozen(freeze: Boolean) {
         if (componentAction != null || checkedComponents.isEmpty()) return
         val freshComponents = installedDeviceControlComponents(a.packageManager)
-        val freezeMode = DeviceFreezeMode.effective(a)
-        val verb = if (freeze) freezeMode.command else "enable"
-        val state = if (freeze) freezeMode.resultState else "enabled"
+        val freezeMode = DeviceFreezeMode.effective(a, rootAvailable)
         val action = if (freeze) "冻结" else "解冻"
         val commandsByItem = checkedComponents.map { title ->
             val attempts = freshComponents[title].orEmpty().joinToString("\n") { target ->
-                """if result=$(pm $verb --user current '$target' 2>&1) && printf '%s\n' "${'$'}result" | grep -q 'new state: $state$'; then item_ok=1; else printf '%s\n' "${'$'}result"; fi"""
+                freezeMode.attempt(target, freeze)
             }
             "item_ok=0\n$attempts\n" +
                 """if [ "${'$'}item_ok" -eq 0 ]; then printf '%s\n' '$title：${action}失败'; failed=1; fi"""
         }
-        val rootCheck = if (freeze && freezeMode == DeviceFreezeMode.SYSTEM) {
-            """if [ "$(id -u)" != 0 ]; then printf '%s\n' '系统级冻结需要 Root 权限，请在设置中选择 Root 工作模式并授权'; exit 1; fi""" + "\n"
+        val rootCheck = if (freeze && freezeMode != DeviceFreezeMode.USER) {
+            """if [ "$(id -u)" != 0 ]; then printf '%s\n' '禁用和隐藏需要 Root 权限'; exit 1; fi""" + "\n"
         } else {
             ""
         }
@@ -2722,73 +2728,40 @@ private fun WorkModePage(a: ComponentActivity, back: () -> Unit) {
     }
 }
 
-private enum class DeviceFreezeMode(
-    val title: String,
-    val summary: String,
-    val command: String,
-    val resultState: String,
-) {
-    USER("用户级冻结", "由于厂商限制，重启后冻结失效", "disable-user", "disabled-user"),
-    SYSTEM("系统级冻结", "需要 Root 权限，重启后仍生效", "disable", "disabled");
-
-    fun save(context: Context) {
-        context.getSharedPreferences("work_mode", Context.MODE_PRIVATE)
-            .edit().putString("device_freeze_mode", name).apply()
-    }
-
-    companion object {
-        fun isAutomatic(context: Context): Boolean =
-            context.getSharedPreferences("work_mode", Context.MODE_PRIVATE)
-                .getBoolean("device_freeze_automatic", false)
-
-        fun setAutomatic(context: Context, automatic: Boolean) {
-            context.getSharedPreferences("work_mode", Context.MODE_PRIVATE)
-                .edit().putBoolean("device_freeze_automatic", automatic).apply()
+@Composable
+private fun rememberRootAvailable(a: ComponentActivity): Boolean {
+    var available by remember(a) { mutableStateOf(false) }
+    var refresh by remember(a) { mutableIntStateOf(0) }
+    DisposableEffect(a) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refresh++
         }
-
-        fun forWorkMode(context: Context): DeviceFreezeMode =
-            when (WorkMode.get(context)) {
-                WorkMode.SHELL -> USER
-                WorkMode.ROOT -> SYSTEM
-            }
-
-        fun effective(context: Context): DeviceFreezeMode =
-            if (isAutomatic(context)) forWorkMode(context) else get(context)
-
-        fun get(context: Context): DeviceFreezeMode {
-            val value = context.getSharedPreferences("work_mode", Context.MODE_PRIVATE)
-                .getString("device_freeze_mode", null)
-            return entries.firstOrNull { it.name == value } ?: SYSTEM
-        }
+        a.lifecycle.addObserver(observer)
+        onDispose { a.lifecycle.removeObserver(observer) }
     }
+    LaunchedEffect(a, refresh) {
+        available = withContext(Dispatchers.IO) { QuickCommandController.isRootAvailable() }
+    }
+    return available
 }
 
 @Composable
 private fun FreezeModePage(a: ComponentActivity, back: () -> Unit) {
     var mode by remember(a) { mutableStateOf(DeviceFreezeMode.get(a)) }
-    var automatic by remember(a) { mutableStateOf(DeviceFreezeMode.isAutomatic(a)) }
-    val effectiveMode = if (automatic) DeviceFreezeMode.forWorkMode(a) else mode
+    val rootAvailable = rememberRootAvailable(a)
+    val effectiveMode = if (mode.available(rootAvailable)) mode else DeviceFreezeMode.USER
     Page(a, "冻结方式", back) {
         IntroCard("仅用于「管控和云控」")
         Group("冻结方式") {
-            SwitchPreference(
-                title = "自动选择",
-                summary = if (automatic) "当前使用${effectiveMode.title}" else "按工作模式选择冻结方式",
-                checked = automatic,
-                onCheckedChange = {
-                    DeviceFreezeMode.setAutomatic(a, it)
-                    automatic = it
-                },
-            )
-            DeviceFreezeMode.entries.forEach { option ->
+            DeviceFreezeMode.values().forEach { option ->
                 CheckboxPreference(
                     title = option.title,
                     summary = "pm ${option.command} · ${option.summary}",
                     checked = effectiveMode == option,
-                    enabled = !automatic,
+                    enabled = option.available(rootAvailable),
                     checkboxLocation = CheckboxLocation.End,
                     onCheckedChange = { checked ->
-                        if (!automatic && checked) {
+                        if (option.available(rootAvailable) && checked) {
                             option.save(a)
                             mode = option
                         }
@@ -2854,11 +2827,12 @@ private fun SettingsPage(
     }
     val workPrefs = remember(a) { a.getSharedPreferences("work_mode", Context.MODE_PRIVATE) }
     var workMode by remember(a) { mutableStateOf(WorkMode.get(a)) }
-    var freezeMode by remember(a) { mutableStateOf(DeviceFreezeMode.effective(a)) }
+    val rootAvailable = rememberRootAvailable(a)
+    var freezeMode by remember(a) { mutableStateOf(DeviceFreezeMode.get(a)) }
     DisposableEffect(workPrefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             workMode = WorkMode.get(a)
-            freezeMode = DeviceFreezeMode.effective(a)
+            freezeMode = DeviceFreezeMode.get(a)
         }
         workPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { workPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
@@ -2904,7 +2878,7 @@ private fun SettingsPage(
     }
     Group("工作模式") {
         Link("工作模式", workMode.label) { onWorkMode() }
-        Link("冻结方式", freezeMode.title) { onFreezeMode() }
+        Link("冻结方式", (if (freezeMode.available(rootAvailable)) freezeMode else DeviceFreezeMode.USER).title) { onFreezeMode() }
     }
     Group("通知") {
         Link("通知设置", "管理包管理服务与 TCP 拦截通知") {

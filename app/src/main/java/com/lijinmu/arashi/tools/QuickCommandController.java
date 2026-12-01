@@ -24,6 +24,11 @@ public final class QuickCommandController {
         this.activity = activity;
     }
 
+    public static boolean isRootAvailable() {
+        RootShell.Result result = RootShell.run("id -u");
+        return result.ok && "0".equals(result.output.trim());
+    }
+
     public static boolean canWriteSecureSettings(Context context) {
         return context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS)
                 == PackageManager.PERMISSION_GRANTED;
