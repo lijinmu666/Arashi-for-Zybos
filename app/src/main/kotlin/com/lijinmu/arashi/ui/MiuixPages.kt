@@ -29,6 +29,8 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.WindowInsetsController
 import android.widget.ImageView
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
@@ -2781,6 +2783,9 @@ private fun SettingsPage(
     onAbout: () -> Unit,
     onLogs: () -> Unit,
 ) = Page(a, "应用偏好设置") {
+    val updatePackagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) com.lijinmu.arashi.tools.UpdatePackageInstaller.install(a, uri)
+    }
     val prefs = a.getSharedPreferences("ui", Context.MODE_PRIVATE)
     val logPrefs = remember(a) {
         a.getSharedPreferences(com.lijinmu.arashi.logs.RuntimeLogStore.PREFS, Context.MODE_PRIVATE)
@@ -2886,6 +2891,9 @@ private fun SettingsPage(
         }
     }
     Group("其他") {
+        Link("选择更新包更新 Arashi") {
+            updatePackagePicker.launch(arrayOf("application/vnd.android.package-archive"))
+        }
         SwitchPreference(
             checked = loggingEnabled,
             onCheckedChange = { requested ->

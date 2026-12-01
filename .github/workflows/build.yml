@@ -49,6 +49,8 @@ jobs:
         run: python3 tests/check_hook_settings_provider.py
       - name: 验证 Hook 三态与 OTA 默认值
         run: python3 tests/check_hook_switch_modes.py
+      - name: 验证更新包安装请求
+        run: python3 tests/check_update_package_installer.py
       - name: 验证冻结方式与 Root 可用性
         run: python3 tests/check_device_freeze_mode.py
       - name: 验证指令权限与设置写入回退
