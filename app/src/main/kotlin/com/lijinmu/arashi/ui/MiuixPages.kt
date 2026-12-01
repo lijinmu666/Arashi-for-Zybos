@@ -2867,10 +2867,6 @@ private fun SettingsPage(
         workPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { workPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    Group("工作模式") {
-        Link("工作模式", workMode.label) { onWorkMode() }
-        Link("冻结方式", freezeMode.title) { onFreezeMode() }
-    }
     var useInter by remember(prefs) { mutableStateOf(prefs.getBoolean("use_inter", true)) }
     Group("外观") {
         SwitchPreference(
@@ -2909,6 +2905,10 @@ private fun SettingsPage(
                 prefs.edit().putInt("navigation_style", index).apply()
             },
         )
+    }
+    Group("工作模式") {
+        Link("工作模式", workMode.label) { onWorkMode() }
+        Link("冻结方式", freezeMode.title) { onFreezeMode() }
     }
     Group("通知") {
         Link("通知设置", "管理包管理服务与 TCP 拦截通知") {
