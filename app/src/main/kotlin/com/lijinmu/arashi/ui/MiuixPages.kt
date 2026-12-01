@@ -2612,7 +2612,8 @@ private fun WorkModePage(a: ComponentActivity, back: () -> Unit) {
     var canWrite by remember(a) { mutableStateOf(Settings.System.canWrite(a)) }
     var canWriteSecure by remember(a) { mutableStateOf(QuickCommandController.canWriteSecureSettings(a)) }
     var showSecureGrant by rememberSaveable { mutableStateOf(false) }
-    val grantCommand = "pm grant ${a.packageName} android.permission.WRITE_SECURE_SETTINGS"
+    var grantSecure by rememberSaveable { mutableStateOf(true) }
+    val grantCommand = "pm ${if (grantSecure) "grant" else "revoke"} ${a.packageName} android.permission.WRITE_SECURE_SETTINGS"
     var shellReady by remember { mutableStateOf(WorkMode.shellReady()) }
 
     DisposableEffect(a) {
@@ -2644,7 +2645,7 @@ private fun WorkModePage(a: ComponentActivity, back: () -> Unit) {
         OverlayDialog(
             show = showSecureGrant,
             title = "写入安全设置",
-            summary = "请在有权限的 Shell（例如 adb shell）中执行下面的指令授予权限，完成后返回 Arashi 检查授权状态。",
+            summary = "请在有权限的 Shell（例如 adb shell）中执行下面的指令${if (grantSecure) "授予" else "撤销"}权限，完成后返回 Arashi 检查授权状态。",
             onDismissRequest = { showSecureGrant = false },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2662,25 +2663,41 @@ private fun WorkModePage(a: ComponentActivity, back: () -> Unit) {
             }
         }
     }) {
-        IntroCard("选择执行指令、冻结和解冻时使用的权限")
-        Group("选择模式") {
-            WorkMode.entries.forEach { option ->
-                CheckboxPreference(
-                    title = option.label,
-                    summary = when (option) {
-                        WorkMode.SHELL -> "通过 Shizuku 或 Sui 执行指令。由于系统限制，部分不可用"
-                        WorkMode.ROOT -> "通过 su 执行指令"
-                    },
-                    checked = mode == option,
-                    checkboxLocation = CheckboxLocation.End,
-                    onCheckedChange = { checked ->
-                        if (checked) {
-                            option.save(a)
-                            mode = option
-                        }
-                    },
-                )
-            }
+        IntroCard("关闭 Shell 开关时使用 Root 执行指令；备用权限用于 Shell 和 Root 均不可用时写入设置")
+        Group("备用权限") {
+            SwitchPreference(
+                title = "写入系统设置",
+                summary = if (canWrite) "已授权，点击前往系统设置撤销" else "前往系统设置授权",
+                checked = canWrite,
+                onCheckedChange = {
+                    try {
+                        a.startActivity(Intent(
+                            Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                            android.net.Uri.fromParts("package", a.packageName, null),
+                        ))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        MiuixPages.showMessage(a, "无法打开设置", "此系统未提供修改系统设置的授权页面")
+                    }
+                },
+            )
+            SwitchPreference(
+                title = "写入安全设置",
+                summary = if (canWriteSecure) "已授权，查看撤销权限命令" else "查看并复制 ADB 授权命令",
+                checked = canWriteSecure,
+                onCheckedChange = { enabled ->
+                    grantSecure = enabled
+                    showSecureGrant = true
+                },
+            )
+            SwitchPreference(
+                title = "使用 Shell 权限执行指令",
+                summary = "通过 Shizuku 或 Sui 执行指令，关闭时使用 Root",
+                checked = mode == WorkMode.SHELL,
+                onCheckedChange = { enabled ->
+                    mode = if (enabled) WorkMode.SHELL else WorkMode.ROOT
+                    mode.save(a)
+                },
+            )
         }
         when (mode) {
             WorkMode.SHELL -> Group("权限") {
@@ -2701,28 +2718,7 @@ private fun WorkModePage(a: ComponentActivity, back: () -> Unit) {
             }
             WorkMode.ROOT -> InfoCard(" 请授予 Arashi 完整的超级用户权限，如果弹出授权对话框请选择允许")
         }
-        Group("备用权限") {
-            Link(
-                "修改系统设置",
-                if (canWrite) "已授权" else "前往系统设置授权",
-            ) {
-                try {
-                    a.startActivity(Intent(
-                        Settings.ACTION_MANAGE_WRITE_SETTINGS,
-                        android.net.Uri.fromParts("package", a.packageName, null),
-                    ))
-                } catch (_: android.content.ActivityNotFoundException) {
-                    MiuixPages.showMessage(a, "无法打开设置", "此系统未提供修改系统设置的授权页面")
-                }
-            }
-            Link(
-                "写入安全设置",
-                if (canWriteSecure) "已授权" else "查看并复制 ADB 授权命令",
-            ) {
-                canWriteSecure = QuickCommandController.canWriteSecureSettings(a)
-                showSecureGrant = true
-            }
-        }
+
     }
 }
 
