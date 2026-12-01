@@ -79,6 +79,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -997,6 +1003,31 @@ private fun UnsupportedDevicePage(a: Main) = Page(a, "Arashi") {
     }
 }
 
+/** Observe the initial pass so a row's switch does not swallow long presses. */
+private fun Modifier.watchdogHelpLongPress(onShow: () -> Unit): Modifier =
+    semantics { onLongClick(label = "查看说明") { onShow(); true } }
+        .pointerInput(onShow) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val released = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.any {
+                                !it.pressed || (it.position - down.position).getDistance() > viewConfiguration.touchSlop
+                            }) return@withTimeoutOrNull true
+                    }
+                }
+                if (released == null) {
+                    onShow()
+                    // Consume release to keep a long press from toggling the Hook.
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.forEach { it.consume() }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
+        }
+
 private data class HookItem(val title: String, val summary: String, val key: String)
 
 @Composable
@@ -1015,6 +1046,7 @@ private fun HookPage(
         }
     }
     var query by rememberSaveable { mutableStateOf("") }
+    var showPadMsWatchdogHelp by rememberSaveable { mutableStateOf(false) }
     var actionsExpanded by remember { mutableStateOf(false) }
     var stoppingScopes by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
@@ -1022,6 +1054,20 @@ private fun HookPage(
 
     Page(a, "Hook 设置", back,
         snackbarHost = { SnackbarHost(snackbar) },
+        overlay = {
+            OverlayDialog(
+                show = showPadMsWatchdogHelp,
+                summary = "禁止系统重新拉起、恢复 PadMs (com.zuoyebang.padms)，该看门狗机制最早于 V7.14.0 出现，用于解决杀 PadMs 后复活诈尸。该 Hook 与拦截 PadMs 行为无关，仅阻止系统强制干预 PadMs，所以你仍然需要自行处理 PadMs",
+                onDismissRequest = { showPadMsWatchdogHelp = false },
+            ) {
+                TextButton(
+                    "知道了",
+                    { showPadMsWatchdogHelp = false },
+                    Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+            }
+        },
         actions = {
         Box {
             IconButton(
@@ -1210,8 +1256,23 @@ private fun HookPage(
                             }
 
                         }
-                        Box {
+                        val watchdogHelp = entry.key == HookConfig.KEY_DISABLE_PADMS_WATCHDOG
+                        Box(if (watchdogHelp) Modifier.watchdogHelpLongPress {
+                            showPadMsWatchdogHelp = true
+                        } else Modifier) {
                             SwitchPreference(
+                                endActions = {
+                                    if (watchdogHelp) {
+                                        IconButton(onClick = { showPadMsWatchdogHelp = true }) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.HelpOutline,
+                                                contentDescription = "查看 PadMs 看门狗说明",
+                                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                        }
+                                    }
+                                },
                                 checked = available && checked,
                                 onCheckedChange = { enabled ->
                                     if (available) saveHook(enabled)
@@ -1220,7 +1281,7 @@ private fun HookPage(
                                 summary = entry.summary,
                                 enabled = available,
                             )
-                            if (!available) {
+                            if (!available && !watchdogHelp) {
                                 Box(
                                     Modifier.matchParentSize()
                                         .semantics { contentDescription = entry.title + "，不可用，点击查看原因" }

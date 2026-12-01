@@ -82,7 +82,7 @@ public class Check {
   Typeface original=clock.getTypeface();clock.paint.bold=true;
   ConfigManager.enabled=false;check(mod.call(method,clock,new Object[0],()->"16:30").equals("16:30"));check(clock.font==original);
   ConfigManager.enabled=true;
-  check(mod.call(method,clock,new Object[0],()->"16:30").equals("16:30  10月17日星期六"));
+  check(mod.call(method,clock,new Object[0],()->"16:30").equals("16:30  10月17日周六"));
   check(clock.font==battery.font&&clock.font.weight==600&&!clock.paint.bold);
   int count=Typeface.creations;Typeface applied=clock.font;
   for(int i=0;i<5;i++){clock.mCalendar.add(Calendar.SECOND,1);mod.call(method,clock,new Object[0],()->"16:30");}

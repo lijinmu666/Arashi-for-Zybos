@@ -11,9 +11,7 @@ public final class StatusBarClockFormat {
 
     /** Pattern comes from Android's localized MMM d EEE skeleton. */
     public static String suffix(Calendar calendar, Locale locale, String pattern) {
-        // Chinese keeps the compact numeric date, but spells out 星期.
-        String datePattern = "zh".equals(locale.getLanguage()) ? "M月d日EEEE" : pattern;
-        SimpleDateFormat format = new SimpleDateFormat(datePattern, locale);
+        SimpleDateFormat format = new SimpleDateFormat(pattern, locale);
         format.setTimeZone(calendar.getTimeZone());
         return "  " + format.format(calendar.getTime());
     }
