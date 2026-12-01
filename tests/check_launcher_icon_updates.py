@@ -100,7 +100,7 @@ sources['android/content/Context.java'] = sources['android/content/Context.java'
 sources['com/lijinmu/arashi/xposed/HookConfig.java'] = sources['com/lijinmu/arashi/xposed/HookConfig.java'].replace('KEY_IOS_SYSTEM_ICON_MASK','KEY_IOS_ICONS')
 sources['android/content/ComponentName.java'] = sources['android/content/ComponentName.java'].replace('public int hashCode()', 'public String getPackageName(){return name;}public int hashCode()')
 sources['android/content/Intent.java'] = sources['android/content/Intent.java'].replace('ComponentName component;', 'ComponentName component;public String shortcut; public String getStringExtra(String k){return shortcut;}')
-sources['android/os/UserHandle.java'] = 'package android.os;public class UserHandle {public static UserHandle of(int id){return Process.USER;}}'
+sources['android/os/UserHandle.java'] = 'package android.os;public class UserHandle {public static UserHandle getUserHandleForUid(int uid){return Process.USER;}}'
 sources['android/graphics/drawable/Drawable.java'] = sources['android/graphics/drawable/Drawable.java'].replace('public int getOpacity()', 'public int getAlpha(){return 255;}public ColorFilter getColorFilter(){return null;}public int getOpacity()')
 sources.update({
 'android/os/Bundle.java':'package android.os;public class Bundle {}',

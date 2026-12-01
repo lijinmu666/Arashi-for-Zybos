@@ -74,7 +74,8 @@ final class LauncherIconDetailsHooks {
         final android.os.UserHandle user;
         TaskBinding(ComponentName component, int userId) {
             intent = new android.content.Intent().setComponent(component);
-            user = android.os.UserHandle.of(userId);
+            // UserHandle.of is hidden from the public Android SDK.
+            user = android.os.UserHandle.getUserHandleForUid(Math.multiplyExact(userId, 100000));
         }
     }
 
