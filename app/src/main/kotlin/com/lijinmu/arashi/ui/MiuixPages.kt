@@ -2905,15 +2905,6 @@ private fun SettingsPage(
     }
     var useInter by remember(prefs) { mutableStateOf(prefs.getBoolean("use_inter", true)) }
     Group("外观") {
-        SwitchPreference(
-            title = "使用 Inter 字体",
-            summary = "在应用内使用 Inter，中文等不支持的字符使用系统字体",
-            checked = useInter,
-            onCheckedChange = { enabled ->
-                useInter = enabled
-                prefs.edit().putBoolean("use_inter", enabled).apply()
-            },
-        )
         OverlayDropdownPreference(
             items = listOf("蓝色", "紫色", "系统默认的 Monet 颜色"),
             selectedIndex = selectedColorScheme,
@@ -2941,6 +2932,15 @@ private fun SettingsPage(
                 prefs.edit().putInt("navigation_style", index).apply()
             },
         )
+        SwitchPreference(
+            title = "使用 Inter 字体",
+            summary = "在应用内使用 Inter，中文等不支持的字符使用系统字体",
+            checked = useInter,
+            onCheckedChange = { enabled ->
+                useInter = enabled
+                prefs.edit().putBoolean("use_inter", enabled).apply()
+            },
+        )
     }
     Group("工作模式") {
         Link("工作模式", workMode.label) { onWorkMode() }
@@ -2952,9 +2952,6 @@ private fun SettingsPage(
         }
     }
     Group("其他") {
-        Link("选择更新包更新 Arashi") {
-            updatePackagePicker.launch(arrayOf("application/vnd.android.package-archive"))
-        }
         SwitchPreference(
             checked = loggingEnabled,
             onCheckedChange = { requested ->
@@ -2998,6 +2995,9 @@ private fun SettingsPage(
                 enabled = !togglingLogs,
                 onClick = { if (!togglingLogs && loggingEnabled) onLogs() },
             )
+        }
+        Link("选择更新包更新 Arashi") {
+            updatePackagePicker.launch(arrayOf("application/vnd.android.package-archive"))
         }
         SwitchPreference(
             checked = hidden,
