@@ -30,7 +30,7 @@ stubs.update({
  public static Typeface create(Typeface family,int weight,boolean italic){return new Typeface(family.family,weight);}
  public int getWeight(){return weight;}}
 ''',
-'android/graphics/Paint.java': 'package android.graphics;public class Paint {public boolean bold;public boolean isFakeBoldText(){return bold;}public void setFakeBoldText(boolean b){bold=b;}}',
+'android/graphics/Paint.java': 'package android.graphics;public class Paint {public float skew;public float getTextSkewX(){return skew;}public void setTextSkewX(float s){skew=s;}public boolean bold;public boolean isFakeBoldText(){return bold;}public void setFakeBoldText(boolean b){bold=b;}}',
 'android/view/ViewParent.java': 'package android.view;public interface ViewParent {ViewParent getParent();}',
 'android/view/View.java': '''package android.view;public class View implements ViewParent {
  public ViewParent parent;public int id;public android.content.res.Resources resources=new android.content.res.Resources();
@@ -73,7 +73,7 @@ import io.github.libxposed.api.XposedModule;
 public class Check {
  static void check(boolean b){if(!b)throw new AssertionError();}
  public static void main(String[] args)throws Throwable {
-  Typeface.missing=args.length>0;
+
   var mod=new XposedModule();StatusBarClockHooks.hookSystemUI(mod,Check.class.getClassLoader());
   var method=Clock.class.getMethod("getSmallTime");
   var host=new PhoneStatusBarView();var clock=new Clock();clock.id=1;host.add(clock);
@@ -83,13 +83,14 @@ public class Check {
   ConfigManager.enabled=false;check(mod.call(method,clock,new Object[0],()->"16:30").equals("16:30"));check(clock.font==original);
   ConfigManager.enabled=true;
   check(mod.call(method,clock,new Object[0],()->"16:30").equals("16:30  10月17日周六"));
-  check(clock.font.family.equals("AndroidClock")&&clock.font.weight==600&&!clock.paint.bold);
+  check(clock.font==battery.font&&clock.font.weight==600&&!clock.paint.bold);
   int count=Typeface.creations;Typeface applied=clock.font;
   for(int i=0;i<5;i++){clock.mCalendar.add(Calendar.SECOND,1);mod.call(method,clock,new Object[0],()->"16:30");}
   check(Typeface.creations==count&&clock.font==applied);
   clock.resources.locale=Locale.US;
   check(mod.call(method,clock,new Object[0],()->"4:30 PM").equals("4:30 PM  Sat, Oct 17"));
-  battery.paint.bold=true;mod.call(method,clock,new Object[0],()->"16:30");check(clock.font.weight==700);
+  battery.paint.skew=-0.25f;
+  battery.paint.bold=true;mod.call(method,clock,new Object[0],()->"16:30");check(clock.font==battery.font&&clock.paint.bold&&clock.paint.skew==-0.25f);
   battery.paint.bold=false;battery.font=new Typeface("battery",400);
   mod.call(method,clock,new Object[0],()->"16:30");check(clock.font.weight==400);
   var span=new SpannableStringBuilder("4:30 PM");Object result=mod.call(method,clock,new Object[0],()->span);
@@ -97,14 +98,14 @@ public class Check {
   var qs=new Clock();qs.id=1;var qsHost=new View();qsHost.add(qs);Typeface qsFont=qs.font;
   check(mod.call(method,qs,new Object[0],()->"16:30").equals("16:30")&&qs.font==qsFont);
   ConfigManager.enabled=false;mod.call(method,clock,new Object[0],()->"16:30");check(clock.font==original&&clock.paint.bold);
-  ConfigManager.enabled=true;mod.call(method,clock,new Object[0],()->"16:30");check(clock.font.family.equals("AndroidClock"));
+  ConfigManager.enabled=true;mod.call(method,clock,new Object[0],()->"16:30");check(clock.font==battery.font);
   qsHost.add(clock);check(mod.call(method,clock,new Object[0],()->"16:30").equals("16:30"));check(clock.font==original&&clock.paint.bold);
   // Hidden percentage: no null failure and normal weight until the view returns.
   var hidden=new Clock();hidden.id=1;var empty=new PhoneStatusBarView();empty.add(hidden);
-  mod.call(method,hidden,new Object[0],()->"16:30");check(hidden.font.weight==400);
+  mod.call(method,hidden,new Object[0],()->"16:30");check(hidden.font.family.equals("vendor"));
   var late=new TextView();late.id=2;late.font=new Typeface("battery",500);empty.add(late);
   mod.call(method,hidden,new Object[0],()->"16:30");check(hidden.font.weight==500);
-  System.out.println("PASS: localized clock, battery weight, font fallback/cache, restore, spans and QS scope");
+  System.out.println("PASS: localized clock, battery typeface/style, font reuse, restore, spans and QS scope");
  }}''',
 })
 with tempfile.TemporaryDirectory() as directory:
@@ -117,5 +118,4 @@ with tempfile.TemporaryDirectory() as directory:
     files = list(root.rglob('*.java')) + [actual / 'Reflect.java', actual / 'StatusBarClockFormat.java', actual / 'hooks/StatusBarClockHooks.java']
     compiler = [shutil.which('javac')] if shutil.which('javac') else ['java', 'com.sun.tools.javac.Main']
     subprocess.run([*compiler, '-d', str(root / 'classes'), *map(str, files)], check=True)
-    for arguments in ([], ['missing-font-file']):
-        subprocess.run(['java', '-cp', str(root / 'classes'), 'Check', *arguments], check=True)
+    subprocess.run(['java', '-cp', str(root / 'classes'), 'Check'], check=True)

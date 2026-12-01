@@ -85,7 +85,7 @@ jobs:
           java -cp "$RUNNER_TEMP/settings-tests" SettingsHeaderCompatCheck
       - name: 验证 AOSP 蓝牙已连接图标
         run: python3 tests/check_bluetooth_icon.py
-      - name: 验证状态栏日期语言与 AndroidClock 字重
+      - name: 验证状态栏日期语言与电量字体同步
         run: python3 tests/check_status_bar_clock.py
       - name: 验证状态栏日期格式
         shell: bash

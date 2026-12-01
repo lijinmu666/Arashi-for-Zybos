@@ -37,8 +37,7 @@ public final class StatusBarClockHooks {
         Typeface originalTypeface;
         boolean originalFakeBold;
         boolean fontActive;
-        Typeface clockTypeface;
-        int weight = -1;
+        float originalSkew;
         WeakReference<TextView> battery = new WeakReference<>(null);
         ClockState(TextView view) {
             parent = new WeakReference<>(view.getParent());
@@ -104,24 +103,11 @@ public final class StatusBarClockHooks {
         } catch (Throwable error) { Log.w(TAG, "Status bar date hooks unavailable", error); }
     }
 
-    private static Typeface androidClock;
-
-    private static Typeface androidClock() {
-        if (androidClock == null) {
-            try {
-                androidClock = Typeface.createFromFile("/system/fonts/AndroidClock.ttf");
-            } catch (RuntimeException missingFile) {
-                // Some vendor images register the font as a family instead.
-                androidClock = Typeface.create("AndroidClock", Typeface.NORMAL);
-            }
-        }
-        return androidClock;
-    }
-
     private static void syncFont(TextView view, ClockState state) {
         if (!state.fontActive) {
             state.originalTypeface = view.getTypeface();
             state.originalFakeBold = view.getPaint().isFakeBoldText();
+            state.originalSkew = view.getPaint().getTextSkewX();
             state.fontActive = true;
         }
         TextView battery = state.battery.get();
@@ -132,22 +118,23 @@ public final class StatusBarClockHooks {
             battery = candidate instanceof TextView ? (TextView) candidate : null;
             state.battery = new WeakReference<>(battery);
         }
-        Typeface batteryFont = battery == null ? null : battery.getTypeface();
-        // The percentage may be hidden. Its Clock text appearance uses normal weight.
-        int weight = batteryFont == null ? 400 : batteryFont.getWeight();
-        if (battery != null && battery.getPaint().isFakeBoldText()) weight = Math.max(700, weight);
-        if (state.clockTypeface == null || state.weight != weight) {
-            state.clockTypeface = Typeface.create(androidClock(), weight, false);
-            state.weight = weight;
+        if (battery == null) {
+            restoreFont(view, state);
+            return;
         }
-        if (!state.clockTypeface.equals(view.getTypeface())) view.setTypeface(state.clockTypeface);
-        view.getPaint().setFakeBoldText(false);
+        // Reuse the actual percentage typeface: family, weight, italic and font
+        // variations stay identical without loading or synthesizing another font.
+        Typeface batteryFont = battery.getTypeface();
+        if (view.getTypeface() != batteryFont) view.setTypeface(batteryFont);
+        view.getPaint().setFakeBoldText(battery.getPaint().isFakeBoldText());
+        view.getPaint().setTextSkewX(battery.getPaint().getTextSkewX());
     }
 
     private static void restoreFont(TextView view, ClockState state) {
         if (!state.fontActive) return;
         view.setTypeface(state.originalTypeface);
         view.getPaint().setFakeBoldText(state.originalFakeBold);
+        view.getPaint().setTextSkewX(state.originalSkew);
         state.fontActive = false;
     }
 
