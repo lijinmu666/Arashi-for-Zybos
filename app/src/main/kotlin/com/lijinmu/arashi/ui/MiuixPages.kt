@@ -975,7 +975,7 @@ private fun HomePage(
         Link("Hook 设置", "控制 Hook 是否启用", Icons.Rounded.Extension) { onHookSettings() }
         Link("管控和云控", DEVICE_CONTROL_DESCRIPTION, Icons.Rounded.Block) { onDeviceControl() }
         Link("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, Icons.Rounded.Tune) { onSettingsEditor() }
-        Link("包管理服务", "管控发起的卸载、冻结等请求", Icons.Rounded.Apps) { onUninstallSettings() }
+        Link("包管理服务管控", "管控发起的卸载、冻结等请求", Icons.Rounded.Apps) { onUninstallSettings() }
     }
 }
 
@@ -1761,7 +1761,7 @@ private fun UninstallHistoryPage(a: ComponentActivity, back: () -> Unit = a::fin
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 item {
-                    IntroCard("记录包管理服务的放行与拒绝决定。放行后的执行结果由系统决定")
+                    IntroCard("记录包管理服务管控的放行与拒绝决定。放行后的执行结果由系统决定")
                 }
                 item {
                     LoadingTextButton(
@@ -2881,7 +2881,7 @@ private fun SettingsPage(
         Link("冻结方式", (if (freezeMode.available(rootAvailable)) freezeMode else DeviceFreezeMode.USER).title) { onFreezeMode() }
     }
     Group("通知") {
-        Link("通知设置", "管理包管理服务与 TCP 拦截通知") {
+        Link("通知设置", "管理包管理服务管控与 TCP 拦截通知") {
             onNotifications()
         }
     }
@@ -3094,7 +3094,7 @@ private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) 
 private fun NotificationSettingsPage(a: androidx.activity.ComponentActivity, back: () -> Unit) = Page(a, "通知设置", back) {
     val prefs = a.getSharedPreferences(com.lijinmu.arashi.notifications.NotificationPreferences.PREFS, Context.MODE_PRIVATE)
     IntroCard("按类型设置消息提醒，点按通知可查看对应记录")
-    Group("包管理服务") {
+    Group("包管理服务管控") {
         listOf(
             com.lijinmu.arashi.notifications.NotificationPreferences.BLOCKED_TARGET to "保护名单拒绝",
             com.lijinmu.arashi.notifications.NotificationPreferences.BLACKLIST to "黑名单拒绝",

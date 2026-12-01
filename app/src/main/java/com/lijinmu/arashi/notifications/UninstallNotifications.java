@@ -17,13 +17,13 @@ public final class UninstallNotifications {
         String action = UninstallConfig.operationLabel(data.getString(UninstallConfig.OPERATION));
         String text = UninstallNoticePolicy.text(key, caller,
                 data.getInt(UninstallHistoryStore.CALLER_UID, -1), action);
-        String title = "包管理服务 · " + (
+        String title = "包管理服务管控 · " + (
                 key.equals(NotificationPreferences.BLOCKED_TARGET) ? "保护名单拒绝" :
                 key.equals(NotificationPreferences.WHITELIST_ONLY_DENIED) ? "非白名单拒绝" :
                 key.equals(NotificationPreferences.BLACKLIST) ? "黑名单拒绝" :
                 key.equals(NotificationPreferences.WHITELIST) ? "白名单放行" :
                 key.equals(NotificationPreferences.SCREEN_OFF) ? "息屏自动拒绝" : "验证超时拒绝");
         AppNotifications.post(context, key, title,
-                "uninstall-" + recordId, "包管理服务", text, UninstallHistoryActivity.class);
+                "uninstall-" + recordId, "包管理服务管控", text, UninstallHistoryActivity.class);
     }
 }
