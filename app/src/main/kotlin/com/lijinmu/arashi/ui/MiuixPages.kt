@@ -574,6 +574,7 @@ private fun MainNavigationPage(a: Main) {
                         onSettingsEditor = { open(ArashiRoute.SettingsEditor) },
                         onUninstallSettings = { open(ArashiRoute.UninstallSettings) })
                     else if (page == 1) JailbreakPage(a)
+                    else if (page == 2) ZybosConsolePage(a)
                     else SettingsPage(a,
                         onWorkMode = { open(ArashiRoute.WorkModeSettings) },
                         onFreezeMode = { open(ArashiRoute.FreezeModeSettings) },
@@ -3280,3 +3281,99 @@ private fun ZybosEnvPage(a: ComponentActivity, back: () -> Unit = a::finish) = P
 
 
 
+
+@Composable
+private fun ZybosConsolePage(a: ComponentActivity) {
+    val scope = rememberCoroutineScope()
+    var running by remember { mutableStateOf(false) }
+    var output by rememberSaveable { mutableStateOf("") }
+    var showApps by remember { mutableStateOf(false) }
+    var selected by rememberSaveable { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(AppPickerFilter.USER) }
+    val apps = rememberAppPickerData(a) {
+        val manager = a.packageManager
+        manager.getInstalledApplications(0).map { info ->
+            BackgroundChoice(info.packageName,
+                runCatching { info.loadLabel(manager).toString() }.getOrDefault(info.packageName),
+                (info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0)
+        }.sortedBy { it.label.lowercase() }
+    }
+
+    fun execute(title: String, transaction: Int, arguments: String = "", booleanResult: Boolean = false) {
+        if (running) return
+        running = true
+        scope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { com.lijinmu.arashi.tools.ZybosConsole.call(transaction, arguments) }
+            }
+            output = result.fold(
+                onSuccess = { raw ->
+                    val value = Regex("Parcel\\(\\s*00000000\\s+([0-9a-fA-F]{8})").find(raw)?.groupValues?.get(1)
+                    if (booleanResult && value != null) {
+                        "$title\n结果为 " + if (value == "00000000") "否" else "是"
+                    } else "$title\n$raw"
+                },
+                onFailure = { "$title\n执行失败\n" + (it.message ?: it.toString()) },
+            )
+            running = false
+        }
+    }
+
+    Page(a, "控制台") {
+        InfoCard("通过 Root 调用 zybos_manager，支持 AIbangOS 9.1.2。系统 Hook 可能影响接口结果。")
+        Group("显示") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                TextButton("开启阅读模式", { execute("开启阅读模式", 35, "i32 1") }, enabled = !running)
+                TextButton("关闭", { execute("关闭阅读模式", 35, "i32 0") }, enabled = !running)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                TextButton("开启夜间显示", { execute("开启夜间显示", 18, "i32 1") }, enabled = !running)
+                TextButton("关闭", { execute("关闭夜间显示", 18, "i32 0") }, enabled = !running)
+            }
+        }
+        Group("状态查询") {
+            TextButton("阅读模式是否开启", { execute("阅读模式是否开启", 36, booleanResult = true) }, enabled = !running)
+            TextButton("夜间显示是否开启", { execute("夜间显示是否开启", 21, booleanResult = true) }, enabled = !running)
+            TextButton("ADB 是否开启", { execute("ADB 是否开启", 37, booleanResult = true) }, enabled = !running)
+            TextButton("是否禁止安装应用", { execute("是否禁止安装应用", 3, booleanResult = true) }, enabled = !running)
+        }
+        Group("应用管控") {
+            Link("选择应用", selected.ifEmpty { "尚未选择" }) { if (!running) showApps = true }
+            TextButton("查询所选应用是否在禁止列表", {
+                execute("查询 $selected", 1, com.lijinmu.arashi.tools.ZybosConsole.packageArgument(selected), true)
+            }, enabled = !running && selected.isNotEmpty())
+            Text("写入会覆盖现有禁止列表，仅保留所选应用。清空会移除全部条目。实际拦截效果由系统决定。",
+                modifier = Modifier.padding(16.dp), style = MiuixTheme.textStyles.footnote1)
+            TextButton("用所选应用覆盖禁止列表", {
+                execute("设置禁止列表", 4, "i32 1 " + com.lijinmu.arashi.tools.ZybosConsole.packageArgument(selected))
+            }, enabled = !running && selected.isNotEmpty())
+            TextButton("清空禁止列表", { execute("清空禁止列表", 4, "i32 0") }, enabled = !running)
+        }
+        if (running) InfoCard("正在通过 Root 执行…")
+        if (output.isNotEmpty()) Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+            androidx.compose.foundation.text.selection.SelectionContainer { Text(output) }
+        }
+    }
+    OverlayDialog(show = showApps, title = "选择应用", onDismissRequest = { showApps = false }) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppSearchBar(query = query, onQueryChange = { query = it }, label = "搜索应用名或包名")
+            AppPickerFilterTags(filter, { filter = it })
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+                items(apps.choices.filter {
+                    filter.matches(if (it.isSystem == true) 2 else 1, it.packageName == selected) &&
+                        (query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true))
+                }, key = { it.packageName }) { choice ->
+                    AppPickerCheckbox(
+                        checked = choice.packageName == selected,
+                        onCheckedChange = { selected = choice.packageName; showApps = false },
+                        title = choice.label,
+                        summary = choice.packageName,
+                        icon = remember(choice.packageName) { appPickerIcon(a.packageManager, choice.packageName) },
+                    )
+                }
+            }
+            TextButton("取消", { showApps = false })
+        }
+    }
+}
