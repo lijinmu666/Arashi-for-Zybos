@@ -1,10 +1,16 @@
 package com.lijinmu.arashi.ui
 
-import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.selected
@@ -34,18 +40,29 @@ internal fun AppPickerFilterTags(
     onFilterChange: (AppPickerFilter) -> Unit,
     allowUid: Boolean = false,
 ) {
+    val colors = MiuixTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         AppPickerFilter.entries.filter { allowUid || it != AppPickerFilter.UID }.forEach { option ->
-            TextButton(
-                option.title,
-                { onFilterChange(option) },
-                modifier = Modifier.semantics { selected = filter == option }
-                    .border(1.dp, MiuixTheme.colorScheme.onSurfaceVariantSummary, RoundedCornerShape(50)),
-                colors = if (filter == option) ButtonDefaults.textButtonColorsPrimary()
-                    else ButtonDefaults.textButtonColors(),
+            // Chip proportions and feedback follow SukiSU Nova's SuperUserMiuix header.
+            val isSelected = filter == option
+            Text(
+                text = option.title,
+                modifier = Modifier
+                    .semantics { selected = isSelected }
+                    .clip(CircleShape)
+                    .background(if (isSelected) colors.primary else colors.surfaceContainer)
+                    .clickable {
+                        haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                        onFilterChange(option)
+                    }
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (isSelected) colors.onPrimary else colors.onSurfaceVariantSummary,
             )
         }
     }
