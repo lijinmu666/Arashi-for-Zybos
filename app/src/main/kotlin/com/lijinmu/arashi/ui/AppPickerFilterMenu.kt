@@ -24,13 +24,13 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal enum class AppPickerFilter(val title: String) {
-    ALL("全部"), USER("用户"), SYSTEM("系统"), UID("UID");
+    USER("用户"), SYSTEM("系统"), UID("UID"), SELECTED("已选择");
 
-    fun matches(kind: Int): Boolean = when (this) {
-        ALL -> true
+    fun matches(kind: Int, isSelected: Boolean): Boolean = when (this) {
         USER -> kind == 1
         SYSTEM -> kind == 2
         UID -> kind == 3
+        SELECTED -> isSelected
     }
 }
 

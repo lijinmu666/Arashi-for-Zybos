@@ -1467,7 +1467,7 @@ private fun BackgroundWhitelistPage(a: ComponentActivity, back: () -> Unit = a::
         mutableStateOf(prefs.getStringSet(HookConfig.KEY_KEEP_BACKGROUND_WHITELIST, emptySet()).orEmpty().toSet())
     }
     var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(AppPickerFilter.ALL) }
+    var filter by remember { mutableStateOf(AppPickerFilter.USER) }
     var showManualAdd by remember { mutableStateOf(false) }
     val apps = rememberAppPickerData(a) {
         val manager = a.packageManager
@@ -1487,7 +1487,7 @@ private fun BackgroundWhitelistPage(a: ComponentActivity, back: () -> Unit = a::
     val missing = selected.filterNot { it in knownPackages || BackgroundPolicy.isExempt(it) }
         .sorted().map { BackgroundChoice(it, "未知") }
     val visible = (missing + choices).filter {
-        val matchesCategory = filter.matches(when (it.isSystem) { true -> 2; false -> 1; null -> 0 })
+        val matchesCategory = filter.matches(when (it.isSystem) { true -> 2; false -> 1; null -> 0 }, it.packageName in selected)
         matchesCategory && (query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true))
     }.sortedWith(
         compareBy<BackgroundChoice> { if (it.packageName in selectedOnEntry) 0 else 1 }
@@ -1522,7 +1522,7 @@ private fun BackgroundWhitelistPage(a: ComponentActivity, back: () -> Unit = a::
             onAdd = { key ->
                 save(selected + key.removePrefix("pkg:"))
                 query = ""
-                filter = AppPickerFilter.ALL
+                filter = AppPickerFilter.SELECTED
             })
         AppPickerRefreshList(
             data = apps,
@@ -1980,7 +1980,7 @@ private fun UninstallListPage(
         mutableStateOf(prefs.getStringSet(prefKey, mutableSetOf()).orEmpty().toSet())
     }
     var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(AppPickerFilter.ALL) }
+    var filter by remember { mutableStateOf(AppPickerFilter.USER) }
     var showManualAdd by remember { mutableStateOf(false) }
     val apps = rememberAppPickerData(a) {
         val manager = a.packageManager
@@ -2017,7 +2017,7 @@ private fun UninstallListPage(
         }
     }
     val visible = (manualChoices + choices).filter { choice ->
-        val inFilter = (choice.kind != 3 || !targetList) && filter.matches(choice.kind)
+        val inFilter = (choice.kind != 3 || !targetList) && filter.matches(choice.kind, choice.key in selected)
         inFilter && (query.isBlank() || choice.title.contains(query, true) ||
             choice.summary.contains(query, true) || choice.key.contains(query, true))
     }.sortedWith(
@@ -2053,7 +2053,7 @@ private fun UninstallListPage(
             onAdd = { key ->
                 save(selected + key)
                 query = ""
-                filter = AppPickerFilter.ALL
+                filter = AppPickerFilter.SELECTED
             })
         AppPickerRefreshList(
             data = apps,
