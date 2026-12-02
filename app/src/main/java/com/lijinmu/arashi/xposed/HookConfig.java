@@ -75,14 +75,24 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
 
     /** Availability never changes the stored mode, even across firmware updates. */
     public static boolean isEnabled(java.util.Map<String, ?> values, String key) {
-        if (!isVersionSupported(key)) return false;
+        return isEnabled(values, key, false);
+    }
+
+    /** Settings-page override; runtime callers retain normal compatibility checks. */
+    public static boolean isEnabled(java.util.Map<String, ?> values, String key,
+                                    boolean ignoreRestrictions) {
+        if (!ignoreRestrictions && !isVersionSupported(key)) return false;
         SwitchMode mode = switchMode(values, key);
-        return mode == SwitchMode.DEFAULT ? defaultEnabled(key) : mode == SwitchMode.ENABLED;
+        return mode == SwitchMode.DEFAULT ? defaultEnabled(key, ignoreRestrictions) : mode == SwitchMode.ENABLED;
     }
 
     public static boolean defaultEnabled(String key) {
+        return defaultEnabled(key, false);
+    }
+
+    private static boolean defaultEnabled(String key, boolean ignoreRestrictions) {
         if (KEY_ALLOW_ZYB_SYSTEM_API.equals(key) || KEY_DISABLE_SN_PACKAGE_FILTER.equals(key)) return false;
-        if (!isVersionSupported(key)) return false;
+        if (!ignoreRestrictions && !isVersionSupported(key)) return false;
         // All items in the Installation and Restrictions categories default to enabled.
         if (KEY_EXTERNAL_INSTALL.equals(key)
                 || KEY_SHELL_INSTALL.equals(key)
@@ -137,4 +147,5 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
                 || Boolean.TRUE.equals(values.get(KEY_AOSP_BATTERY));
     }
 }
+
 

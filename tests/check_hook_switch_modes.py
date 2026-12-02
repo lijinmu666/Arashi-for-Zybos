@@ -73,6 +73,15 @@ public class ModeCheck {
      == BehaviorCompatibility.supportsVersion(System.getProperty("test.os.version"), 14));
    return;
   }
+  // Settings override bypasses version guards without changing saved intent or runtime defaults.
+  for (String key : HookConfig.keys()) {
+   Map<String,Boolean> enabled = Map.of(key, true), disabled = Map.of(key, false);
+   check(HookConfig.isEnabled(enabled, key, true));
+   check(!HookConfig.isEnabled(disabled, key, true));
+   check(HookConfig.isEnabled(enabled, key) == HookConfig.isVersionSupported(key));
+  }
+  check(HookConfig.isEnabled(Map.of(), HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING, true));
+  check(!HookConfig.isEnabled(Map.of(), HookConfig.KEY_IOS_ICONS, true));
   // Simulate remote values left by the previous materialized-default publisher.
   for (String key : HookConfig.keys()) remote.data.put(key, false);
   local.data.put(HookConfig.KEY_BLOCK_APP_UNINSTALL, false);
@@ -135,3 +144,4 @@ with tempfile.TemporaryDirectory(prefix='arashi-modes-') as directory:
         subprocess.run(['java', '-Dtest.os.version=' + version, '-cp', directory,
                         'ModeCheck', str(base / 'ota.properties')], check=True)
 print('Three-state publishing, explicit overrides and OTA without opening Arashi passed')
+

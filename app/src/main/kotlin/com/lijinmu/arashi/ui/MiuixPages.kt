@@ -1037,6 +1037,24 @@ private fun hookDescription(key: String): String? = when (key) {
     else -> null
 }
 
+private const val IGNORE_HOOK_VERSION_LIMITS = "ignore_hook_version_limits"
+
+@Composable
+private fun rememberIgnoreHookRestrictions(a: Activity): MutableState<Boolean> {
+    val prefs = remember(a) { a.getSharedPreferences("ui", Context.MODE_PRIVATE) }
+    val state = remember(prefs) { mutableStateOf(prefs.getBoolean(IGNORE_HOOK_VERSION_LIMITS, false)) }
+    DisposableEffect(prefs) {
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
+            if (key == IGNORE_HOOK_VERSION_LIMITS) {
+                state.value = changed.getBoolean(key, false)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return state
+}
+
 private data class HookItem(val title: String, val summary: String, val key: String)
 
 @Composable
@@ -1054,6 +1072,7 @@ private fun HookPage(
             com.lijinmu.arashi.notifications.AppNotifications.requestPermissionIfNeeded(a)
         }
     }
+    val ignoreHookRestrictions by rememberIgnoreHookRestrictions(a)
     var query by rememberSaveable { mutableStateOf("") }
     var showHookHelp by rememberSaveable { mutableStateOf(false) }
     var hookHelpKey by rememberSaveable { mutableStateOf(HookConfig.KEY_DISABLE_PADMS_WATCHDOG) }
@@ -1232,17 +1251,17 @@ private fun HookPage(
             Group(name) {
                 entries.forEach { entry ->
                     key(entry.key) {
-                        val available = scopes.isAvailable(entry.key)
-                        var checked by remember(entry.key) {
+                        val available = ignoreHookRestrictions || scopes.isAvailable(entry.key)
+                        var checked by remember(entry.key, ignoreHookRestrictions) {
                             mutableStateOf(
-                                HookConfig.isEnabled(prefs.all, entry.key),
+                                HookConfig.isEnabled(prefs.all, entry.key, ignoreHookRestrictions),
                             )
                         }
-                        DisposableEffect(prefs, entry.key) {
+                        DisposableEffect(prefs, entry.key, ignoreHookRestrictions) {
                             val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
                                 if (key == entry.key) {
                                     a.runOnUiThread {
-                                        checked = HookConfig.isEnabled(prefs.all, entry.key)
+                                        checked = HookConfig.isEnabled(prefs.all, entry.key, ignoreHookRestrictions)
                                     }
                                 }
                             }
@@ -1267,7 +1286,7 @@ private fun HookPage(
                                 HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "系统遮罩已请求更新，部分系统图标需重启设备"
                                 else -> null
                             }
-                            if (effectMessage != null && scopes.isAvailable(entry.key)) {
+                            if (effectMessage != null && available) {
                                 coroutineScope.launch {
                                     snackbar.newestSnackbarData()?.dismiss()
                                     snackbar.showSnackbar(effectMessage)
@@ -2860,6 +2879,15 @@ private fun SettingsPage(
         }
     }
     Group("其他") {
+        var ignoreHookRestrictions by rememberIgnoreHookRestrictions(a)
+        SwitchPreference(
+            title = "关闭 Hook 版本限制",
+            checked = ignoreHookRestrictions,
+            onCheckedChange = { enabled ->
+                ignoreHookRestrictions = enabled
+                prefs.edit().putBoolean(IGNORE_HOOK_VERSION_LIMITS, enabled).apply()
+            },
+        )
         SwitchPreference(
             checked = loggingEnabled,
             onCheckedChange = { requested ->
