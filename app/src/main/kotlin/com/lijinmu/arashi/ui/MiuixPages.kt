@@ -133,7 +133,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Link
-import androidx.compose.material.icons.rounded.RestartAlt
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
@@ -1107,7 +1107,7 @@ private fun HookPage(
             OverlayDialog(
                 show = showRestartScopes && rootAvailable,
                 title = "重启作用域应用",
-                summary = "将会立即杀死所有 Arashi 的 Hook 作用域应用的后台进程，包括设置、桌面等。同时会杀死 SystemUI，这会短暂黑屏几秒钟。桌面等进程会自动恢复，你的后台应用不会受影响",
+                summary = "将会立即杀死作用域应用的后台进程，包括设置、桌面等。同时会杀死 SystemUI，短暂黑屏几秒钟是正常现象。相应进程会自动恢复，你的后台应用不会受影响",
                 onDismissRequest = { showRestartScopes = false },
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1144,7 +1144,7 @@ private fun HookPage(
                     modifier = Modifier.semantics { contentDescription = "快速重启作用域" },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.RestartAlt,
+                        imageVector = MiuixIcons.Refresh,
                         contentDescription = "快速重启作用域",
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
