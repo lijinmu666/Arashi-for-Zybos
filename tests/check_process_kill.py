@@ -28,7 +28,8 @@ final class WorkMode {
   return INSTANCE;
  }
  RootShell.Result execute(android.content.Context context, String command) {
-  if (context != expected || !command.equals(ScopedAppStopper.buildCommand()))
+  if (context != expected || !command.equals(ScopedAppStopper.buildCommand())
+      && !command.equals(ScopedAppStopper.buildCommand(false)))
    throw new AssertionError("Wrong execution request");
   return RootShell.run(command);
  }
@@ -41,7 +42,9 @@ public class Check {public static void main(String[] args){
  if(!ScopedAppStopper.stop(context).ok)throw new AssertionError();
  RootShell.ok=false;RootShell.output="ROOT_GRANTED\\nAPP_KILL_FAILED";
  if(ScopedAppStopper.stop(context).ok||!ScopedAppStopper.stop(context).output.contains("APP_KILL_FAILED"))throw new AssertionError();
- System.out.print(ScopedAppStopper.buildCommand());
+ RootShell.ok=true;
+ if(!ScopedAppStopper.stop(context, false).ok)throw new AssertionError();
+ System.out.print(ScopedAppStopper.buildCommand(args.length == 0));
 }}""")
     compiler = [shutil.which("javac")] if shutil.which("javac") else ["java", "com.sun.tools.javac.Main"]
     subprocess.run(compiler + ["-d", str(temp), str(stub), str(context), str(mode), str(check), str(source)], check=True)
@@ -70,6 +73,9 @@ public class Check {public static void main(String[] args){
         folder = fake / str(pid)
         folder.mkdir(parents=True)
         (folder / "cmdline").write_bytes(name.encode() + b"\0ignored argument")
+    without_systemui = subprocess.check_output(["java", "-cp", str(temp),
+            "com.lijinmu.arashi.tools.Check", "skip-systemui"], text=True)
+    without_systemui = without_systemui.replace("/proc/", str(fake) + "/")
     command = command.replace("/proc/", str(fake) + "/")
     # Shell functions intercept every signal, privilege check, and self-PID query.
     # No root or real /proc access is used by the test.
@@ -77,15 +83,17 @@ public class Check {public static void main(String[] args){
 pidof() { return 1; }
 kill() { echo "$2" >> "$KILL_LOG"; [ "$2" != "$FAIL_PID" ]; }
 """
-    def run(uid="0", fail=""):
+    def run(uid="0", fail="", selected_command=None):
         log = temp / "signals"
         log.write_text("")
         env = dict(os.environ, FAKE_UID=uid, FAIL_PID=fail, KILL_LOG=str(log))
-        result = subprocess.run(["sh", "-c", prelude + command], env=env,
+        result = subprocess.run(["sh", "-c", prelude + (selected_command or command)], env=env,
                                 capture_output=True, text=True)
         return result, set(log.read_text().split())
     result, killed = run()
     assert result.returncode == 0 and killed == {str(i) for i in range(101, 110)}
+    result, killed = run(selected_command=without_systemui)
+    assert result.returncode == 0 and killed == {str(i) for i in range(103, 110)}
     result, killed = run("2000")
     assert result.returncode == 77 and not killed and "ROOT_REQUIRED" in result.stdout
     result, killed = run(fail="101")
@@ -95,4 +103,5 @@ kill() { echo "$2" >> "$KILL_LOG"; [ "$2" != "$FAIL_PID" ]; }
         folder.rmdir()
     result, killed = run()
     assert result.returncode == 0 and not killed
-print("Fixed process kill: exact names, subprocesses, missing targets, root refusal and failures passed")
+print("Fixed process kill: exact names, subprocesses, missing targets, SystemUI exclusion, root refusal and failures passed")
+

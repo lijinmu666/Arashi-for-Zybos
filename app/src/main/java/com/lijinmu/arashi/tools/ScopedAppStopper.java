@@ -11,14 +11,23 @@ public final class ScopedAppStopper {
     private ScopedAppStopper() {}
 
     public static RootResult stop(android.content.Context context) {
-        RootShell.Result result = WorkMode.get(context).execute(context, buildCommand());
+        return stop(context, true);
+    }
+
+    public static RootResult stop(android.content.Context context, boolean restartSystemUi) {
+        RootShell.Result result = WorkMode.get(context).execute(context, buildCommand(restartSystemUi));
         return new RootResult(result.ok, result.ok
-                ? "已终止目标应用进程" : result.output);
+                ? "已快速重启作用域" : result.output);
     }
 
     static String buildCommand() {
+        return buildCommand(true);
+    }
+
+    static String buildCommand(boolean restartSystemUi) {
         StringBuilder patterns = new StringBuilder();
         for (String packageName : TARGET_PACKAGES) {
+            if (!restartSystemUi && "com.android.systemui".equals(packageName)) continue;
             if (patterns.length() > 0) patterns.append('|');
             patterns.append(packageName).append('|').append(packageName).append(":*");
         }
@@ -48,3 +57,4 @@ public final class ScopedAppStopper {
         }
     }
 }
+

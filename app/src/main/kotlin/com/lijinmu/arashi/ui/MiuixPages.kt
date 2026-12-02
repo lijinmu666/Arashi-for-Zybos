@@ -132,7 +132,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Link
-import top.yukonga.miuix.kmp.icon.extended.MoreCircle
+import androidx.compose.material.icons.rounded.RestartAlt
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
@@ -1056,14 +1056,54 @@ private fun HookPage(
     var query by rememberSaveable { mutableStateOf("") }
     var showHookHelp by rememberSaveable { mutableStateOf(false) }
     var hookHelpKey by rememberSaveable { mutableStateOf(HookConfig.KEY_DISABLE_PADMS_WATCHDOG) }
-    var actionsExpanded by remember { mutableStateOf(false) }
+    var showRestartScopes by rememberSaveable { mutableStateOf(false) }
+    val rootAvailable = rememberRootAvailable(a)
     var stoppingScopes by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
+    fun restartScopes(restartSystemUi: Boolean) {
+        showRestartScopes = false
+        if (stoppingScopes || !rootAvailable) return
+        stoppingScopes = true
+        coroutineScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    ScopedAppStopper.stop(a, restartSystemUi)
+                }
+                MiuixPages.showMessage(
+                    a,
+                    if (result.ok) "快速重启作用域" else "重启作用域失败",
+                    result.output,
+                )
+            } finally {
+                stoppingScopes = false
+            }
+        }
+    }
 
     Page(a, "Hook 设置", back,
         snackbarHost = { SnackbarHost(snackbar) },
         overlay = {
+            OverlayDialog(
+                show = showRestartScopes && rootAvailable,
+                title = "重启作用域应用",
+                summary = "将会立即杀死所有 Arashi 的 Hook 作用域应用的后台进程，包括设置、桌面等。同时会杀死 SystemUI，这会短暂黑屏几秒钟。桌面等进程会自动恢复，你的后台应用不会受影响",
+                onDismissRequest = { showRestartScopes = false },
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton(
+                        "不重启 SystemUI",
+                        { restartScopes(false) },
+                        Modifier.weight(1f),
+                    )
+                    TextButton(
+                        "确定",
+                        { restartScopes(true) },
+                        Modifier.weight(1f),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+            }
             OverlayDialog(
                 show = showHookHelp,
                 summary = hookDescription(hookHelpKey),
@@ -1078,45 +1118,18 @@ private fun HookPage(
             }
         },
         actions = {
-        Box {
-            IconButton(
-                onClick = { actionsExpanded = !actionsExpanded },
-                modifier = Modifier.semantics { contentDescription = "更多操作" },
-            ) {
-                Icon(
-                    imageVector = MiuixIcons.MoreCircle,
-                    contentDescription = "更多操作",
-                    tint = MiuixTheme.colorScheme.onSurface,
-                )
+            if (rootAvailable) {
+                IconButton(
+                    onClick = { if (!stoppingScopes) showRestartScopes = true },
+                    modifier = Modifier.semantics { contentDescription = "快速重启作用域" },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.RestartAlt,
+                        contentDescription = "快速重启作用域",
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
             }
-            OverlayDropdownPopup(
-                entry = DropdownEntry(listOf(
-                    DropdownItem(
-                        text = "杀死后台进程",
-                        selected = false,
-                        onClick = {
-                            actionsExpanded = false
-                            if (!stoppingScopes) {
-                                stoppingScopes = true
-                                coroutineScope.launch {
-                                    try {
-                                        withContext(Dispatchers.IO) { ScopedAppStopper.stop(a) }
-                                    } finally {
-                                        stoppingScopes = false
-                                    }
-                                }
-                            }
-                        },
-                    ),
-                )),
-                show = actionsExpanded,
-                onDismiss = { actionsExpanded = false },
-                onDismissFinished = {},
-                maxHeight = null,
-                dropdownColors = DropdownDefaults.dropdownColors(),
-                renderInRootScaffold = true,
-            )
-        }
     }) {
     IntroCard("首次使用请启用模块并勾选推荐作用域并重启系统。修改应用作用域后需重启对应应用，部分需要重启系统")
     AppSearchBar(
@@ -3346,5 +3359,6 @@ private fun ZybosEnvPage(a: ComponentActivity, back: () -> Unit = a::finish) = P
         enabled = !busy,
     )
 }
+
 
 
