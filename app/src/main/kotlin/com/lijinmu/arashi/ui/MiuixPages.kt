@@ -68,7 +68,6 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -131,6 +130,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.icon.extended.Refresh
@@ -1511,7 +1511,7 @@ private fun BackgroundWhitelistPage(a: ComponentActivity, back: () -> Unit = a::
                 },
                 actions = {
                     IconButton(onClick = { showManualAdd = true }) {
-                        Icon(Icons.Rounded.Add, contentDescription = "手动添加")
+                        Icon(MiuixIcons.Add, contentDescription = "手动添加")
                     }
                 },
             )
@@ -2042,7 +2042,7 @@ private fun UninstallListPage(
                 },
                 actions = {
                     IconButton(onClick = { showManualAdd = true }) {
-                        Icon(Icons.Rounded.Add, contentDescription = "手动添加")
+                        Icon(MiuixIcons.Add, contentDescription = "手动添加")
                     }
                 },
             )
