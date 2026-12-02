@@ -20,6 +20,7 @@ public final class DevOptionsAccessHooks {
     public static void hookSettings(XposedModule mod, ClassLoader cl) {
         hookAdbVisibility(mod, cl);
         hookExternalDeveloperPages(mod, cl);
+        hookDeveloperTileRestrictions(mod, cl);
     }
 
     private static void hookAdbVisibility(XposedModule mod, ClassLoader cl) {
@@ -56,9 +57,7 @@ public final class DevOptionsAccessHooks {
             mod.hook(method).intercept(chain -> {
                 Object fragment = chain.getArg(0);
                 // This policy also guards certificates, VPN, proxy and other pages.
-                // Exempt only the two developer pages blocked by Settings 4.0.1.
-                if (("com.android.settings.development.DevelopmentSettingsDashboardFragment".equals(fragment)
-                        || "com.android.settings.development.qstile.DevelopmentTileConfigFragment".equals(fragment))
+                if (isDeveloperPage(fragment)
                         && ConfigManager.isEnabled(HookConfig.KEY_DEV_OPTIONS)) {
                     return false;
                 }
@@ -69,6 +68,60 @@ public final class DevOptionsAccessHooks {
             // Older Settings has no external-fragment policy.
         } catch (Throwable error) {
             Log.w(TAG, "external developer page access hook failed: " + error);
+        }
+    }
+
+    private static boolean isDeveloperPage(Object fragment) {
+        return fragment instanceof String
+                && (((String) fragment).startsWith("com.android.settings.development.")
+                    || "com.android.settings.webview.WebViewAppPicker".equals(fragment));
+    }
+
+    private static void hookDeveloperTileRestrictions(XposedModule mod, ClassLoader cl) {
+        try {
+            Class<?> policy = Class.forName("com.android.settings.ZybSecurityPolicy", false, cl);
+            Method method = Reflect.findMethodExact(policy, "isRestrictionEnabled");
+            if (method == null) return;
+            mod.hook(method).intercept(chain -> {
+                if (ConfigManager.isEnabled(HookConfig.KEY_DEV_OPTIONS)) {
+                    for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
+                        if (frame.getClassName().startsWith("com.android.settings.development.qstile.")) {
+                            return false;
+                        }
+                    }
+                }
+                return chain.proceed();
+            });
+            // These callers can contain an inlined copy of the small policy getter.
+            deoptimize(mod, cl,
+                    "com.android.settings.development.qstile.DevelopmentTilePreferenceController",
+                    "displayPreference");
+            deoptimize(mod, cl,
+                    "com.android.settings.development.qstile.DevelopmentTiles$WirelessDebugging",
+                    "onStartListening", "onClick", "onStopListening");
+            Log.i(TAG, "developer tile restriction hook registered");
+        } catch (ClassNotFoundException ignored) {
+            // Older Settings has no shared security policy.
+        } catch (Throwable error) {
+            Log.w(TAG, "developer tile restriction hook failed: " + error);
+        }
+    }
+
+    private static void deoptimize(XposedModule mod, ClassLoader cl, String owner, String... names) {
+        try {
+            for (Method method : Class.forName(owner, false, cl).getDeclaredMethods()) {
+                for (String name : names) {
+                    if (!method.getName().equals(name)) continue;
+                    try {
+                        mod.deoptimize(method);
+                    } catch (Throwable error) {
+                        Log.w(TAG, "developer caller deoptimization failed: " + method + ": " + error);
+                    }
+                    break;
+                }
+            }
+        } catch (ClassNotFoundException ignored) {
+            // Optional target on older Settings.
         }
     }
 }

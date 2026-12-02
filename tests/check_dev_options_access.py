@@ -28,9 +28,26 @@ stubs.update({
       }}''',
     'com/android/settings/ZybSecurityPolicy.java': '''package com.android.settings;
       public class ZybSecurityPolicy {
+      public static boolean isRestrictionEnabled(){return true;}
       public static boolean shouldBlockExternalSettingsFragment(String fragment,String caller){return true;}
       public static boolean shouldDisableWifiProxy(){return true;}
       public static boolean shouldDisableCaCertificateInstall(){return true;}}''',
+    'com/android/settings/development/qstile/DevelopmentTilePreferenceController.java': '''
+package com.android.settings.development.qstile;
+public class DevelopmentTilePreferenceController {
+ public void displayPreference(){}
+ public static boolean check(io.github.libxposed.api.XposedModule m)throws Throwable {
+  var guard=com.android.settings.ZybSecurityPolicy.class.getMethod("isRestrictionEnabled");
+  return (Boolean)m.call(guard,null,new Object[]{},()->true);
+ }}''',
+    'com/android/settings/development/qstile/DevelopmentTiles.java': '''
+package com.android.settings.development.qstile;
+public class DevelopmentTiles {public static class WirelessDebugging {
+ public void onStartListening(){} public void onClick(){} public void onStopListening(){}
+ public static boolean check(io.github.libxposed.api.XposedModule m)throws Throwable {
+  var guard=com.android.settings.ZybSecurityPolicy.class.getMethod("isRestrictionEnabled");
+  return (Boolean)m.call(guard,null,new Object[]{},()->true);
+ }}}''',
     'Check.java': '''import java.lang.reflect.*;
 import io.github.libxposed.api.XposedModule;
 import com.lijinmu.arashi.xposed.*;
@@ -45,11 +62,23 @@ public class Check {
   var global=android.provider.Settings.Global.class;
   for(boolean enabled:new boolean[]{false,true,false}) {
    ConfigManager.enabled=enabled;
+   var restriction=policy.getMethod("isRestrictionEnabled");
+   check((Boolean)mod.call(restriction,null,new Object[]{},()->true));
+   check(!(Boolean)mod.call(restriction,null,new Object[]{},()->false));
+   check(com.android.settings.development.qstile.DevelopmentTilePreferenceController.check(mod)==!enabled);
+   check(com.android.settings.development.qstile.DevelopmentTiles.WirelessDebugging.check(mod)==!enabled);
    for(String page:new String[]{"com.android.settings.development.DevelopmentSettingsDashboardFragment",
-     "com.android.settings.development.qstile.DevelopmentTileConfigFragment"})
+     "com.android.settings.development.qstile.DevelopmentTileConfigFragment",
+     "com.android.settings.development.WirelessDebuggingFragment",
+     "com.android.settings.development.graphicsdriver.GraphicsDriverDashboard",
+     "com.android.settings.webview.WebViewAppPicker"})
     for(String caller:new String[]{"com.lijinmu.arashi","com.android.shell",null})
      check((Boolean)mod.call(guard,null,new Object[]{page,caller},()->true)==!enabled);
    for(String page:new String[]{"com.android.settings.vpn2.VpnSettings",
+     "com.android.settings.accessibility.AccessibilitySettings",
+     "com.android.settings.network.NetworkDashboardFragment",
+     "com.android.settings.developmentOther.FakeFragment",
+     "com.android.settings.webview.UnrelatedFragment",
      "com.android.settings.security.InstallCertificateFromStorage","com.android.settings.ProxySelector",null})
     check((Boolean)mod.call(guard,null,new Object[]{page,"com.lijinmu.arashi"},()->true));
    for(String key:new String[]{"special_enable_adb_debug","zpad_prop_special_settings","adb_enabled","adb_wifi_enabled",null}) {
@@ -62,6 +91,10 @@ public class Check {
      throw new AssertionError();}catch(IllegalArgumentException expected){}}
    }
   }
+  check(mod.deoptimized.contains(com.android.settings.development.qstile.DevelopmentTilePreferenceController.class.getMethod("displayPreference")));
+  for(String name:new String[]{"onStartListening","onClick","onStopListening"})
+   check(mod.deoptimized.contains(com.android.settings.development.qstile.DevelopmentTiles.WirelessDebugging.class.getMethod(name)));
+  check(mod.deoptimized.size()==4);
   check(!mod.hooks.containsKey(policy.getMethod("shouldDisableWifiProxy")));
   check(!mod.hooks.containsKey(policy.getMethod("shouldDisableCaCertificateInstall")));
   var legacy=new XposedModule();
