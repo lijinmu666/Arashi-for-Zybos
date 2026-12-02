@@ -66,7 +66,7 @@ import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.FactCheck
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -982,7 +982,7 @@ private fun HomePage(
     Group("功能") {
         Link("Hook 设置", "控制 Hook 是否启用", Icons.Rounded.Extension) { onHookSettings() }
         Link("管控和云控", DEVICE_CONTROL_DESCRIPTION, Icons.Rounded.Block) { onDeviceControl() }
-        Link("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, Icons.Rounded.Tune) { onSettingsEditor() }
+        Link("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, Icons.Rounded.Edit) { onSettingsEditor() }
         Link("包管理服务管控", "管控发起的卸载、冻结等请求", Icons.Rounded.Apps) { onUninstallSettings() }
     }
 }
@@ -2234,17 +2234,6 @@ private data class QuickOption(
 )
 private data class QuickAction(val title: String, val options: List<QuickOption>, val successMessageOnly: Boolean = false)
 
-private const val PAD_MS_BACKGROUND_TITLE = "强制限制 PadMs 后台进程"
-private const val PAD_MS_BACKGROUND_OP = "com.zuoyebang.padms RUN_IN_BACKGROUND"
-
-@Composable
-private fun PadMsBackgroundItem(action: () -> Unit) =
-    QuickCommandItem(
-        PAD_MS_BACKGROUND_TITLE,
-        "限制后系统不主动运行 PadMs 的后台进程，以此防止卸载应用等行为",
-        action,
-    )
-
 @Composable
 private fun QuickActionDialog(
     selected: QuickAction?,
@@ -2365,8 +2354,6 @@ private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit) {
         mutableStateOf(installedDeviceControlComponents(a.packageManager))
     }
     var checkedComponents by remember { mutableStateOf(emptySet<String>()) }
-    var showPadMsBackground by remember { mutableStateOf(false) }
-    var restrictPadMsBackground by remember { mutableStateOf(false) }
     var componentAction by remember { mutableStateOf<QuickAction?>(null) }
 
     fun setComponentsFrozen(freeze: Boolean) {
@@ -2444,46 +2431,6 @@ private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit) {
                 }
             }
         }
-        OverlayDialog(
-            show = showPadMsBackground,
-            title = PAD_MS_BACKGROUND_TITLE,
-            onDismissRequest = { showPadMsBackground = false },
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("是否限制")
-                    Switch(
-                        checked = restrictPadMsBackground,
-                        enabled = showPadMsBackground,
-                        onCheckedChange = { restrictPadMsBackground = it },
-                        modifier = Modifier.semantics { contentDescription = "是否限制" },
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton("取消", { showPadMsBackground = false }, Modifier.weight(1f))
-                    TextButton(
-                        "确定",
-                        {
-                            if (showPadMsBackground && componentAction == null) {
-                                val mode = if (restrictPadMsBackground) "ignore" else "default"
-                                showPadMsBackground = false
-                                componentAction = QuickAction(PAD_MS_BACKGROUND_TITLE, emptyList())
-                                commands.run(PAD_MS_BACKGROUND_TITLE, "cmd appops set $PAD_MS_BACKGROUND_OP $mode") { success, output ->
-                                    componentAction = null
-                                    MiuixPages.showMessage(a, if (success) "执行完毕" else "执行失败", if (success) "" else output)
-                                }
-                            }
-                        },
-                        Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
-            }
-        }
         QuickActionDialog(componentAction, componentAction != null, {}) {}
     }) {
         IntroCard(DEVICE_CONTROL_DESCRIPTION)
@@ -2496,16 +2443,6 @@ private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit) {
                     targets.any { isDeviceControlTargetFrozen(pm, it) }
                 }.keys
                 showComponents = true
-            }
-            PadMsBackgroundItem {
-                if (componentAction == null) {
-                    componentAction = QuickAction(PAD_MS_BACKGROUND_TITLE, emptyList())
-                    commands.run(PAD_MS_BACKGROUND_TITLE, "cmd appops get $PAD_MS_BACKGROUND_OP") { success, output ->
-                        restrictPadMsBackground = success && output.lineSequence().any { it.trim() == "RUN_IN_BACKGROUND: ignore" }
-                        componentAction = null
-                        showPadMsBackground = true
-                    }
-                }
             }
         }
     }
@@ -2657,9 +2594,6 @@ private fun SettingsEditorPage(
             }
             QuickCommandItem("special_enable_adb_debug", "不直接控制一个功能开关，作用基本为棍母") {
                 openToggle("special_enable_adb_debug", "special_enable_adb_debug")
-            }
-            QuickCommandItem("zpad_prop_special_settings", " 7.13 系统及以上可用，控制无线调试") {
-                openToggle("zpad_prop_special_settings", "zpad_prop_special_settings")
             }
             QuickCommandItem("启用素养", "桌面是否显示素养标签页") {
                 openToggle("启用素养", "zyb_suyang_enabled", system = true)
