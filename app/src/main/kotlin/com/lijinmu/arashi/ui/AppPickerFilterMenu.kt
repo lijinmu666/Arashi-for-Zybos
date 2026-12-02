@@ -1,86 +1,100 @@
 package com.lijinmu.arashi.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.basic.DropdownDefaults
-import top.yukonga.miuix.kmp.basic.DropdownEntry
-import top.yukonga.miuix.kmp.basic.DropdownItem
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Filter
-import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Top-right filter shared by every application picker. */
+internal enum class AppPickerFilter(val title: String) {
+    ALL("全部"), USER("用户"), SYSTEM("系统"), UID("UID");
+
+    fun matches(kind: Int): Boolean = when (this) {
+        ALL -> true
+        USER -> kind == 1
+        SYSTEM -> kind == 2
+        UID -> kind == 3
+    }
+}
+
 @Composable
-internal fun AppPickerFilterMenu(
-    showSystemApps: Boolean,
-    onShowSystemAppsChange: (Boolean) -> Unit,
-    showUid: Boolean? = null,
-    onShowUidChange: (Boolean) -> Unit = {},
+internal fun AppPickerFilterTags(
+    filter: AppPickerFilter,
+    onFilterChange: (AppPickerFilter) -> Unit,
+    allowUid: Boolean = false,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val tint = if (showSystemApps || showUid == true) MiuixTheme.colorScheme.primary
-        else MiuixTheme.colorScheme.onSurface
-    Box {
-        IconButton(
-            onClick = { expanded = !expanded },
-            modifier = Modifier.semantics {
-                contentDescription = "应用筛选"
-                stateDescription = (if (showSystemApps) "显示用户应用和系统应用" else "仅显示用户应用") +
-                    (if (showUid == true) "，显示 UID" else "")
-            },
-        ) {
-            Icon(
-                imageVector = MiuixIcons.Filter,
-                contentDescription = "应用筛选",
-                tint = tint,
+    Row(
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AppPickerFilter.entries.filter { allowUid || it != AppPickerFilter.UID }.forEach { option ->
+            TextButton(
+                option.title,
+                { onFilterChange(option) },
+                modifier = Modifier.semantics { selected = filter == option }
+                    .border(1.dp, MiuixTheme.colorScheme.onSurfaceVariantSummary, RoundedCornerShape(50)),
+                colors = if (filter == option) ButtonDefaults.textButtonColorsPrimary()
+                    else ButtonDefaults.textButtonColors(),
             )
         }
-        OverlayDropdownPopup(
-            entry = DropdownEntry(listOfNotNull(
-                DropdownItem(
-                    text = "显示系统应用",
-                    selected = showSystemApps,
-                    onClick = {
-                        onShowSystemAppsChange(!showSystemApps)
-                        expanded = false
-                    },
-                ),
-                if (showUid != null) DropdownItem(
-                    text = "显示UID",
-                    selected = showUid,
-                    onClick = {
-                        onShowUidChange(!showUid)
-                        expanded = false
-                    },
-                ) else null,
-            )),
-            show = expanded,
-            onDismiss = { expanded = false },
-            onDismissFinished = {},
-            maxHeight = null,
-            dropdownColors = DropdownDefaults.dropdownColors(),
-            renderInRootScaffold = true,
-        )
+    }
+}
+
+/** Package existence is deliberately not checked: future/unknown packages are valid entries. */
+internal fun manualAppPickerKey(input: String, allowUid: Boolean): String? {
+    val value = input.trim()
+    val uid = value.removePrefix("uid:").toIntOrNull()
+    if (allowUid && uid != null && uid >= 0) return "uid:$uid"
+    val packageName = value.removePrefix("pkg:")
+    return if (Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*").matches(packageName))
+        "pkg:$packageName" else null
+}
+
+@Composable
+internal fun ManualAppPickerDialog(
+    show: Boolean,
+    allowUid: Boolean,
+    onDismiss: () -> Unit,
+    onAdd: (String) -> Unit,
+) {
+    var input by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf(false) }
+    LaunchedEffect(show) { if (show) { input = ""; error = false } }
+    OverlayDialog(show = show, title = "手动添加", onDismissRequest = onDismiss) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextField(
+                value = input,
+                onValueChange = { input = it; error = false },
+                modifier = Modifier.fillMaxWidth(),
+                label = if (allowUid) "输入数字 UID 或应用包名" else "输入应用包名",
+                useLabelAsPlaceholder = true,
+                singleLine = true,
+            )
+            if (error) Text(if (allowUid) "请输入非负数字 UID 或有效应用包名" else "请输入有效应用包名")
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextButton("取消", onDismiss, Modifier.weight(1f))
+                TextButton("确定", {
+                    val key = manualAppPickerKey(input, allowUid)
+                    if (key == null) error = true else { onAdd(key); onDismiss() }
+                }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+            }
+        }
     }
 }
 
 @Composable
 internal fun AppPickerStatus(status: String) {
-    Text(
-        text = status,
-        modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
-        color = MiuixTheme.colorScheme.primary,
-        style = MiuixTheme.textStyles.footnote1,
-    )
+    Text(status, modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
+        color = MiuixTheme.colorScheme.primary, style = MiuixTheme.textStyles.footnote1)
 }

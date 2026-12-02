@@ -68,6 +68,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -1403,32 +1404,11 @@ private fun HookPage(
 
 private data class BackgroundChoice(val packageName: String, val label: String, val isSystem: Boolean? = null)
 
-@Composable
-private fun PruneMissingAppSelections(
-    a: androidx.activity.ComponentActivity,
-    selected: Set<String>,
-    prefixed: Boolean,
-    onPruned: (Set<String>) -> Unit,
-    refreshKey: Any? = null,
-) {
-    var revision by remember { mutableIntStateOf(0) }
-    DisposableEffect(a) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) revision++
-        }
-        a.lifecycle.addObserver(observer)
-        onDispose { a.lifecycle.removeObserver(observer) }
+private fun appPickerIcon(manager: PackageManager, packageName: String): Drawable =
+    runCatching { manager.getApplicationIcon(packageName) }.getOrElse {
+        runCatching { manager.getApplicationIcon("com.android.shell") }
+            .getOrElse { manager.defaultActivityIcon }
     }
-    LaunchedEffect(a, selected, prefixed, revision, refreshKey) {
-        val missing = withContext(Dispatchers.IO) {
-            com.lijinmu.arashi.settings.InstalledAppSelections.findMissing(
-                a.packageManager, selected, prefixed)
-        }
-        // A selection change cancels the previous check; never replace new edits
-        // with the result of an older snapshot.
-        if (missing.isNotEmpty()) onPruned(selected - missing)
-    }
-}
 
 @Composable
 private fun AppPickerCheckbox(
@@ -1467,10 +1447,9 @@ private fun BackgroundWhitelistPage(a: ComponentActivity, back: () -> Unit = a::
     var selected by remember {
         mutableStateOf(prefs.getStringSet(HookConfig.KEY_KEEP_BACKGROUND_WHITELIST, emptySet()).orEmpty().toSet())
     }
-    // Freeze selected-first ranking for this visit so checkbox changes never move rows.
-    val selectedOnEntry = remember(a) { selected.toSet() }
     var query by remember { mutableStateOf("") }
-    var showSystemApps by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf(AppPickerFilter.ALL) }
+    var showManualAdd by remember { mutableStateOf(false) }
     val apps = rememberAppPickerData(a) {
         val manager = a.packageManager
         manager.getInstalledApplications(0)
@@ -1482,12 +1461,14 @@ private fun BackgroundWhitelistPage(a: ComponentActivity, back: () -> Unit = a::
             }
             .sortedWith(compareBy<BackgroundChoice> { it.label.lowercase() }.thenBy { it.packageName })
     }
+    // Re-rank on successful reload; checking a row does not move it under the finger.
+    val selectedOnEntry = remember(apps.generation) { selected.toSet() }
     val choices = apps.choices
     val knownPackages = remember(choices) { choices.mapTo(HashSet<String>()) { it.packageName } }
     val missing = selected.filterNot { it in knownPackages || BackgroundPolicy.isExempt(it) }
-        .sorted().map { BackgroundChoice(it, "未安装或不可见的应用") }
+        .sorted().map { BackgroundChoice(it, "未知") }
     val visible = (missing + choices).filter {
-        val matchesCategory = showSystemApps || it.isSystem == false
+        val matchesCategory = filter.matches(when (it.isSystem) { true -> 2; false -> 1; null -> 0 })
         matchesCategory && (query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true))
     }.sortedWith(
         compareBy<BackgroundChoice> { if (it.packageName in selectedOnEntry) 0 else 1 }
@@ -1499,7 +1480,6 @@ private fun BackgroundWhitelistPage(a: ComponentActivity, back: () -> Unit = a::
         selected = next
         prefs.edit().putStringSet(HookConfig.KEY_KEEP_BACKGROUND_WHITELIST, next).apply()
     }
-    PruneMissingAppSelections(a, selected, prefixed = false, onPruned = ::save, refreshKey = apps.generation)
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -1511,11 +1491,20 @@ private fun BackgroundWhitelistPage(a: ComponentActivity, back: () -> Unit = a::
                     }
                 },
                 actions = {
-                    AppPickerFilterMenu(showSystemApps, onShowSystemAppsChange = { showSystemApps = it })
+                    IconButton(onClick = { showManualAdd = true }) {
+                        Icon(Icons.Rounded.Add, contentDescription = "手动添加")
+                    }
                 },
             )
         },
     ) { innerPadding ->
+        ManualAppPickerDialog(showManualAdd, allowUid = false,
+            onDismiss = { showManualAdd = false },
+            onAdd = { key ->
+                save(selected + key.removePrefix("pkg:"))
+                query = ""
+                filter = AppPickerFilter.ALL
+            })
         AppPickerRefreshList(
             data = apps,
             modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
@@ -1531,13 +1520,13 @@ private fun BackgroundWhitelistPage(a: ComponentActivity, back: () -> Unit = a::
                     label = "搜索应用名或包名",
                 )
             }
+            item { AppPickerFilterTags(filter, { filter = it }) }
             item {
                 AppPickerStatus(if (selected.isEmpty()) "当前保留全部应用" else "已选择 ${selected.size} 个应用")
             }
             items(visible, key = { it.packageName }) { choice ->
                 val icon = remember(choice.packageName, apps.generation) {
-                    runCatching { a.packageManager.getApplicationIcon(choice.packageName) }
-                        .getOrElse { a.packageManager.defaultActivityIcon }
+                    appPickerIcon(a.packageManager, choice.packageName)
                 }
                 AppPickerCheckbox(
                     checked = choice.packageName in selected,
@@ -1971,13 +1960,9 @@ private fun UninstallListPage(
     var selected by remember(prefKey) {
         mutableStateOf(prefs.getStringSet(prefKey, mutableSetOf()).orEmpty().toSet())
     }
-    // Freeze selected-first ranking for this visit so checkbox changes never move rows.
-    val selectedOnEntry = remember(prefKey) { selected.toSet() }
     var query by remember { mutableStateOf("") }
-    var showSystemApps by remember { mutableStateOf(false) }
-    var showUid by remember { mutableStateOf(false) }
-    var manual by remember { mutableStateOf("") }
-    var inputError by remember { mutableStateOf<String?>(null) }
+    var filter by remember { mutableStateOf(AppPickerFilter.ALL) }
+    var showManualAdd by remember { mutableStateOf(false) }
     val apps = rememberAppPickerData(a) {
         val manager = a.packageManager
         val installed = manager.getInstalledApplications(0)
@@ -2001,17 +1986,19 @@ private fun UninstallListPage(
         }
         if (targetList) applications else applications + uids
     }
+    // Re-rank on successful reload; checking a row does not move it under the finger.
+    val selectedOnEntry = remember(apps.generation) { selected.toSet() }
     val choices = apps.choices
     val knownKeys = remember(choices) { choices.mapTo(HashSet<String>()) { it.key } }
     val manualChoices = selected.filterNot { it in knownKeys }.sorted().map { key ->
         if (key.startsWith("uid:")) {
             UninstallChoice(key, "UID " + key.removePrefix("uid:"), "手动添加", 3)
         } else {
-            UninstallChoice(key, key.removePrefix("pkg:"), "手动添加", 0)
+            UninstallChoice(key, "未知", key.removePrefix("pkg:"), 0)
         }
     }
     val visible = (manualChoices + choices).filter { choice ->
-        val inFilter = if (choice.kind == 3) showUid else showSystemApps || choice.kind == 1
+        val inFilter = (choice.kind != 3 || !targetList) && filter.matches(choice.kind)
         inFilter && (query.isBlank() || choice.title.contains(query, true) ||
             choice.summary.contains(query, true) || choice.key.contains(query, true))
     }.sortedWith(
@@ -2024,7 +2011,6 @@ private fun UninstallListPage(
         selected = next
         prefs.edit().putStringSet(prefKey, next).apply()
     }
-    PruneMissingAppSelections(a, selected, prefixed = true, onPruned = ::save, refreshKey = apps.generation)
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
@@ -2036,16 +2022,20 @@ private fun UninstallListPage(
                     }
                 },
                 actions = {
-                    AppPickerFilterMenu(
-                        showSystemApps,
-                        onShowSystemAppsChange = { showSystemApps = it },
-                        showUid = if (targetList) null else showUid,
-                        onShowUidChange = { showUid = it },
-                    )
+                    IconButton(onClick = { showManualAdd = true }) {
+                        Icon(Icons.Rounded.Add, contentDescription = "手动添加")
+                    }
                 },
             )
         },
     ) { innerPadding ->
+        ManualAppPickerDialog(showManualAdd, allowUid = !targetList,
+            onDismiss = { showManualAdd = false },
+            onAdd = { key ->
+                save(selected + key)
+                query = ""
+                filter = AppPickerFilter.ALL
+            })
         AppPickerRefreshList(
             data = apps,
             modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
@@ -2068,47 +2058,7 @@ private fun UninstallListPage(
                 )
             }
             item {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextField(
-                        value = manual,
-                        onValueChange = { manual = it; inputError = null },
-                        modifier = Modifier.weight(1f),
-                        label = if (targetList) "输入应用包名..." else "输入包名或 UID...",
-                        useLabelAsPlaceholder = true,
-                        singleLine = true,
-                    )
-                    TextButton(
-                        "添加",
-                        {
-                            val value = manual.trim()
-                            val packagePattern = Regex("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+")
-                            val rawUid = value.removePrefix("uid:").toIntOrNull()
-                            val rawPackage = value.removePrefix("pkg:")
-                            val entry = when {
-                                !targetList && rawUid != null && rawUid >= 0 -> "uid:" + rawUid
-                                packagePattern.matches(rawPackage) -> "pkg:" + rawPackage
-                                else -> null
-                            }
-                            if (entry == null) {
-                                inputError = if (targetList) "请输入应用包名" else "请输入应用包名或非负数字 UID"
-                            } else {
-                                save(selected + entry)
-                                manual = ""
-                                query = ""
-                                // Reveal the added entry using its own filter without clearing selections.
-                                if (entry.startsWith("uid:")) {
-                                    showUid = true
-                                } else if (choices.firstOrNull { it.key == entry }?.kind != 1) {
-                                    showSystemApps = true
-                                }
-                            }
-                        },
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                }
-            }
-            if (inputError != null) {
-                item { Text(inputError.orEmpty(), color = Color(0xFFE05252)) }
+                AppPickerFilterTags(filter, { filter = it }, allowUid = !targetList)
             }
             item {
                 AppPickerStatus("已选择 " + selected.size + " 项 · 当前显示 " + visible.size + " 项")
@@ -2116,9 +2066,7 @@ private fun UninstallListPage(
             items(visible, key = { it.key }) { choice ->
                 val icon = if (choice.key.startsWith("pkg:")) {
                     remember(choice.key, apps.generation) {
-                        runCatching {
-                            a.packageManager.getApplicationIcon(choice.key.removePrefix("pkg:"))
-                        }.getOrElse { a.packageManager.defaultActivityIcon }
+                        appPickerIcon(a.packageManager, choice.key.removePrefix("pkg:"))
                     }
                 } else null
                 AppPickerCheckbox(
