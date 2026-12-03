@@ -2261,6 +2261,7 @@ private val deviceControlComponents = mapOf(
     "学习网站" to listOf("com.zuoyebang.iot.pad.zplearningwebsite"),
     "日志服务" to listOf("com.zuoyebang.iot.zlog"),
     "SlardarOsClient" to listOf("com.bytedance.os.slardar"),
+    "Robust" to listOf("com.tct.robust"),
 )
 
 @Suppress("DEPRECATION")
@@ -2388,6 +2389,12 @@ private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit) {
                 if (pickerComponents.isEmpty()) Text("未找到匹配的系统组件")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val canExecute = checkedComponents.isNotEmpty() && componentAction == null
+                    TextButton(
+                        if (checkedComponents.isEmpty()) "全选" else "反选",
+                        { checkedComponents = pickerComponents.keys - checkedComponents },
+                        Modifier.weight(1f),
+                        enabled = showComponents && pickerComponents.isNotEmpty() && componentAction == null,
+                    )
                     TextButton("解冻", { setComponentsFrozen(false) }, Modifier.weight(1f), enabled = canExecute)
                     TextButton(
                         "冻结",
@@ -2406,10 +2413,11 @@ private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit) {
             QuickCommandItem("冻结 / 解冻", "冻结或解冻作业帮的系统组件") {
                 val pm = a.packageManager
                 val components = installedDeviceControlComponents(pm)
-                availableComponents = components
                 checkedComponents = components.filterValues { targets ->
                     targets.any { isDeviceControlTargetFrozen(pm, it) }
                 }.keys
+                val orderedTitles = components.keys.sortedBy { it !in checkedComponents }
+                availableComponents = orderedTitles.associateWith { components.getValue(it) }
                 showComponents = true
             }
         }
