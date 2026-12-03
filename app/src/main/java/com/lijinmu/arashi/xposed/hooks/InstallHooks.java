@@ -17,7 +17,6 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -44,8 +43,6 @@ hookInstallPackageHelper(mod, cl);
 
 hookLegacyPackageManagerBlacklist(mod, cl);
 
-hookZybosServiceCtor(mod, cl);
-        hookRestrictionListQueries(mod, cl);
 
         Log.i(TAG, "system_server hooks initialized");
     }
@@ -315,42 +312,6 @@ hookZybosServiceCtor(mod, cl);
         } catch (Throwable error) { Log.w(TAG, owner + " blacklist hook failed", error); }
     }
 
-    /** Policy can repopulate these lists after the constructor, on every sampled firmware. */
-    private static void hookRestrictionListQueries(XposedModule mod, ClassLoader cl) {
-        try {
-            Class<?> service = Class.forName("com.android.server.ZybosSysApiService", false, cl);
-            for (String name : new String[] { "isDisallowPackage", "isDisallowClass" }) {
-                Method query = Reflect.findMethodExact(service, name, String.class);
-                if (query == null || query.getReturnType() != boolean.class) continue;
-                mod.hook(query).intercept(chain ->
-                        ConfigManager.isEnabled(HookConfig.KEY_CLEAR_BLACKLIST) ? false : chain.proceed());
-            }
-        } catch (Throwable error) {
-            Log.w(TAG, "Restriction list query hooks unavailable", error);
-        }
-    }
-
-    private static void hookZybosServiceCtor(XposedModule mod, ClassLoader cl) {
-        try {
-            Class<?> clz = Class.forName("com.android.server.ZybosSysApiService", false, cl);
-            for (Constructor<?> ctor : Reflect.getDeclaredConstructors(clz)) {
-                mod.hook(ctor).intercept(chain -> {
-                    Object result = chain.proceed();
-                    Object instance = chain.getThisObject();
-                    if (ConfigManager.isEnabled(HookConfig.KEY_CLEAR_BLACKLIST)) {
-                        clearListField(instance, "allowClassList");
-                        clearListField(instance, "disallowClassList");
-                        clearListField(instance, "disallowPackageList");
-                        Log.i(TAG, "ZybosSysApiService disallow lists cleared");
-                    }
-                    return result;
-                });
-            }
-        } catch (Throwable t) {
-            Log.w(TAG, "ZybosSysApiService constructor hook failed: " + t);
-        }
-    }
-
 public static void hookPackageInstaller(XposedModule mod, ClassLoader cl) {
         hookInstallerEnvironment(mod, cl);
         hookInstallerErrorText(mod);
@@ -472,16 +433,4 @@ public static void hookPackageInstaller(XposedModule mod, ClassLoader cl) {
         }
     }
 
-    private static void clearListField(Object instance, String fieldName) {
-        try {
-            Object o = Reflect.getObjectField(instance, fieldName);
-            if (o instanceof ArrayList) {
-                ArrayList<?> list = (ArrayList<?>) o;
-                if (!list.isEmpty()) {
-                    list.clear();
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-    }
 }

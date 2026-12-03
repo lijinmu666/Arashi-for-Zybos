@@ -8,12 +8,16 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / 'app/src/main/java/com/lijinmu/arashi/xposed/hooks/InstallHooks.java').read_text()
+# This feature must only alter the vendor installation blacklist.
+for unrelated in ("hookRestrictionListQueries", "hookZybosServiceCtor",
+                  "allowClassList", "disallowClassList", "disallowPackageList"):
+    assert unrelated not in source, f"Installation blacklist touches runtime policy: {unrelated}"
 dispatch = source[source.index('    private static void hookPackageManagerShellCommand('):
                   source.index('    private static void hookZybosNoArg(')]
 blacklist = source[source.index('    private static void hookInstallPackageHelper('):
-                   source.index('    private static void hookZybosServiceCtor(')]
+                   source.index('public static void hookPackageInstaller(')]
 clear = source[source.index('    @SuppressWarnings("unchecked")'):
-               source.index('    private static void clearListField(')]
+               source.rindex('}')]
 reflect = (ROOT / 'app/src/main/java/com/lijinmu/arashi/xposed/Reflect.java').read_text()
 reflect = reflect.replace('package com.lijinmu.arashi.xposed;', '')
 reflect = reflect.replace('public final class Reflect {', 'public final class Reflect { public static boolean hideInstallHandlers;')
@@ -92,17 +96,12 @@ values.add("blocked");ConfigManager.blacklist=false;
 m.call(ctor,null,new Object[0],()->ctor.newInstance());check(values.contains("blocked"));
 values.clear();
 }
-// Policy pushes can replace startup lists; query hooks must still apply, then restore on disable.
-hookRestrictionListQueries(m,cl);
+// Installation blacklist hooks must leave runtime application/page policy untouched.
 Object vendor=Class.forName("com.android.server.ZybosSysApiService").getConstructor().newInstance();
-for(String name:new String[]{"isDisallowPackage","isDisallowClass"}) {
+for(String name:new String[]{"isDisallowPackage","isDisallowClass","isAllowClass"}) {
  Method query=vendor.getClass().getMethod(name,String.class);
- ConfigManager.blacklist=true;
- check(Boolean.FALSE.equals(m.call(query,vendor,new Object[]{"blocked"},()->true)));
- ConfigManager.blacklist=false;
- check(Boolean.TRUE.equals(m.call(query,vendor,new Object[]{"blocked"},()->true)));
+ check(!m.hooks.containsKey(query));
 }
-check(!m.hooks.containsKey(vendor.getClass().getMethod("isAllowClass",String.class)));
 System.out.println("Shell handlers, errors, configuration, session UID and blacklist layout checks passed");
 }}
 class ConfigManager {
