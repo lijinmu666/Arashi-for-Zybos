@@ -1,6 +1,5 @@
 package com.lijinmu.arashi.xposed.hooks;
 
-import android.content.Context;
 import android.content.Intent;
 import android.util.ArraySet;
 import android.util.Log;
@@ -36,8 +35,6 @@ public static void hookSystemServer(XposedModule mod, ClassLoader cl) {
 hookZybosNoArg(mod, cl, "isDisallowInstallPackage", false);
 
 hookZybosStringArg(mod, cl, "isSilentInstallDisallow", false);
-
-hookHandleInstallEvent(mod, cl);
 
 hookInstallPackageHelper(mod, cl);
 
@@ -259,27 +256,6 @@ hookLegacyPackageManagerBlacklist(mod, cl);
             });
         } catch (Throwable t) {
             Log.w(TAG, method + " hook failed: " + t);
-        }
-    }
-
-    private static void hookHandleInstallEvent(XposedModule mod, ClassLoader cl) {
-        try {
-            Class<?> clz = Class.forName("com.android.server.ZybosSysApiService", false, cl);
-            Method m = Reflect.findMethodExact(clz, "handleInstallEvent",
-                    Context.class, Intent.class);
-            if (m == null) {
-                Log.w(TAG, "handleInstallEvent not found");
-                return;
-            }
-            mod.hook(m).intercept(chain -> {
-                if (ConfigManager.isEnabled(HookConfig.KEY_SHELL_INSTALL)) {
-                    Log.i(TAG, "handleInstallEvent blocked");
-                    return null;
-                }
-                return chain.proceed();
-            });
-        } catch (Throwable t) {
-            Log.w(TAG, "handleInstallEvent hook failed: " + t);
         }
     }
 

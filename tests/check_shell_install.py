@@ -12,6 +12,9 @@ source = (ROOT / 'app/src/main/java/com/lijinmu/arashi/xposed/hooks/InstallHooks
 for unrelated in ("hookRestrictionListQueries", "hookZybosServiceCtor",
                   "allowClassList", "disallowClassList", "disallowPackageList"):
     assert unrelated not in source, f"Installation blacklist touches runtime policy: {unrelated}"
+# Shell installation bypasses must preserve vendor-store completion callbacks.
+assert "hookHandleInstallEvent" not in source
+assert '"handleInstallEvent"' not in source
 dispatch = source[source.index('    private static void hookPackageManagerShellCommand('):
                   source.index('    private static void hookZybosNoArg(')]
 blacklist = source[source.index('    private static void hookInstallPackageHelper('):
