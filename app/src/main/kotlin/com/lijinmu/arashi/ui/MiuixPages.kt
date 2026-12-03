@@ -2394,14 +2394,6 @@ private fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
                 },
                 actions = {
                     TextButton(
-                        if (checkedComponents.isEmpty()) "全选" else "反选",
-                        {
-                            checkedComponents = apps.choices.map { it.title }.toSet() - checkedComponents
-                        },
-                        enabled = ready && apps.choices.isNotEmpty(),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    TextButton(
                         "完成", { showOperation = true }, Modifier.padding(end = 12.dp),
                         enabled = canExecute,
                         colors = ButtonDefaults.textButtonColorsPrimary(),
@@ -2415,7 +2407,25 @@ private fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
         ) {
             item {
-                AppPickerFilterTags(listOf("全部", "已冻结", "未冻结"), filter) { filter = it }
+                IntroCard("这里包括了作业帮的系统组件，你可以选择冻结或解冻它们。请选择要操作的应用")
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f)) {
+                        AppPickerFilterTags(listOf("全部", "已冻结", "未冻结"), filter) { filter = it }
+                    }
+                    TextButton(
+                        if (checkedComponents.isEmpty()) "全选" else "反选",
+                        {
+                            checkedComponents = apps.choices.map { it.title }.toSet() - checkedComponents
+                        },
+                        enabled = ready && apps.choices.isNotEmpty(),
+                    )
+                }
             }
             val visible = apps.choices.filter {
                 when (filter) {
