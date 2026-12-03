@@ -2392,13 +2392,6 @@ private fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
                 navigationIcon = {
                     IconButton(onClick = back) { Icon(MiuixIcons.Back, contentDescription = "返回") }
                 },
-                actions = {
-                    TextButton(
-                        "完成", { showOperation = true }, Modifier.padding(end = 12.dp),
-                        enabled = canExecute,
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
-                    )
-                },
             )
         },
     ) { padding ->
@@ -2424,6 +2417,12 @@ private fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
                             checkedComponents = apps.choices.map { it.title }.toSet() - checkedComponents
                         },
                         enabled = ready && apps.choices.isNotEmpty(),
+                    )
+                    TextButton(
+                        "完成",
+                        { showOperation = true },
+                        enabled = canExecute,
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                 }
             }
