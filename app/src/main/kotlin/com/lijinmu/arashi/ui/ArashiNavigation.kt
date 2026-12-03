@@ -38,7 +38,6 @@ import top.yukonga.miuix.kmp.basic.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cottage
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Security
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -62,14 +61,14 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Int) -
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val pager = rememberPagerState { 4 }
+    val labels = listOf("主页", "越狱", "设置")
+    val icons = listOf(Icons.Rounded.Cottage, Icons.Rounded.Security, Icons.Rounded.Settings)
+    val pager = rememberPagerState { labels.size }
     val scope = rememberCoroutineScope()
     val states = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val backdrop = if (android.os.Build.VERSION.SDK_INT >= 33) rememberLayerBackdrop() else null
     val legacyLayer = rememberGraphicsLayer()
     var pageOrigin by remember { mutableStateOf(Offset.Zero) }
-    val labels = listOf("主页", "越狱", "控制台", "设置")
-    val icons = listOf(Icons.Rounded.Cottage, Icons.Rounded.Security, Icons.Rounded.Terminal, Icons.Rounded.Settings)
     val select: (Int) -> Unit = { index ->
         scope.launch { pager.animateScrollToPage(index, animationSpec = spring(dampingRatio = 0.9f, stiffness = 400f)) }
     }
@@ -111,7 +110,7 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Int) -
                     },
                 verticalAlignment = Alignment.Top,
             ) { page ->
-                states.SaveableStateProvider(page) {
+                states.SaveableStateProvider(labels[page]) {
                     CompositionLocalProvider(LocalNavigationContentPadding provides if (style == 1) 124.dp else 28.dp) {
                         content(page)
                     }
