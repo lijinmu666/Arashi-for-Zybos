@@ -40,24 +40,36 @@ internal fun AppPickerFilterTags(
     onFilterChange: (AppPickerFilter) -> Unit,
     allowUid: Boolean = false,
 ) {
+    val options = AppPickerFilter.entries.filter { allowUid || it != AppPickerFilter.UID }
+    AppPickerFilterTags(options.map { it.title }, options.indexOf(filter)) { index ->
+        onFilterChange(options[index])
+    }
+}
+
+@Composable
+internal fun AppPickerFilterTags(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+) {
     val colors = MiuixTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        AppPickerFilter.entries.filter { allowUid || it != AppPickerFilter.UID }.forEach { option ->
+        labels.forEachIndexed { index, label ->
             // Chip proportions and feedback follow SukiSU Nova's SuperUserMiuix header.
-            val isSelected = filter == option
+            val isSelected = selectedIndex == index
             Text(
-                text = option.title,
+                text = label,
                 modifier = Modifier
                     .semantics { selected = isSelected }
                     .clip(CircleShape)
                     .background(if (isSelected) colors.primary else colors.surfaceContainer)
                     .clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
-                        onFilterChange(option)
+                        onSelect(index)
                     }
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 fontSize = 14.sp,

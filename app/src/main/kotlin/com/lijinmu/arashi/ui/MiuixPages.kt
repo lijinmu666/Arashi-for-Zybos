@@ -2415,15 +2415,7 @@ private fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
         ) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("全部", "已冻结", "未冻结").forEachIndexed { index, label ->
-                        TextButton(
-                            label, { filter = index },
-                            colors = if (index == filter) ButtonDefaults.textButtonColorsPrimary()
-                                else ButtonDefaults.textButtonColors(),
-                        )
-                    }
-                }
+                AppPickerFilterTags(listOf("全部", "已冻结", "未冻结"), filter) { filter = it }
             }
             val visible = apps.choices.filter {
                 when (filter) {
