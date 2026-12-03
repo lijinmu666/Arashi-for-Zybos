@@ -514,7 +514,7 @@ private const val DEVICE_CONTROL_DESCRIPTION = "控制系统管控和云控组�
 // Enum names form a stable, Bundle-saveable route format without reflection/serialization.
 internal enum class ArashiRoute : NavKey {
     Main, HookSettings, BackgroundWhitelist, TcpHistory, UninstallSettings,
-    UninstallWhitelist, UninstallBlacklist, UninstallBlockedTargets, UninstallUnmanagedTargets, UninstallHistory, Notifications, About, Logs, ZybosEnv, DeviceControl, SettingsEditor, WorkModeSettings, FreezeModeSettings,
+    UninstallWhitelist, UninstallBlacklist, UninstallBlockedTargets, UninstallUnmanagedTargets, UninstallHistory, Notifications, About, Logs, ZybosEnv, DeviceControl, FreezeApps, SettingsEditor, WorkModeSettings, FreezeModeSettings,
 }
 
 private val ArashiBackStackSaver = Saver<NavBackStack, ArrayList<String>>(
@@ -559,7 +559,8 @@ private fun MainNavigationPage(a: Main) {
                 ArashiRoute.UninstallBlockedTargets -> UninstallListPage(a, true, back, blockedTargets = true)
                 ArashiRoute.UninstallUnmanagedTargets -> UninstallListPage(a, false, back, unmanagedTargets = true)
                 ArashiRoute.UninstallHistory -> UninstallHistoryPage(a, back)
-                ArashiRoute.DeviceControl -> DeviceControlPage(a, back)
+                ArashiRoute.DeviceControl -> DeviceControlPage(a, back) { open(ArashiRoute.FreezeApps) }
+                ArashiRoute.FreezeApps -> FreezeAppsPage(a, back)
                 ArashiRoute.SettingsEditor -> SettingsEditorPage(a, back) { open(ArashiRoute.ZybosEnv) }
                 ArashiRoute.ZybosEnv -> ZybosEnvPage(a, back)
                 ArashiRoute.WorkModeSettings -> WorkModePage(a, back)
@@ -2315,15 +2316,40 @@ private fun isDeviceControlTargetFrozen(pm: PackageManager, target: String): Boo
 }
 
 @Composable
-private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit) {
+private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit, onFreezeApps: () -> Unit) =
+    Page(a, "管控和云控", back) {
+        IntroCard(DEVICE_CONTROL_DESCRIPTION)
+        Group("应用") {
+            QuickCommandItem("冻结 / 解冻", "冻结或解冻作业帮的系统组件", onFreezeApps)
+        }
+    }
+
+private data class FreezeChoice(
+    val title: String,
+    val targets: List<String>,
+    val frozen: Boolean,
+)
+
+@Composable
+private fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
     val commands = remember(a) { QuickCommandController(a) }
     val rootAvailable = rememberRootAvailable(a)
-    var showComponents by remember { mutableStateOf(false) }
-    var availableComponents by remember(a) {
-        mutableStateOf(installedDeviceControlComponents(a.packageManager))
-    }
-    var checkedComponents by remember { mutableStateOf(emptySet<String>()) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    var filter by rememberSaveable { mutableIntStateOf(0) }
+    var showOperation by remember { mutableStateOf(false) }
     var componentAction by remember { mutableStateOf<QuickAction?>(null) }
+    val apps = rememberAppPickerData(a) {
+        val pm = a.packageManager
+        installedDeviceControlComponents(pm).map { (title, targets) ->
+            FreezeChoice(title, targets, targets.any { isDeviceControlTargetFrozen(pm, it) })
+        }.sortedBy { !it.frozen }
+    }
+    var checkedComponents by remember(apps.generation) {
+        mutableStateOf(apps.choices.filter { it.frozen }.map { it.title }.toSet())
+    }
+    val ready = !apps.loading && componentAction == null
+    val canExecute = ready && checkedComponents.isNotEmpty()
 
     fun setComponentsFrozen(freeze: Boolean) {
         if (componentAction != null || checkedComponents.isEmpty()) return
@@ -2343,84 +2369,100 @@ private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit) {
             ""
         }
         val script = commandsByItem.joinToString("\n", prefix = rootCheck + "failed=0\n", postfix = "\nexit \$failed")
-        showComponents = false
+        showOperation = false
+        val count = checkedComponents.size
         componentAction = QuickAction(action, emptyList())
         commands.run(action, script, QuickCommandController.Completion { success, output ->
             componentAction = null
-            availableComponents = installedDeviceControlComponents(a.packageManager)
-            MiuixPages.showMessage(a, if (success) "执行完毕" else "执行失败", output)
+            apps.refresh()
+            if (success) {
+                scope.launch { snackbar.showSnackbar("已${action} ${count} 个应用") }
+            } else {
+                MiuixPages.showMessage(a, "执行失败", output)
+            }
         })
     }
 
-    // Freeze the list data while the picker is leaving the screen.
-    var displayedComponents by remember { mutableStateOf(availableComponents) }
-    SideEffect {
-        if (showComponents) displayedComponents = availableComponents
-    }
-    val pickerComponents = if (showComponents) availableComponents else displayedComponents
-
-    Page(a, "管控和云控", back, overlay = {
-        OverlayDialog(
-            show = showComponents,
-            title = "冻结 / 解冻",
-            summary = "冻结或解冻作业帮的系统组件",
-            onDismissRequest = { if (componentAction == null) showComponents = false },
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    items(pickerComponents.keys.toList(), key = { it }) { title ->
-                        AppPickerCheckbox(
-                            checked = title in checkedComponents,
-                            onCheckedChange = { checked ->
-                                if (componentAction == null) {
-                                    checkedComponents = if (checked) checkedComponents + title
-                                    else checkedComponents - title
-                                }
-                            },
-                            title = title,
-                            summary = null,
-                            icon = null,
-                        )
-                    }
-                }
-                if (pickerComponents.isEmpty()) Text("未找到匹配的系统组件")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val canExecute = checkedComponents.isNotEmpty() && componentAction == null
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            SmallTopAppBar(
+                title = "冻结 / 解冻",
+                navigationIcon = {
+                    IconButton(onClick = back) { Icon(MiuixIcons.Back, contentDescription = "返回") }
+                },
+                actions = {
                     TextButton(
                         if (checkedComponents.isEmpty()) "全选" else "反选",
-                        { checkedComponents = pickerComponents.keys - checkedComponents },
-                        Modifier.weight(1f),
-                        enabled = showComponents && pickerComponents.isNotEmpty() && componentAction == null,
+                        {
+                            checkedComponents = apps.choices.map { it.title }.toSet() - checkedComponents
+                        },
+                        enabled = ready && apps.choices.isNotEmpty(),
                     )
-                    TextButton("解冻", { setComponentsFrozen(false) }, Modifier.weight(1f), enabled = canExecute)
+                    Spacer(Modifier.width(8.dp))
                     TextButton(
-                        "冻结",
-                        { setComponentsFrozen(true) },
-                        Modifier.weight(1f),
+                        "完成", { showOperation = true }, Modifier.padding(end = 12.dp),
                         enabled = canExecute,
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
+                },
+            )
+        },
+    ) { padding ->
+        AppPickerRefreshList(
+            data = apps,
+            modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
+        ) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("全部", "已冻结", "未冻结").forEachIndexed { index, label ->
+                        TextButton(
+                            label, { filter = index },
+                            colors = if (index == filter) ButtonDefaults.textButtonColorsPrimary()
+                                else ButtonDefaults.textButtonColors(),
+                        )
+                    }
                 }
+            }
+            val visible = apps.choices.filter {
+                when (filter) {
+                    1 -> it.frozen
+                    2 -> !it.frozen
+                    else -> true
+                }
+            }
+            items(visible, key = { it.title }) { app ->
+                val packageName = app.targets.first().substringBefore('/')
+                val icon = remember(packageName, apps.generation) {
+                    appPickerIcon(a.packageManager, packageName)
+                }
+                AppPickerCheckbox(
+                    checked = app.title in checkedComponents,
+                    onCheckedChange = { checked ->
+                        if (ready) {
+                            checkedComponents = if (checked) checkedComponents + app.title
+                                else checkedComponents - app.title
+                        }
+                    },
+                    title = app.title,
+                    summary = packageName,
+                    icon = icon,
+                )
+            }
+            if (!apps.loading && visible.isEmpty()) item { InfoCard("未找到匹配的系统组件") }
+        }
+        MiuixPages.MessageDialog(a)
+        OverlayDialog(show = showOperation, onDismissRequest = { showOperation = false }) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton("解冻", { setComponentsFrozen(false) }, Modifier.weight(1f), enabled = canExecute)
+                TextButton(
+                    "冻结", { setComponentsFrozen(true) }, Modifier.weight(1f),
+                    enabled = canExecute, colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
         QuickActionDialog(componentAction, componentAction != null, {}) {}
-    }) {
-        IntroCard(DEVICE_CONTROL_DESCRIPTION)
-        Group("应用") {
-            QuickCommandItem("冻结 / 解冻", "冻结或解冻作业帮的系统组件") {
-                val pm = a.packageManager
-                val components = installedDeviceControlComponents(pm)
-                checkedComponents = components.filterValues { targets ->
-                    targets.any { isDeviceControlTargetFrozen(pm, it) }
-                }.keys
-                val orderedTitles = components.keys.sortedBy { it !in checkedComponents }
-                availableComponents = orderedTitles.associateWith { components.getValue(it) }
-                showComponents = true
-            }
-        }
     }
 }
 
