@@ -3282,11 +3282,39 @@ private fun ZybosEnvPage(a: ComponentActivity, back: () -> Unit = a::finish) = P
 
 
 
+private enum class ConsoleSection { Display, Status, Apps }
+
+@Composable
+private fun ConsoleRow(title: String, actions: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(title, modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body1)
+        actions()
+    }
+}
+
+@Composable
+private fun ConsoleResult(running: Boolean, output: String) {
+    if (!running && output.isEmpty()) return
+    androidx.compose.foundation.text.selection.SelectionContainer {
+        Text(
+            if (running) "正在执行…" else output,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = MiuixTheme.textStyles.footnote1,
+        )
+    }
+}
+
 @Composable
 private fun ZybosConsolePage(a: ComponentActivity) {
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
     var output by rememberSaveable { mutableStateOf("") }
+    var resultSection by rememberSaveable { mutableStateOf<ConsoleSection?>(null) }
     var showApps by remember { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
@@ -3300,8 +3328,16 @@ private fun ZybosConsolePage(a: ComponentActivity) {
         }.sortedBy { it.label.lowercase() }
     }
 
-    fun execute(title: String, transaction: Int, arguments: String = "", booleanResult: Boolean = false) {
+    fun execute(
+        section: ConsoleSection,
+        title: String,
+        transaction: Int,
+        arguments: String = "",
+        booleanResult: Boolean = false,
+    ) {
         if (running) return
+        resultSection = section
+        output = ""
         running = true
         scope.launch {
             val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -3320,39 +3356,121 @@ private fun ZybosConsolePage(a: ComponentActivity) {
         }
     }
 
-    Page(a, "控制台") {
-        InfoCard("通过 Root 调用 zybos_manager，支持 AIbangOS 9.1.2。系统 Hook 可能影响接口结果。")
+    val display: @Composable () -> Unit = {
         Group("显示") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                TextButton("开启阅读模式", { execute("开启阅读模式", 35, "i32 1") }, enabled = !running)
-                TextButton("关闭", { execute("关闭阅读模式", 35, "i32 0") }, enabled = !running)
+            ConsoleRow("阅读模式") {
+                TextButton("开启", {
+                    execute(ConsoleSection.Display, "开启阅读模式", 35, "i32 1")
+                }, enabled = !running)
+                TextButton("关闭", {
+                    execute(ConsoleSection.Display, "关闭阅读模式", 35, "i32 0")
+                }, enabled = !running)
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                TextButton("开启夜间显示", { execute("开启夜间显示", 18, "i32 1") }, enabled = !running)
-                TextButton("关闭", { execute("关闭夜间显示", 18, "i32 0") }, enabled = !running)
+            ConsoleRow("夜间显示") {
+                TextButton("开启", {
+                    execute(ConsoleSection.Display, "开启夜间显示", 18, "i32 1")
+                }, enabled = !running)
+                TextButton("关闭", {
+                    execute(ConsoleSection.Display, "关闭夜间显示", 18, "i32 0")
+                }, enabled = !running)
             }
+            if (resultSection == ConsoleSection.Display) ConsoleResult(running, output)
         }
+    }
+
+    val status: @Composable () -> Unit = {
         Group("状态查询") {
-            TextButton("阅读模式是否开启", { execute("阅读模式是否开启", 36, booleanResult = true) }, enabled = !running)
-            TextButton("夜间显示是否开启", { execute("夜间显示是否开启", 21, booleanResult = true) }, enabled = !running)
-            TextButton("ADB 是否开启", { execute("ADB 是否开启", 37, booleanResult = true) }, enabled = !running)
-            TextButton("是否禁止安装应用", { execute("是否禁止安装应用", 3, booleanResult = true) }, enabled = !running)
+            val checks = listOf(
+                "阅读模式是否开启" to 36,
+                "夜间显示是否开启" to 21,
+                "ADB 是否开启" to 37,
+                "是否禁止安装应用" to 3,
+            )
+            for ((title, transaction) in checks) {
+                ConsoleRow(title) {
+                    TextButton("查询", {
+                        execute(ConsoleSection.Status, title, transaction, booleanResult = true)
+                    }, enabled = !running)
+                }
+            }
+            if (resultSection == ConsoleSection.Status) ConsoleResult(running, output)
         }
+    }
+
+    val appControl: @Composable () -> Unit = {
         Group("应用管控") {
-            Link("选择应用", selected.ifEmpty { "尚未选择" }) { if (!running) showApps = true }
-            TextButton("查询所选应用是否在禁止列表", {
-                execute("查询 $selected", 1, com.lijinmu.arashi.tools.ZybosConsole.packageArgument(selected), true)
-            }, enabled = !running && selected.isNotEmpty())
-            Text("写入会覆盖现有禁止列表，仅保留所选应用。清空会移除全部条目。实际拦截效果由系统决定。",
-                modifier = Modifier.padding(16.dp), style = MiuixTheme.textStyles.footnote1)
-            TextButton("用所选应用覆盖禁止列表", {
-                execute("设置禁止列表", 4, "i32 1 " + com.lijinmu.arashi.tools.ZybosConsole.packageArgument(selected))
-            }, enabled = !running && selected.isNotEmpty())
-            TextButton("清空禁止列表", { execute("清空禁止列表", 4, "i32 0") }, enabled = !running)
+            val selectedApp = apps.choices.firstOrNull { it.packageName == selected }
+            val selectionSummary = when {
+                selectedApp != null && selectedApp.label != selected -> "${selectedApp.label} · $selected"
+                selected.isNotEmpty() -> selected
+                else -> "尚未选择"
+            }
+            ArrowPreference(
+                title = "选择应用",
+                summary = selectionSummary,
+                enabled = !running,
+                onClick = { showApps = true },
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton("查询是否在禁止列表", {
+                    execute(
+                        ConsoleSection.Apps, "查询 $selected", 1,
+                        com.lijinmu.arashi.tools.ZybosConsole.packageArgument(selected),
+                        booleanResult = true,
+                    )
+                }, modifier = Modifier.fillMaxWidth(), enabled = !running && selected.isNotEmpty())
+                if (resultSection == ConsoleSection.Apps) ConsoleResult(running, output)
+                Text(
+                    "覆盖后仅保留所选应用。清空会移除全部条目。实际拦截效果由系统决定。",
+                    modifier = Modifier.padding(top = 8.dp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.footnote1,
+                )
+                TextButton("用所选应用覆盖禁止列表", {
+                    execute(
+                        ConsoleSection.Apps, "设置禁止列表", 4,
+                        "i32 1 " + com.lijinmu.arashi.tools.ZybosConsole.packageArgument(selected),
+                    )
+                }, modifier = Modifier.fillMaxWidth(), enabled = !running && selected.isNotEmpty())
+                TextButton("清空禁止列表", {
+                    execute(ConsoleSection.Apps, "清空禁止列表", 4, "i32 0")
+                }, modifier = Modifier.fillMaxWidth(), enabled = !running)
+            }
         }
-        if (running) InfoCard("正在通过 Root 执行…")
-        if (output.isNotEmpty()) Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-            androidx.compose.foundation.text.selection.SelectionContainer { Text(output) }
+    }
+
+    Page(a, "控制台") {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            BoxWithConstraints(Modifier.widthIn(max = 1000.dp).fillMaxWidth()) {
+                val twoColumns = maxWidth >= 720.dp
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(
+                        "需要 Root · 适配 AIbangOS 9.1.2。系统 Hook 可能影响查询和执行结果。",
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = MiuixTheme.textStyles.footnote1,
+                    )
+                    if (twoColumns) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                display()
+                                status()
+                            }
+                            Column(Modifier.weight(1f)) { appControl() }
+                        }
+                    } else {
+                        display()
+                        status()
+                        appControl()
+                    }
+                }
+            }
         }
     }
     OverlayDialog(show = showApps, title = "选择应用", onDismissRequest = { showApps = false }) {
