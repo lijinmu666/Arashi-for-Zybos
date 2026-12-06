@@ -29,6 +29,17 @@ public final class QuickCommandController {
         return result.ok && "0".equals(result.output.trim());
     }
 
+    /** Blocking query; call from the picker IO loader. A failure must retain the previous list. */
+    public static java.util.Set<String> listKnownPackages(Context context) {
+        RootShell.Result result = WorkMode.get(context).execute(context, "pm list packages -u --user 0");
+        if (!result.ok) throw new IllegalStateException("无法检查已卸载的应用：" + result.output);
+        java.util.Set<String> packages = new java.util.HashSet<>();
+        for (String line : result.output.split("\\r?\\n")) {
+            if (line.startsWith("package:")) packages.add(line.substring(8).trim());
+        }
+        return packages;
+    }
+
     public static boolean canWriteSecureSettings(Context context) {
         return context.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS)
                 == PackageManager.PERMISSION_GRANTED;

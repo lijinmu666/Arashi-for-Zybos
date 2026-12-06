@@ -17,9 +17,9 @@ with tempfile.TemporaryDirectory() as directory:
       var c=new Context();check(DeviceFreezeMode.get(c)==DeviceFreezeMode.SYSTEM);
       for(var mode:DeviceFreezeMode.values()) {
         mode.save(c);check(DeviceFreezeMode.effective(c,true)==mode);
-        check(DeviceFreezeMode.effective(c,false)==DeviceFreezeMode.USER);
+        check(DeviceFreezeMode.effective(c,false)==(mode==DeviceFreezeMode.UNINSTALLED?mode:DeviceFreezeMode.USER));
         check(DeviceFreezeMode.get(c)==mode);check(DeviceFreezeMode.effective(c,true)==mode);
-        check(mode.available(false)==(mode==DeviceFreezeMode.USER));
+        check(mode.available(false)==(mode==DeviceFreezeMode.USER||mode==DeviceFreezeMode.UNINSTALLED));
       }
       if(args.length>0){System.out.print(DeviceFreezeMode.valueOf(args[0]).attempt(args[1],Boolean.parseBoolean(args[2])));}
     }}'''}
@@ -36,6 +36,23 @@ with tempfile.TemporaryDirectory() as directory:
         assert f"pm {verb} --user current '{target}'" in script
         pm=f"pm() {{ printf '%s\\n' '{state}'; }}\n"
         subprocess.run(['sh','-c',pm+'item_ok=0\n'+script+'\ntest "$item_ok" = 1'],check=True)
+    uninstall=command('UNINSTALLED','test.pkg/.Activity',True)
+    assert "pm uninstall --user 0 'test.pkg'" in uninstall
+    for output,success in [('Success',True),('Failure [DELETE_FAILED_INTERNAL_ERROR]',False)]:
+        pm=f"pm() {{ printf '%s\\n' '{output}'; }}\n"
+        subprocess.run(['sh','-c',pm+'item_ok=0\n'+uninstall+f'\ntest "$item_ok" = {1 if success else 0}'],check=True)
+    restore_uninstalled=command('UNINSTALLED','test.pkg/.Activity',False)
+    for install_ok in [True,False]:
+        state=temp/'installed';state.write_text('no')
+        pm="""pm() {
+case "$1" in
+list) [ "$(cat 'STATE')" = yes ] && echo 'package:test.pkg';;
+install-existing) INSTALL;;
+enable) [ "$(cat 'STATE')" = yes ] && echo 'new state: enabled';;
+esac
+}
+""".replace('STATE',str(state)).replace('INSTALL',f"echo yes > '{state}'; echo 'Package test.pkg installed for user: 0'" if install_ok else 'return 1')
+        subprocess.run(['sh','-c',pm+'item_ok=0\n'+restore_uninstalled+f'\ntest "$item_ok" = {1 if install_ok else 0}'],check=True)
     restore=command('HIDDEN','test.pkg',False)
     for can_unhide,hidden,success in [(True,True,True),(False,True,False),(False,False,True)]:
         pm='''pm() {
@@ -53,4 +70,4 @@ esac
 ui=(ROOT/'app/src/main/kotlin/com/lijinmu/arashi/ui/MiuixPages.kt').read_text()
 assert 'device_freeze_automatic' not in ui and 'title = "自动选择"' not in ui
 assert 'enabled = option.available(rootAvailable)' in ui
-print('PASS: default disable, saved choice restoration, Root gating, hide/unhide and Shell recovery')
+print('PASS: default disable, saved choice restoration, Root gating, hide/unhide, user uninstall/install-existing and Shell recovery')

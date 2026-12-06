@@ -2268,10 +2268,10 @@ private val deviceControlComponents = mapOf(
 )
 
 @Suppress("DEPRECATION")
-private fun installedDeviceControlComponents(pm: PackageManager): Map<String, List<String>> {
+private fun installedDeviceControlComponents(pm: PackageManager, knownPackages: Set<String>): Map<String, List<String>> {
     val systemPackages = pm.getInstalledApplications(
         PackageManager.MATCH_SYSTEM_ONLY or PackageManager.MATCH_DISABLED_COMPONENTS or PackageManager.MATCH_UNINSTALLED_PACKAGES,
-    ).map { it.packageName }.toSet()
+    ).map { it.packageName }.toSet() + knownPackages
 
     return deviceControlComponents.mapValues { (title, candidates) ->
         val installed = candidates.filter { target ->
@@ -2283,7 +2283,7 @@ private fun installedDeviceControlComponents(pm: PackageManager): Map<String, Li
                     )
                     true
                 } catch (_: PackageManager.NameNotFoundException) {
-                    false
+                    target.substringBefore('/') in knownPackages
                 })
         }
         if (title == "PadMs" && installed.isEmpty()) {
@@ -2343,7 +2343,7 @@ private fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
     var componentAction by remember { mutableStateOf<QuickAction?>(null) }
     val apps = rememberAppPickerData(a) {
         val pm = a.packageManager
-        installedDeviceControlComponents(pm).map { (title, targets) ->
+        installedDeviceControlComponents(pm, QuickCommandController.listKnownPackages(a)).map { (title, targets) ->
             FreezeChoice(title, targets, targets.any { isDeviceControlTargetFrozen(pm, it) })
         }.sortedBy { !it.frozen }
     }
@@ -2355,7 +2355,7 @@ private fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
 
     fun setComponentsFrozen(freeze: Boolean) {
         if (componentAction != null || checkedComponents.isEmpty()) return
-        val freshComponents = installedDeviceControlComponents(a.packageManager)
+        val freshComponents = apps.choices.associate { it.title to it.targets }
         val freezeMode = DeviceFreezeMode.effective(a, rootAvailable)
         val action = if (freeze) "冻结" else "解冻"
         val commandsByItem = checkedComponents.map { title ->
@@ -2365,7 +2365,7 @@ private fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
             "item_ok=0\n$attempts\n" +
                 """if [ "${'$'}item_ok" -eq 0 ]; then printf '%s\n' '$title：${action}失败'; failed=1; fi"""
         }
-        val rootCheck = if (freeze && freezeMode != DeviceFreezeMode.USER) {
+        val rootCheck = if (freeze && (freezeMode == DeviceFreezeMode.SYSTEM || freezeMode == DeviceFreezeMode.HIDDEN)) {
             """if [ "$(id -u)" != 0 ]; then printf '%s\n' '禁用和隐藏需要 Root 权限'; exit 1; fi""" + "\n"
         } else {
             ""
