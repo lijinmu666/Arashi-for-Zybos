@@ -2444,6 +2444,11 @@ private fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
                         enabled = ready && apps.choices.isNotEmpty(),
                     )
                     TextButton(
+                        "取消",
+                        { checkedComponents = emptySet() },
+                        enabled = canExecute,
+                    )
+                    TextButton(
                         "完成",
                         { showOperation = true },
                         enabled = canExecute,
