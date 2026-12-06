@@ -32,6 +32,7 @@ import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -535,6 +536,8 @@ private fun MainNavigationPage(a: Main) {
     }
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl)
         NavSwipeDirection.RightToLeft else NavSwipeDirection.LeftToRight
+    // Keep an Activity-level fallback below NavDisplay and the dialogs in back priority.
+    BackHandler(enabled = stack.lastOrNull() == ArashiRoute.HookSettings, onBack = back)
     NavDisplay(
         backStack = stack,
         modifier = Modifier.fillMaxSize(),
