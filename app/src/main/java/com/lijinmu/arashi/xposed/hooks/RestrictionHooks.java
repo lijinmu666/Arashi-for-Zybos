@@ -49,33 +49,34 @@ hookDetailBlacklist(mod, cl);
     }
 
     private static void hookAllowWallpaper(XposedModule mod, ClassLoader cl) {
-        // These are separate gates in the supplied Android 12 reference module.
-        // A missing vendor injector must not prevent installing the service gate.
-        hookWallpaperGate(mod, cl, "com.android.server.wallpaper.ZybWallpaperInjector",
-                "allowedSetWallpaper");
-        hookWallpaperGate(mod, cl, "com.android.server.wallpaper.WallpaperManagerService",
-                "isSetWallpaperAllowed");
-    }
-
-    private static void hookWallpaperGate(XposedModule mod, ClassLoader cl,
-                                          String className, String methodName) {
+        // All four A12/A14 samples place the vendor whitelist at this gate.
+        // Keep WallpaperManagerService.isSetWallpaperAllowed original: it also
+        // validates the calling UID/package and Android user/device-owner policy.
         try {
-            Class<?> target = Class.forName(className, false, cl);
-            Method gate = Reflect.findMethodExact(target, methodName, String.class);
-            if (gate == null || gate.getReturnType() != boolean.class) {
-                Log.w(TAG, className + "." + methodName + "(String): boolean not found");
-                return;
+            Class<?> injector = Class.forName(
+                    "com.android.server.wallpaper.ZybWallpaperInjector", false, cl);
+            Method gate = Reflect.findMethodExact(injector, "allowedSetWallpaper", String.class);
+            if (gate != null && gate.getReturnType() == boolean.class) {
+                mod.hook(gate).intercept(chain -> {
+                    if (ConfigManager.isEnabled(HookConfig.KEY_ALLOW_WALLPAPER)) return true;
+                    return chain.proceed();
+                });
+                Log.i(TAG, "Vendor wallpaper whitelist hook registered");
+            } else {
+                Log.w(TAG, "allowedSetWallpaper(String): boolean not found");
             }
-            mod.hook(gate).intercept(chain -> {
-                if (ConfigManager.isEnabled(HookConfig.KEY_ALLOW_WALLPAPER)) return true;
-                return chain.proceed();
-            });
-            // A12/A14 service methods call these small gates directly.
-            deoptimizeNamed(mod, target, "isSetWallpaperAllowed", "setWallpaper",
-                    "clearWallpaper", "setWallpaperComponent", "setWallpaperComponentChecked");
-            Log.i(TAG, "Wallpaper gate registered: " + className + "." + methodName);
         } catch (Throwable error) {
-            Log.w(TAG, "Wallpaper gate unavailable: " + className + "." + methodName, error);
+            Log.w(TAG, "Vendor wallpaper whitelist unavailable", error);
+        }
+        // Deoptimize the real service callers, not the injector class. Its small
+        // whitelist method may have been inlined into these A12/A14 entry points.
+        try {
+            Class<?> service = Class.forName(
+                    "com.android.server.wallpaper.WallpaperManagerService", false, cl);
+            deoptimizeNamed(mod, service, "isSetWallpaperAllowed", "setWallpaper",
+                    "clearWallpaper", "setWallpaperComponent", "setWallpaperComponentChecked");
+        } catch (Throwable error) {
+            Log.w(TAG, "Wallpaper service callers unavailable", error);
         }
     }
 

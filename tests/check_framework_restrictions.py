@@ -1,4 +1,4 @@
-"""Exercise actual restriction hooks, including independent optional wallpaper targets."""
+"""Exercise actual restriction hooks, including vendor-only wallpaper bypass and optional targets."""
 from pathlib import Path
 import ast
 import subprocess
@@ -42,7 +42,14 @@ public class Check {
      return super.loadClass(name,resolve);
     }};
    RestrictionHooks.hookSystemServer(m,loader);
-   check(m.hooks.size()==(missing?3:4));
+   check(m.hooks.size()==(missing?2:3));
+   Method serviceGate=com.android.server.wallpaper.WallpaperManagerService.class
+       .getDeclaredMethod("isSetWallpaperAllowed",String.class);
+   check(!m.hooks.containsKey(serviceGate));
+   // Native UID/package and user-policy refusals must survive an enabled switch.
+   ConfigManager.enabled=true;
+   check(m.call(serviceGate,null,new Object[]{"spoofed.package"},()->false).equals(false));
+   check(m.call(serviceGate,null,new Object[]{"valid.package"},()->true).equals(true));
    for(Executable target:m.hooks.keySet()) {
     boolean wallpaper=target.getName().contains("Wallpaper");
     Object[] values=target.getParameterCount()==0?new Object[0]:

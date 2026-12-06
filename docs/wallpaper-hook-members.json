@@ -1,0 +1,272 @@
+{
+  "framework:7.10.0": {
+    "sha256": "7bc2aff795b74c70afa13596dfb7d2bbd6452e30d6ddc29508f21b026efa67c4",
+    "checked": {
+      "com.android.server.wallpaper.ZybWallpaperInjector": {
+        "methods": {
+          "allowedSetWallpaper(Ljava/lang/String;)Z": {
+            "flags": 9,
+            "code_units": 29
+          }
+        },
+        "fields": {}
+      },
+      "com.android.server.wallpaper.WallpaperManagerService": {
+        "methods": {
+          "clearWallpaper(Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 86
+          },
+          "isSetWallpaperAllowed(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 83
+          },
+          "setWallpaper(Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Rect;ZLandroid/os/Bundle;ILandroid/app/IWallpaperManagerCallback;I)Landroid/os/ParcelFileDescriptor;": {
+            "flags": 1,
+            "code_units": 245
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;)V": {
+            "flags": 1,
+            "code_units": 11
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 12
+          },
+          "setWallpaperComponentChecked(Landroid/content/ComponentName;Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 16
+          }
+        },
+        "fields": {}
+      }
+    }
+  },
+  "framework:7.13.0": {
+    "sha256": "d2eb29f306a53d3e8d9a64b19d8242102959c7a607ac54b0398c50dadaba9d18",
+    "checked": {
+      "com.android.server.wallpaper.ZybWallpaperInjector": {
+        "methods": {
+          "allowedSetWallpaper(Ljava/lang/String;)Z": {
+            "flags": 8,
+            "code_units": 29
+          }
+        },
+        "fields": {}
+      },
+      "com.android.server.wallpaper.WallpaperManagerService": {
+        "methods": {
+          "setWallpaperComponent(Landroid/content/ComponentName;I)V": {
+            "flags": 2,
+            "code_units": 199
+          },
+          "clearWallpaper(Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 87
+          },
+          "isSetWallpaperAllowed(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 83
+          },
+          "setWallpaper(Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Rect;ZLandroid/os/Bundle;ILandroid/app/IWallpaperManagerCallback;I)Landroid/os/ParcelFileDescriptor;": {
+            "flags": 1,
+            "code_units": 219
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;)V": {
+            "flags": 1,
+            "code_units": 8
+          },
+          "setWallpaperComponentChecked(Landroid/content/ComponentName;Ljava/lang/String;I)V": {
+            "flags": 1,
+            "code_units": 38
+          }
+        },
+        "fields": {}
+      }
+    }
+  },
+  "framework:7.14.0": {
+    "sha256": "46580a2c848d81d52d52df1b1e44feabfa0458c7d58c5bb8c31442d5f11d694f",
+    "checked": {
+      "com.android.server.wallpaper.ZybWallpaperInjector": {
+        "methods": {
+          "allowedSetWallpaper(Ljava/lang/String;)Z": {
+            "flags": 8,
+            "code_units": 29
+          }
+        },
+        "fields": {}
+      },
+      "com.android.server.wallpaper.WallpaperManagerService": {
+        "methods": {
+          "setWallpaperComponent(Landroid/content/ComponentName;I)V": {
+            "flags": 2,
+            "code_units": 199
+          },
+          "clearWallpaper(Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 87
+          },
+          "isSetWallpaperAllowed(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 83
+          },
+          "setWallpaper(Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Rect;ZLandroid/os/Bundle;ILandroid/app/IWallpaperManagerCallback;I)Landroid/os/ParcelFileDescriptor;": {
+            "flags": 1,
+            "code_units": 219
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;)V": {
+            "flags": 1,
+            "code_units": 8
+          },
+          "setWallpaperComponentChecked(Landroid/content/ComponentName;Ljava/lang/String;I)V": {
+            "flags": 1,
+            "code_units": 38
+          }
+        },
+        "fields": {}
+      }
+    }
+  },
+  "framework:9.1.2": {
+    "sha256": "773b8f5284d8ab72c6c563d0aa8796fcfe1ac24c69ceb7373451fc4b8c1cf7ee",
+    "checked": {
+      "com.android.server.wallpaper.ZybWallpaperInjector": {
+        "methods": {
+          "allowedSetWallpaper(Ljava/lang/String;)Z": {
+            "flags": 9,
+            "code_units": 29
+          }
+        },
+        "fields": {}
+      },
+      "com.android.server.wallpaper.WallpaperManagerService": {
+        "methods": {
+          "clearWallpaper(Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 86
+          },
+          "isSetWallpaperAllowed(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 83
+          },
+          "setWallpaper(Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Rect;ZLandroid/os/Bundle;ILandroid/app/IWallpaperManagerCallback;I)Landroid/os/ParcelFileDescriptor;": {
+            "flags": 1,
+            "code_units": 245
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;)V": {
+            "flags": 1,
+            "code_units": 11
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 12
+          },
+          "setWallpaperComponentChecked(Landroid/content/ComponentName;Ljava/lang/String;II)V": {
+            "flags": 1,
+            "code_units": 16
+          }
+        },
+        "fields": {}
+      }
+    }
+  },
+  "launcher:7.10.2": {
+    "sha256": "2ffba3f69c18ad38406553c3e15e6304f87fe6ad41aabe500d2451a6200ed1ed",
+    "checked": {
+      "com.zuoyebang.iot.pad.launcher.LauncherActivity": {
+        "methods": {
+          "onCreate(Landroid/os/Bundle;)V": {
+            "flags": 17,
+            "code_units": 623
+          },
+          "onStart()V": {
+            "flags": 17,
+            "code_units": 10
+          },
+          "onResume()V": {
+            "flags": 17,
+            "code_units": 178
+          }
+        },
+        "fields": {}
+      },
+      "com.zuoyebang.iot.pad.launcher.c1": {
+        "methods": {
+          "invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;": {
+            "flags": 17,
+            "code_units": 28
+          }
+        },
+        "fields": {
+          "$this_needLoadK12OrPreK12Period": "Lcom/zuoyebang/iot/pad/launcher/LauncherActivity;"
+        }
+      },
+      "com.zuoyebang.iot.pad.launcher.d1": {
+        "methods": {
+          "invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;": {
+            "flags": 17,
+            "code_units": 62
+          }
+        },
+        "fields": {
+          "$this_needLoadK12OrPreK12Period": "Lcom/zuoyebang/iot/pad/launcher/LauncherActivity;",
+          "$rootView": "Landroid/view/View;"
+        }
+      },
+      "rejected_snapshot_names": [
+        "a1",
+        "l1"
+      ]
+    }
+  },
+  "launcher:9.1.2": {
+    "sha256": "89b0058b2bf7ec349c767388619db9349b90ac96289ad69cd00b27a51cf32daf",
+    "checked": {
+      "com.zuoyebang.iot.pad.launcher.LauncherActivity": {
+        "methods": {
+          "onCreate(Landroid/os/Bundle;)V": {
+            "flags": 17,
+            "code_units": 793
+          },
+          "onStart()V": {
+            "flags": 17,
+            "code_units": 19
+          },
+          "onResume()V": {
+            "flags": 17,
+            "code_units": 250
+          }
+        },
+        "fields": {}
+      },
+      "com.zuoyebang.iot.pad.launcher.l1": {
+        "methods": {
+          "invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;": {
+            "flags": 17,
+            "code_units": 28
+          }
+        },
+        "fields": {
+          "$this_needLoadK12OrPreK12Period": "Lcom/zuoyebang/iot/pad/launcher/LauncherActivity;"
+        }
+      },
+      "com.zuoyebang.iot.pad.launcher.m1": {
+        "methods": {
+          "invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;": {
+            "flags": 17,
+            "code_units": 62
+          }
+        },
+        "fields": {
+          "$this_needLoadK12OrPreK12Period": "Lcom/zuoyebang/iot/pad/launcher/LauncherActivity;",
+          "$rootView": "Landroid/view/View;"
+        }
+      },
+      "rejected_snapshot_names": [
+        "a1",
+        "c1"
+      ]
+    }
+  }
+}

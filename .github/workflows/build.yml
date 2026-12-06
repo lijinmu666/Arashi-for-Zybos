@@ -59,6 +59,8 @@ jobs:
         run: python3 tests/check_process_kill.py
       - name: 验证无线调试放行与自动卸载拦截
         run: python3 tests/check_behavior_hooks.py
+      - name: 验证壁纸桌面兼容与异常隔离
+        run: python3 tests/check_launcher_wallpaper.py
       - name: 验证系统框架限制入口与可选目标
         run: python3 tests/check_framework_restrictions.py
       - name: 验证厂商接口、SN 扫描与后台保护边界

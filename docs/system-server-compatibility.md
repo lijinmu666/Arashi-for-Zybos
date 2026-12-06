@@ -24,7 +24,7 @@
 | 清除安装黑名单 | InstallPackageHelper 字段匹配 | PMS 字段匹配 | PMS 字段匹配 | InstallPackageHelper 字段匹配 |
 | 屏蔽包名/类名限制列表 | 匹配；补持续查询拦截 | 同左 | 同左 | 同左 |
 | 允许 USB | ZybosSysApiService.isDisallowUSB 匹配 | 匹配 | 匹配 | 匹配 |
-| 允许设置壁纸 | Injector + WallpaperManagerService 两道入口匹配 | 匹配 | 匹配 | 匹配 |
+| 允许设置壁纸 | Injector 白名单入口 + 原生服务调用链匹配 | 匹配 | 匹配 | 匹配 |
 | 清除应用详情黑名单 | ATMS.isDisabledDetailApp(String, Intent) 匹配 | 匹配 | 匹配 | 匹配 |
 | 保留后台应用 | AMS.LocalService.zybForceStopPackage(String,int) 匹配 | 匹配 | 匹配 | 匹配 |
 | 允许无线调试 | 样本无 shouldDisableWifiAdb，现有版本限制关闭 | 匹配 | 匹配 | 匹配，补 capability 查询调用者去优化 |
@@ -63,3 +63,5 @@ python tools/audit_system_server.py \
 ```
 
 主机回归使用真实 Hook Java 文件和模拟框架编译执行，覆盖开关恢复、策略重新写入、4/5 参数会话检查、Shell 命令兼容、卸载回调、冻结/隐藏/暂停/清除数据、壁纸可选类缺失、版本默认值与原有就绪检查。它不能证明 ART 或真实设备启动行为；最终仍需各版本设备上的 LSPosed 日志和功能测试。此次未构建完整 APK。
+
+2026-12-06 壁纸复核：仅放行 Injector 厂商白名单，保留 WallpaperManagerService 的原生 UID/包名及用户策略检查；桌面 7.10.2 / 9.1.2 的协程布局、样本和验证边界见 [wallpaper-compatibility.md](wallpaper-compatibility.md)。
