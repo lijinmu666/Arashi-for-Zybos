@@ -2253,10 +2253,6 @@ private fun QuickActionDialog(
 private val deviceControlComponents = mapOf(
     "PadMs" to listOf("com.zuoyebang.padms", "com.zuoyebang.iot.padms"),
     "ZpReport" to listOf("com.zuoyebang.iot.pad.zpreport"),
-    "桌面 ErrorActivity" to listOf(
-        "com.zuoyebang.iot.pad.launcher14/com.zuoyebang.iot.pad.launcher.ErrorActivity",
-        "com.android.launcher3/com.zuoyebang.iot.pad.launcher.ErrorActivity",
-    ),
     "系统升级" to listOf("com.zuoyebang.iot.zp.lib.ota.server"),
     "管控服务" to listOf("com.zuoyebang.iot.pad.supervise"),
     "护眼中心" to listOf("com.zuoyebang.iot.pad.zpeyecare"),
@@ -2318,13 +2314,40 @@ private fun isDeviceControlTargetFrozen(pm: PackageManager, target: String): Boo
 }
 
 @Composable
-private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit, onFreezeApps: () -> Unit) =
-    Page(a, "管控和云控", back) {
+private fun DeviceControlPage(a: ComponentActivity, back: () -> Unit, onFreezeApps: () -> Unit) {
+    val commands = remember(a) { QuickCommandController(a) }
+    var selected by remember { mutableStateOf<QuickAction?>(null) }
+    var running by remember { mutableStateOf(false) }
+    Page(a, "管控和云控", back, overlay = {
+        QuickActionDialog(selected, running, { selected = null }) { option ->
+            if (!running) {
+                running = true
+                option.execute(QuickCommandController.Completion { success, output ->
+                    running = false
+                    selected = null
+                    MiuixPages.showMessage(a, if (success) "执行完毕" else "执行失败", output)
+                })
+            }
+        }
+    }) {
         IntroCard(DEVICE_CONTROL_DESCRIPTION)
         Group("应用") {
             QuickCommandItem("冻结 / 解冻", "冻结或解冻作业帮的系统组件", onFreezeApps)
+            QuickCommandItem("桌面 ErrorActivity", "使用 disable 禁用桌面的错误页面，需要 Root 权限") {
+                selected = QuickAction("桌面 ErrorActivity", listOf(
+                    QuickOption("禁用", primary = true) { done ->
+                        commands.run("禁用桌面 ErrorActivity",
+                            com.lijinmu.arashi.tools.LauncherErrorActivityCommands.command(false), done)
+                    },
+                    QuickOption("启用") { done ->
+                        commands.run("启用桌面 ErrorActivity",
+                            com.lijinmu.arashi.tools.LauncherErrorActivityCommands.command(true), done)
+                    },
+                ))
+            }
         }
     }
+}
 
 private data class FreezeChoice(
     val title: String,
