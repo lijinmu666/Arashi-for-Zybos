@@ -73,3 +73,6 @@ python tools/audit_wallpaper_hooks.py \
   launcher:7.10.2=/path/7.10.0/launcher.apk \
   launcher:9.1.2=/path/9.1.2/launcher.apk
 ```
+
+2026-12-07：补充 3.4.0 的方法内 Settings 包名限制适配，详见
+[wallpaper-340-compatibility.md](wallpaper-340-compatibility.md)。此版本不走 Injector。

@@ -31,7 +31,29 @@ def audit(kind, version, path):
         }
         return members
 
-    if kind == 'framework':
+    if kind == 'legacy':
+        assert version == '3.4.0', version
+        assert 'Lcom/android/server/wallpaper/ZybWallpaperInjector;' not in data
+        service = 'com.android.server.wallpaper.WallpaperManagerService'
+        descriptor = 'Lcom/android/server/wallpaper/WallpaperManagerService$WallpaperData;'
+        require(service, [
+            'setWallpaper(Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Rect;ZLandroid/os/Bundle;ILandroid/app/IWallpaperManagerCallback;I)Landroid/os/ParcelFileDescriptor;',
+            'setWallpaperComponentChecked(Landroid/content/ComponentName;Ljava/lang/String;I)V',
+            'setWallpaperComponent(Landroid/content/ComponentName;I)V',
+            'isWallpaperSupported(Ljava/lang/String;)Z',
+            'isSetWallpaperAllowed(Ljava/lang/String;)Z',
+            'checkPermission(Ljava/lang/String;)V',
+            'lambda$setWallpaper$10$WallpaperManagerService(Ljava/lang/String;)Ljava/lang/Boolean;',
+            'migrateSystemToLockWallpaperLocked(I)V',
+            'getWallpaperSafeLocked(II)' + descriptor,
+            'updateWallpaperBitmapLocked(Ljava/lang/String;' + descriptor + 'Landroid/os/Bundle;)Landroid/os/ParcelFileDescriptor;',
+        ], {'mLock': 'Ljava/lang/Object;', 'mLockWallpaperMap': 'Landroid/util/SparseArray;'})
+        require(service + '$WallpaperData', [], {
+            'imageWallpaperPending': 'Z', 'whichPending': 'I',
+            'setComplete': 'Landroid/app/IWallpaperManagerCallback;',
+            'fromForegroundApp': 'Z', 'cropHint': 'Landroid/graphics/Rect;', 'allowBackup': 'Z',
+        })
+    elif kind == 'framework':
         require('com.android.server.wallpaper.ZybWallpaperInjector', ['allowedSetWallpaper(Ljava/lang/String;)Z'])
         service = data['Lcom/android/server/wallpaper/WallpaperManagerService;']
         names = {'isSetWallpaperAllowed', 'setWallpaper', 'clearWallpaper',
@@ -57,7 +79,7 @@ def audit(kind, version, path):
             rejected.append(suffix)
         checked['rejected_snapshot_names'] = sorted(rejected)
     else:
-        raise ValueError('Expected framework or launcher')
+        raise ValueError('Expected framework, legacy or launcher')
     return {'sha256': hashlib.sha256(Path(path).read_bytes()).hexdigest(), 'checked': checked}
 
 

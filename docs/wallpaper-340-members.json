@@ -1,0 +1,66 @@
+{
+  "legacy:3.4.0": {
+    "sha256": "24e9cd9ef8c55e2e36cb745167cb2917a47ee4a0f90f9d768cb8aff618efda7c",
+    "checked": {
+      "com.android.server.wallpaper.WallpaperManagerService": {
+        "methods": {
+          "setWallpaper(Ljava/lang/String;Ljava/lang/String;Landroid/graphics/Rect;ZLandroid/os/Bundle;ILandroid/app/IWallpaperManagerCallback;I)Landroid/os/ParcelFileDescriptor;": {
+            "flags": 1,
+            "code_units": 227
+          },
+          "setWallpaperComponentChecked(Landroid/content/ComponentName;Ljava/lang/String;I)V": {
+            "flags": 1,
+            "code_units": 46
+          },
+          "setWallpaperComponent(Landroid/content/ComponentName;I)V": {
+            "flags": 2,
+            "code_units": 199
+          },
+          "isWallpaperSupported(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 18
+          },
+          "isSetWallpaperAllowed(Ljava/lang/String;)Z": {
+            "flags": 1,
+            "code_units": 76
+          },
+          "checkPermission(Ljava/lang/String;)V": {
+            "flags": 2,
+            "code_units": 44
+          },
+          "lambda$setWallpaper$10$WallpaperManagerService(Ljava/lang/String;)Ljava/lang/Boolean;": {
+            "flags": 4097,
+            "code_units": 18
+          },
+          "migrateSystemToLockWallpaperLocked(I)V": {
+            "flags": 2,
+            "code_units": 118
+          },
+          "getWallpaperSafeLocked(II)Lcom/android/server/wallpaper/WallpaperManagerService$WallpaperData;": {
+            "flags": 2,
+            "code_units": 84
+          },
+          "updateWallpaperBitmapLocked(Ljava/lang/String;Lcom/android/server/wallpaper/WallpaperManagerService$WallpaperData;Landroid/os/Bundle;)Landroid/os/ParcelFileDescriptor;": {
+            "flags": 0,
+            "code_units": 147
+          }
+        },
+        "fields": {
+          "mLock": "Ljava/lang/Object;",
+          "mLockWallpaperMap": "Landroid/util/SparseArray;"
+        }
+      },
+      "com.android.server.wallpaper.WallpaperManagerService$WallpaperData": {
+        "methods": {},
+        "fields": {
+          "imageWallpaperPending": "Z",
+          "whichPending": "I",
+          "setComplete": "Landroid/app/IWallpaperManagerCallback;",
+          "fromForegroundApp": "Z",
+          "cropHint": "Landroid/graphics/Rect;",
+          "allowBackup": "Z"
+        }
+      }
+    }
+  }
+}

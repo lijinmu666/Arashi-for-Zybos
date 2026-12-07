@@ -69,6 +69,7 @@ public final class HookEntry extends XposedModule {
         InstallHooks.hookSystemServer(this, cl);
         UninstallHooks.hookSystemServer(this, cl);
         RestrictionHooks.hookSystemServer(this, cl);
+        com.lijinmu.arashi.xposed.hooks.LegacyWallpaperHooks.hookSystemServer(this, cl);
         com.lijinmu.arashi.xposed.hooks.VendorFrameworkHooks.hookSystemServer(this, cl);
         ControlHooks.hookSystemServer(this, cl);
         com.lijinmu.arashi.xposed.hooks.BootAnimationHooks.hookSystemServer(this, cl);
