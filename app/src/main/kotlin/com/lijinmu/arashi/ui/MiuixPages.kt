@@ -2200,7 +2200,7 @@ private fun UninstallPrompt(
 }
 
 @Composable
-private fun QuickCommandItem(title: String, summary: String, action: () -> Unit) =
+private fun QuickCommandItem(title: String, summary: String? = null, action: () -> Unit) =
     BasicComponent(title = title, summary = summary, onClick = action)
 
 private data class QuickOption(
@@ -2624,10 +2624,10 @@ private fun SettingsEditorPage(
     }) {
         IntroCard("集成了作业帮系统的自定义设置和属性")
         Group("Settings") {
-            QuickCommandItem("USB 调试", "是否打开系统的有线 ADB") {
+            QuickCommandItem("USB 调试") {
                 openToggle("USB 调试", "adb_enabled")
             }
-            QuickCommandItem("启用投屏功能", "调整无线显示和 SystemUI 投屏磁贴") {
+            QuickCommandItem("启用投屏功能") {
                 val title = "启用投屏功能"
                 commandAction = QuickAction(title, listOf(true, false).map { enabled ->
                     QuickOption(if (enabled) "开启" else "关闭") { done ->
@@ -2637,31 +2637,34 @@ private fun SettingsEditorPage(
                     }
                 })
             }
-            QuickCommandItem("认证型 WLAN", "连接认证型 WLAN 是否允许跳转网页") {
+            QuickCommandItem("启用自由窗口模式") {
+                openToggle("启用自由窗口模式", "enable_freeform_support")
+            }
+            QuickCommandItem("认证型 WLAN") {
                 openToggle("认证型 WLAN", "zyb_captiveportal_enabled", system = true)
             }
-            QuickCommandItem("禁用下拉面板", "开启后下拉面板不可用，关闭后恢复默认。启用「阻止禁用系统导航与下拉面板」时，此设置不生效") {
+            QuickCommandItem("禁用下拉面板") {
                 openToggle("禁用下拉面板", "control_panelbar")
             }
-            QuickCommandItem("截屏音效", "截屏音效是否开启，在系统静音模式下该设置不生效") {
+            QuickCommandItem("截屏音效") {
                 openToggle("截屏音效", "zyb_screenshot_sounds_enabled")
             }
-            QuickCommandItem("special_enable_adb_debug", "不直接控制一个功能开关，作用基本为棍母") {
+            QuickCommandItem("special_enable_adb_debug") {
                 openToggle("special_enable_adb_debug", "special_enable_adb_debug")
             }
-            QuickCommandItem("启用素养", "桌面是否显示素养标签页") {
+            QuickCommandItem("启用素养") {
                 openToggle("启用素养", "zyb_suyang_enabled", system = true)
             }
-            QuickCommandItem("启用精选应用", "桌面是否显示精选应用标签页，实际显示受作业帮控制") {
+            QuickCommandItem("启用精选应用") {
                 openToggle("启用精选应用", "zyb_selected_app_enabled", system = true)
             }
         }
         // Keep these settings available in source while their entries are hidden.
         if (SHOW_EXTRA_SETTINGS_EDITOR_ITEMS) {
-            QuickCommandItem("息屏关闭 WLAN", "息屏后是否关闭 WLAN 以节省电量，仅在省电模式开启时生效") {
+            QuickCommandItem("息屏关闭 WLAN") {
                 openToggle("息屏关闭 WLAN", "zyb_power_screen_off_wifi")
             }
-            QuickCommandItem("三指下拉截屏", "是否开启三指下拉快捷截屏功能") {
+            QuickCommandItem("三指下拉截屏") {
                 openToggle("三指下拉截屏", "zyb_three_pointer_touch_screenshot")
             }
         }
