@@ -2649,9 +2649,6 @@ private fun SettingsEditorPage(
             QuickCommandItem("截屏音效") {
                 openToggle("截屏音效", "zyb_screenshot_sounds_enabled")
             }
-            QuickCommandItem("special_enable_adb_debug") {
-                openToggle("special_enable_adb_debug", "special_enable_adb_debug")
-            }
             QuickCommandItem("启用素养") {
                 openToggle("启用素养", "zyb_suyang_enabled", system = true)
             }
@@ -2671,22 +2668,6 @@ private fun SettingsEditorPage(
         Group("Properties") {
             Link("作业帮学习机系统环境控制", "读取和修改 persist.sys.env_config") {
                 onZybosEnv()
-            }
-            QuickCommandItem("允许安装应用", "控制 sys.allow.install.package 属性。重启后系统会将其恢复默认，其作用与 Hook 的 “允许 Shell 安装应用” 效果相同，仅限 7.13 以下有效") {
-                val title = "允许安装应用"
-                commandAction = QuickAction(
-                    title,
-                    listOf("true" to "true", "默认" to "").map { (label, value) ->
-                        QuickOption(label) { done ->
-                            val command =
-                                "setprop sys.allow.install.package '$value' && " +
-                                    "[ \"\$(getprop sys.allow.install.package)\" = '$value' ] && " +
-                                    "echo 'sys.allow.install.package = $value'"
-                            commands.run(title, command, done)
-                        }
-                    },
-                    successMessageOnly = true,
-                )
             }
         }
     }
