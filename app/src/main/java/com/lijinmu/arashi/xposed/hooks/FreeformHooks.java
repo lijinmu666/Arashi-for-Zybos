@@ -29,10 +29,11 @@ public final class FreeformHooks {
             Method find = Reflect.findMethodExact(root, "anyTaskForId", int.class, int.class);
             Method mode = Reflect.findMethodExact(task, "getWindowingMode");
             Method bounds = Reflect.findMethodExact(task, "getBounds");
+            Method fromBundle = Reflect.findMethodExact(ActivityOptions.class, "fromBundle", Bundle.class);
             Method getMode = Reflect.findMethodExact(ActivityOptions.class, "getLaunchWindowingMode");
             Method setMode = Reflect.findMethodExact(ActivityOptions.class, "setLaunchWindowingMode", int.class);
             if (start == null || find == null || mode == null || bounds == null
-                    || getMode == null || setMode == null) {
+                    || fromBundle == null || getMode == null || setMode == null) {
                 Log.w(TAG, "Freeform task restore methods unavailable");
                 return;
             }
@@ -42,7 +43,8 @@ public final class FreeformHooks {
                 try {
                     Bundle original = (Bundle) chain.getArg(1);
                     ActivityOptions options = original == null
-                            ? ActivityOptions.makeBasic() : ActivityOptions.fromBundle(new Bundle(original));
+                            ? ActivityOptions.makeBasic()
+                            : (ActivityOptions) fromBundle.invoke(null, new Bundle(original));
                     // Explicit requests include maximize, split screen and menu actions.
                     if (options != null && ((Integer) getMode.invoke(options)) == 0) {
                         Object owner = chain.getThisObject();
