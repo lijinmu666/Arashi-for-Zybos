@@ -4,10 +4,10 @@ import android.content.Context;
 
 /** Saved preference is independent of temporary Root availability. */
 public enum DeviceFreezeMode {
-    USER("用户禁用", "无需 Root；部分系统重启后会恢复", "disable-user", "new state: disabled-user"),
-    SYSTEM("禁用", "需要 Root 权限", "disable", "new state: disabled"),
-    HIDDEN("隐藏", "需要 Root 权限；隐藏整个应用", "hide", "hidden state: true"),
-    UNINSTALLED("为用户卸载", "使用 pm uninstall --user 0；解冻时恢复安装", "uninstall", "Success");
+    USER("用户禁用", "重启后可能会恢复", "disable-user", "new state: disabled-user"),
+    SYSTEM("禁用", "系统全局禁用", "disable", "new state: disabled"),
+    HIDDEN("隐藏", "隐藏整个应用，禁用并从应用列表中隐藏", "hide", "hidden state: true"),
+    UNINSTALLED("用户卸载", "只为当前用户卸载，保留安装包并移除当前用户应用列表注册", "uninstall", "Success");
 
     public final String title, summary, command, resultState;
     DeviceFreezeMode(String title, String summary, String command, String resultState) {
