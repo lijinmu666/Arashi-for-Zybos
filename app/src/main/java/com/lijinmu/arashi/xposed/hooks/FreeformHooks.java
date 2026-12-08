@@ -17,6 +17,7 @@ import io.github.libxposed.api.XposedModule;
 public final class FreeformHooks {
     private static final String TAG = "[Arashi-Freeform]";
     private static final int FREEFORM = 5;
+    private static final ThreadLocal<Boolean> RESTORING_FREEFORM = new ThreadLocal<>();
 
     private FreeformHooks() {}
 
@@ -24,6 +25,21 @@ public final class FreeformHooks {
         try {
             Class<?> service = Class.forName("com.android.server.wm.ActivityTaskManagerService", false, loader);
             Class<?> root = Class.forName("com.android.server.wm.RootWindowContainer", false, loader);
+            Class<?> area = Class.forName("com.android.server.wm.TaskDisplayArea", false, loader);
+            Method moveHome = Reflect.findMethodExact(area, "moveHomeRootTaskToFront", String.class);
+            if (moveHome != null && moveHome.getReturnType() == void.class) {
+                module.hook(moveHome).intercept(chain -> {
+                    if (Boolean.TRUE.equals(RESTORING_FREEFORM.get())
+                            && "startActivityFromRecents".equals(chain.getArg(0))
+                            && ConfigManager.isEnabledCached(HookConfig.KEY_FIX_FREEFORM)) {
+                        Log.d(TAG, "Keeping home behind existing freeform windows");
+                        return null;
+                    }
+                    return chain.proceed();
+                });
+            } else {
+                Log.w(TAG, "Home task ordering method unavailable");
+            }
             Class<?> task = Class.forName("com.android.server.wm.Task", false, loader);
             Method start = Reflect.findMethodExact(service, "startActivityFromRecents", int.class, Bundle.class);
             Method find = Reflect.findMethodExact(root, "anyTaskForId", int.class, int.class);
@@ -40,13 +56,16 @@ public final class FreeformHooks {
             module.hook(start).intercept(chain -> {
                 if (!ConfigManager.isEnabledCached(HookConfig.KEY_FIX_FREEFORM)) return chain.proceed();
                 Bundle replacement = null;
+                boolean restoringFreeform = false;
                 try {
                     Bundle original = (Bundle) chain.getArg(1);
                     ActivityOptions options = original == null
                             ? ActivityOptions.makeBasic()
                             : (ActivityOptions) fromBundle.invoke(null, new Bundle(original));
                     // Explicit requests include maximize, split screen and menu actions.
-                    if (options != null && ((Integer) getMode.invoke(options)) == 0) {
+                    int requestedMode = options == null ? 0 : (Integer) getMode.invoke(options);
+                    restoringFreeform = requestedMode == FREEFORM;
+                    if (options != null && requestedMode == 0) {
                         Object owner = chain.getThisObject();
                         Object lock = Reflect.getObjectField(owner, "mGlobalLock");
                         Object container = Reflect.getObjectField(owner, "mRootWindowContainer");
@@ -61,6 +80,7 @@ public final class FreeformHooks {
                             }
                         }
                         if (savedBounds != null) {
+                            restoringFreeform = true;
                             setMode.invoke(options, FREEFORM);
                             Rect requested = options.getLaunchBounds();
                             if (!savedBounds.isEmpty() && (requested == null || requested.isEmpty())) {
@@ -74,9 +94,21 @@ public final class FreeformHooks {
                 } catch (ReflectiveOperationException | RuntimeException error) {
                     Log.w(TAG, "Cannot preserve freeform launch options", error);
                 }
-                if (replacement == null) return chain.proceed();
-                return chain.proceed(new Object[] { chain.getArg(0), replacement });
+                Boolean previous = RESTORING_FREEFORM.get();
+                RESTORING_FREEFORM.set(restoringFreeform);
+                try {
+                    return replacement == null ? chain.proceed()
+                            : chain.proceed(new Object[] { chain.getArg(0), replacement });
+                } finally {
+                    if (previous == null) RESTORING_FREEFORM.remove();
+                    else RESTORING_FREEFORM.set(previous);
+                }
             });
+            // The home-ordering call may have been inlined into the supervisor.
+            Class<?> supervisor = Class.forName("com.android.server.wm.ActivityTaskSupervisor", false, loader);
+            for (Method method : supervisor.getDeclaredMethods()) {
+                if ("startActivityFromRecents".equals(method.getName())) module.deoptimize(method);
+            }
             Log.i(TAG, "Freeform task restore hook installed");
         } catch (Throwable error) {
             Log.w(TAG, "Freeform task restore hook unavailable", error);
