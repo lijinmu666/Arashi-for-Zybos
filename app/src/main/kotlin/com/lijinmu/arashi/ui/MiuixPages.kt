@@ -2649,14 +2649,14 @@ private fun SettingsEditorPage(
             QuickCommandItem("认证型 WLAN") {
                 openToggle("认证型 WLAN", "zyb_captiveportal_enabled", system = true)
             }
+            QuickCommandItem("禁用下拉面板") {
+                openToggle("禁用下拉面板", "control_panelbar")
+            }
             Link("作业帮学习机系统环境控制", "读取和修改 persist.sys.env_config") {
                 onZybosEnv()
             }
         }
         Group("管控") {
-            QuickCommandItem("禁用下拉面板") {
-                openToggle("禁用下拉面板", "control_panelbar")
-            }
             QuickCommandItem("启用素养") {
                 openToggle("启用素养", "zyb_suyang_enabled", system = true)
             }
