@@ -2624,10 +2624,15 @@ private fun SettingsEditorPage(
         }
     }) {
         IntroCard("集成了作业帮系统的自定义设置和属性")
-        Group("Settings") {
+        Group("系统功能") {
             QuickCommandItem("USB 调试") {
                 openToggle("USB 调试", "adb_enabled")
             }
+            QuickCommandItem("启用自由窗口模式") {
+                openToggle("启用自由窗口模式", "enable_freeform_support")
+            }
+        }
+        Group("厂商功能") {
             QuickCommandItem("启用投屏功能") {
                 val title = "启用投屏功能"
                 commandAction = QuickAction(title, listOf(true, false).map { enabled ->
@@ -2638,17 +2643,19 @@ private fun SettingsEditorPage(
                     }
                 })
             }
-            QuickCommandItem("启用自由窗口模式") {
-                openToggle("启用自由窗口模式", "enable_freeform_support")
+            QuickCommandItem("截屏音效") {
+                openToggle("截屏音效", "zyb_screenshot_sounds_enabled")
             }
             QuickCommandItem("认证型 WLAN") {
                 openToggle("认证型 WLAN", "zyb_captiveportal_enabled", system = true)
             }
+            Link("作业帮学习机系统环境控制", "读取和修改 persist.sys.env_config") {
+                onZybosEnv()
+            }
+        }
+        Group("管控") {
             QuickCommandItem("禁用下拉面板") {
                 openToggle("禁用下拉面板", "control_panelbar")
-            }
-            QuickCommandItem("截屏音效") {
-                openToggle("截屏音效", "zyb_screenshot_sounds_enabled")
             }
             QuickCommandItem("启用素养") {
                 openToggle("启用素养", "zyb_suyang_enabled", system = true)
@@ -2656,19 +2663,14 @@ private fun SettingsEditorPage(
             QuickCommandItem("启用精选应用") {
                 openToggle("启用精选应用", "zyb_selected_app_enabled", system = true)
             }
-        }
-        // Keep these settings available in source while their entries are hidden.
-        if (SHOW_EXTRA_SETTINGS_EDITOR_ITEMS) {
-            QuickCommandItem("息屏关闭 WLAN") {
-                openToggle("息屏关闭 WLAN", "zyb_power_screen_off_wifi")
-            }
-            QuickCommandItem("三指下拉截屏") {
-                openToggle("三指下拉截屏", "zyb_three_pointer_touch_screenshot")
-            }
-        }
-        Group("Properties") {
-            Link("作业帮学习机系统环境控制", "读取和修改 persist.sys.env_config") {
-                onZybosEnv()
+            // Keep these settings available in source while their entries are hidden.
+            if (SHOW_EXTRA_SETTINGS_EDITOR_ITEMS) {
+                QuickCommandItem("息屏关闭 WLAN") {
+                    openToggle("息屏关闭 WLAN", "zyb_power_screen_off_wifi")
+                }
+                QuickCommandItem("三指下拉截屏") {
+                    openToggle("三指下拉截屏", "zyb_three_pointer_touch_screenshot")
+                }
             }
         }
     }
