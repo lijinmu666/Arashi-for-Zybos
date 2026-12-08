@@ -2652,7 +2652,7 @@ private fun SettingsEditorPage(
             QuickCommandItem("禁用下拉面板") {
                 openToggle("禁用下拉面板", "control_panelbar")
             }
-            Link("作业帮学习机系统环境控制", "读取和修改 persist.sys.env_config") {
+            Link("环境控制", "切换作业帮系统环境") {
                 onZybosEnv()
             }
         }
@@ -3223,7 +3223,7 @@ private fun NotificationSettingsPage(a: androidx.activity.ComponentActivity, bac
 }
 
 @Composable
-private fun ZybosEnvPage(a: ComponentActivity, back: () -> Unit = a::finish) = Page(a, "Zybos 环境控制", back) {
+private fun ZybosEnvPage(a: ComponentActivity, back: () -> Unit = a::finish) = Page(a, "环境控制", back) {
     val environments = listOf("PRODUCTION", "TEST", "MOCK")
     var original by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var environment by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
