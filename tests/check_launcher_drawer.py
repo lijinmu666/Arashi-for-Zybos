@@ -17,7 +17,7 @@ sources = {
 'io/github/libxposed/api/XposedModule.java':"""package io.github.libxposed.api;
 import java.lang.reflect.*;import java.util.*;
 public class XposedModule {
-public interface Chain {Object getThisObject();Object getArg(int i);Object proceed();}
+public interface Chain {Object getThisObject();Object getArg(int i);Object proceed();Object proceed(Object[] args);}
 public interface Callback {Object intercept(Chain c)throws Throwable;}
 public Map<Method,Callback> callbacks=new HashMap<>();
 public class Builder {Method method;Builder(Method m){method=m;}public void intercept(Callback c){callbacks.put(method,c);}}
@@ -53,10 +53,14 @@ public static class Vertical {
 public static class Horizontal extends Vertical {
  @Override public State obfuscated(State current,boolean positive){return positive?State.w8:current;}
 }
+public static class DisabledNavbar extends Vertical {
+ @Override public State obfuscated(State current,boolean positive){return State.q7;}
+}
 static Object call(XposedModule m,Method method,Object self,Object... args)throws Throwable{
  return m.callbacks.get(method).intercept(new XposedModule.Chain(){
  public Object getThisObject(){return self;}public Object getArg(int i){return args[i];}
- public Object proceed(){try{return method.invoke(self,args);}catch(Exception e){throw new RuntimeException(e);}}
+ public Object proceed(){return proceed(args);}
+ public Object proceed(Object[] actual){try{return method.invoke(self,actual);}catch(Exception e){throw new RuntimeException(e);}}
  });
 }
 static void check(boolean v){if(!v)throw new AssertionError();}
@@ -64,7 +68,8 @@ public static void main(String[] args)throws Throwable{
  XposedModule m=new XposedModule();
  LauncherDrawerHooks.hookLauncher(m,CheckDrawer.class.getClassLoader());
  Desktop desktop=new Desktop();Vertical vertical=new Vertical();Horizontal horizontal=new Horizontal();
- DragLayer layer=new DragLayer(desktop,vertical,horizontal);
+ DisabledNavbar disabledNavbar=new DisabledNavbar();
+ DragLayer layer=new DragLayer(desktop,vertical,horizontal,disabledNavbar);
  Method create=DragLayer.class.getMethod("recreateControllers");
  call(m,create,layer);
  Method select=Vertical.class.getMethod("obfuscated",State.class,boolean.class);
@@ -76,6 +81,8 @@ public static void main(String[] args)throws Throwable{
  check(call(m,select,vertical,State.b2,false)==State.q7);
  check(call(m,select,vertical,State.w8,true)==State.w8);
  check(call(m,other,horizontal,State.q7,true)==State.w8);
+ Method locked=DisabledNavbar.class.getMethod("obfuscated",State.class,boolean.class);
+ check(call(m,locked,disabledNavbar,State.q7,true)==State.q7);
  check(call(m,select,new Vertical(),State.q7,true)==State.q7);
  int count=m.callbacks.size();call(m,create,layer);check(m.callbacks.size()==count);
  ConfigManager.enabled=false;check(call(m,select,vertical,State.q7,true)==State.q7);

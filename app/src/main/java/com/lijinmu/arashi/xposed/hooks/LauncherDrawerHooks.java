@@ -79,7 +79,15 @@ public final class LauncherDrawerHooks {
                                                 states.put(stateType, resolved);
                                                 Log.i(TAG, "Native drawer state resolved: " + resolved.allApps.getClass().getName());
                                             }
-                                            return current == resolved.home ? resolved.allApps : nativeTarget;
+                                            if (current != resolved.home) return nativeTarget;
+                                            // A vertical drawer controller stays in ALL_APPS on upward drag
+                                            // and returns HOME on downward drag. Navbar/quick-switch controllers
+                                            // can also return HOME when disabled; do not repurpose those.
+                                            if (gesture.proceed(new Object[] { resolved.allApps, true }) != resolved.allApps
+                                                    || gesture.proceed(new Object[] { resolved.allApps, false }) != resolved.home) {
+                                                return nativeTarget;
+                                            }
+                                            return resolved.allApps;
                                         } catch (ReflectiveOperationException | RuntimeException error) {
                                             Log.w(TAG, "Unable to resolve native drawer states", error);
                                             return nativeTarget;
