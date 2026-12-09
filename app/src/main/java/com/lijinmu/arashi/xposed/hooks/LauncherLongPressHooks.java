@@ -1,5 +1,6 @@
 package com.lijinmu.arashi.xposed.hooks;
 
+import android.app.Activity;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Build;
@@ -30,15 +31,14 @@ public final class LauncherLongPressHooks {
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
         if (Build.VERSION.SDK_INT != 34 || !BehaviorCompatibility.isLauncherLongPressSupported()) return;
         try {
-            Class<?> dragLayer = loader.loadClass(PREFIX + "dragndrop.DragLayer");
+            Log.i(TAG, "Installing workspace menu hook");
             Class<?> cellLayout = loader.loadClass(PREFIX + "CellLayout");
             Class<?> workspace = loader.loadClass(PREFIX + "Workspace");
             Class<?> popup = loader.loadClass(PREFIX + "views.OptionsPopupView");
             Class<?> context = loader.loadClass(PREFIX + "views.d");
             Class<?> launcher = loader.loadClass(PREFIX + "e2");
             Class<?> floating = loader.loadClass(PREFIX + "AbstractFloatingView");
-            Method dispatch = dragLayer.getDeclaredMethod("dispatchTouchEvent", MotionEvent.class);
-            Method intercept = cellLayout.getDeclaredMethod("onInterceptTouchEvent", MotionEvent.class);
+            Method dispatch = launcher.getDeclaredMethod("dispatchTouchEvent", MotionEvent.class);
             Method children = cellLayout.getMethod("getShortcutsAndWidgets");
             Method switching = workspace.getMethod("isSwitchingState");
             Method getTop = floating.getMethod("getTopOpenView", context);
@@ -50,35 +50,31 @@ public final class LauncherLongPressHooks {
             Gesture gesture = new Gesture();
             module.hook(dispatch).intercept(chain -> {
                 MotionEvent event = (MotionEvent) chain.getArg(0);
-                View layer = (View) chain.getThisObject();
+                Activity activity = (Activity) chain.getThisObject();
+                View layer = activity.getWindow().getDecorView();
                 int action = event.getActionMasked();
                 if (action != MotionEvent.ACTION_MOVE || gesture.moved(event, layer)) {
                     gesture.cancel();
                 }
-                // Only consider a page reached by the launcher's own touch dispatch.
-                View previous = gesture.downLayer;
-                gesture.downLayer = action == MotionEvent.ACTION_DOWN && enabled() ? layer : null;
-                try {
-                    return chain.proceed();
-                } finally {
-                    gesture.downLayer = previous;
-                }
-            });
-            module.hook(intercept).intercept(chain -> {
-                View layer = gesture.downLayer;
-                View page = (View) chain.getThisObject();
-                MotionEvent event = (MotionEvent) chain.getArg(0);
                 Object result = chain.proceed();
-                if (layer == null || event.getActionMasked() != MotionEvent.ACTION_DOWN
-                        || Boolean.TRUE.equals(result) || !workspace.isInstance(page.getParent())
-                        || !launcher.isInstance(layer.getContext()) || !context.isInstance(layer.getContext())) {
+                if (action != MotionEvent.ACTION_DOWN) return result;
+                Log.d(TAG, "Touch down, enabled=" + enabled());
+                if (!enabled()) return result;
+                View page = findTouchedPage(layer, cellLayout, event.getRawX(), event.getRawY());
+                if (page == null || !workspace.isInstance(page.getParent())) {
+                    Log.d(TAG, "Touch outside workspace page");
                     return result;
                 }
-
+                View workspaceView = (View) page.getParent();
+                // Recents and overview transform the workspace, so accept only its normal position.
+                if (workspaceView.getScaleX() != 1f || workspaceView.getScaleY() != 1f
+                        || workspaceView.getAlpha() != 1f) {
+                    Log.d(TAG, "Workspace transformed");
+                    return result;
+                }
                 float x = event.getRawX();
                 float y = event.getRawY();
-                View workspaceView = (View) page.getParent();
-                Object activity = layer.getContext();
+
                 try {
                     if (!isEmptyCell((ViewGroup) children.invoke(page), x, y)
                             || Boolean.TRUE.equals(switching.invoke(workspaceView))
@@ -88,6 +84,7 @@ public final class LauncherLongPressHooks {
                     return result;
                 }
 
+                Log.i(TAG, "Empty workspace press armed");
                 gesture.schedule(x, y, () -> {
                     if (!enabled() || !page.isShown() || !layer.hasWindowFocus()) return;
                     try {
@@ -97,11 +94,19 @@ public final class LauncherLongPressHooks {
                         List<?> items = (List<?>) options.invoke(null, activity);
                         if (items == null || items.isEmpty()) return;
                         int[] origin = new int[2];
-                        layer.getLocationOnScreen(origin);
+                        // Popup coordinates are relative to DragLayer.
+                        View popupLayer = page;
+                        while (popupLayer.getParent() instanceof View
+                                && !popupLayer.getClass().getName().equals(PREFIX + "dragndrop.DragLayer")) {
+                            popupLayer = (View) popupLayer.getParent();
+                        }
+                        if (!popupLayer.getClass().getName().equals(PREFIX + "dragndrop.DragLayer")) return;
+                        popupLayer.getLocationOnScreen(origin);
                         float localX = x - origin[0];
                         float localY = y - origin[1];
                         RectF anchor = new RectF(localX, localY, localX + 1, localY + 1);
                         if (show.invoke(null, activity, anchor, items, true) != null) {
+                            Log.i(TAG, "Workspace menu opened");
                             layer.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                         }
                     } catch (ReflectiveOperationException | RuntimeException error) {
@@ -110,9 +115,29 @@ public final class LauncherLongPressHooks {
                 });
                 return result;
             });
+            module.deoptimize(dispatch);
+            Log.i(TAG, "Workspace activity touch hook installed");
         } catch (ReflectiveOperationException | RuntimeException error) {
             Log.w(TAG, "Workspace long-press hook unavailable", error);
         }
+    }
+
+    private static View findTouchedPage(View view, Class<?> cellLayout, float x, float y) {
+        Rect visible = new Rect();
+        if (!view.isShown() || view.getAlpha() == 0f
+                || !view.getGlobalVisibleRect(visible) || !visible.contains((int) x, (int) y)) return null;
+        if (cellLayout.isInstance(view)) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = group.getChildCount() - 1; i >= 0; i--) {
+                View child = group.getChildAt(i);
+                View page = findTouchedPage(child, cellLayout, x, y);
+                if (page != null) return page;
+                if (child.isShown() && child.getAlpha() > 0f && child.isClickable()
+                        && child.getGlobalVisibleRect(visible) && visible.contains((int) x, (int) y)) return null;
+            }
+        }
+        return null;
     }
 
     private static boolean enabled() {
@@ -137,7 +162,6 @@ public final class LauncherLongPressHooks {
 
     private static final class Gesture {
         private final Handler handler = new Handler(Looper.getMainLooper());
-        private View downLayer;
         private Runnable pending;
         private float x;
         private float y;
