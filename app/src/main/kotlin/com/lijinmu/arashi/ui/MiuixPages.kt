@@ -1231,7 +1231,6 @@ private fun HookPage(
         "美化" to listOf(
             HookItem("原版状态栏图标", "将电池、WLAN、蓝牙图标恢复为 AOSP 原版样式", HookConfig.KEY_AOSP_STATUS_ICONS),
             HookItem("解除通知图标数量限制", "取消普通状态栏通知图标的固定数量上限，按可用宽度显示", HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS),
-            HookItem("接管桌面图标形状", "由 Arashi 决定系统图标遮罩，同时影响设置等界面。开启后优先于 iOS 图标样式，需要 Android 14 及更新版本", HookConfig.KEY_ICON_SHAPE_TAKEOVER),
             HookItem("iOS 桌面图标样式", "统一桌面、快捷方式、最近任务及卸载界面的图标样式", HookConfig.KEY_IOS_ICONS),
             HookItem("去除应用快捷方式角标", "隐藏桌面快捷方式右下角的来源应用图标", HookConfig.KEY_HIDE_SHORTCUT_BADGE),
             HookItem("iOS 样式图标遮罩", "修改系统全局自适应图标遮罩，需要 Android 14 及更新版本", HookConfig.KEY_IOS_SYSTEM_ICON_MASK),
@@ -1296,7 +1295,6 @@ private fun HookPage(
                                 HookConfig.KEY_FIX_FREEFORM -> "重启系统后生效"
                                 HookConfig.KEY_RECENTS_TASK_MENU -> "重启桌面后生效"
                                 HookConfig.KEY_IOS_ICONS -> "设置已保存，请重启桌面刷新图标"
-                                HookConfig.KEY_ICON_SHAPE_TAKEOVER,
                                 HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "系统遮罩已请求更新，部分系统图标需重启设备"
                                 else -> null
                             }
@@ -1353,33 +1351,6 @@ private fun HookPage(
                                         },
                                 )
                             }
-                        }
-                        if (entry.key == HookConfig.KEY_ICON_SHAPE_TAKEOVER && available && checked) {
-                            var selectedShape by remember {
-                                mutableStateOf(HookConfig.iconShape(prefs.all[HookConfig.KEY_ICON_SHAPE]))
-                            }
-                            DisposableEffect(prefs) {
-                                val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                                    if (key == HookConfig.KEY_ICON_SHAPE) a.runOnUiThread {
-                                        selectedShape = HookConfig.iconShape(prefs.all[HookConfig.KEY_ICON_SHAPE])
-                                    }
-                                }
-                                prefs.registerOnSharedPreferenceChangeListener(listener)
-                                onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-                            }
-                            OverlayDropdownPreference(
-                                title = "图标形状",
-                                items = listOf("系统默认", "圆形", "圆角方形", "水滴形", "iOS 样式"),
-                                selectedIndex = HookConfig.ICON_SHAPES.indexOf(selectedShape),
-                                onSelectedIndexChange = { index ->
-                                    selectedShape = HookConfig.ICON_SHAPES[index]
-                                    prefs.edit().putString(HookConfig.KEY_ICON_SHAPE, selectedShape).apply()
-                                    coroutineScope.launch {
-                                        snackbar.newestSnackbarData()?.dismiss()
-                                        snackbar.showSnackbar("形状已请求更新，请重启桌面刷新图标")
-                                    }
-                                },
-                            )
                         }
                         if (entry.key == HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL) {
                             ArrowPreference(

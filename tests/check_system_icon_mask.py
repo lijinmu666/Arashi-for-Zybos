@@ -14,8 +14,8 @@ STUBS = {
 'android/os/Binder.java': 'package android.os;public class Binder {public static int clears,restores;public static long clearCallingIdentity(){return ++clears;}public static void restoreCallingIdentity(long token){restores++;}}',
 'android/os/ServiceManager.java': 'package android.os;public class ServiceManager {public static IBinder getService(String s){return new IBinder(){};}}',
 'android/util/Log.java': 'package android.util;public class Log {public static int w(String a,String b,Throwable t){return 0;}}',
-'com/lijinmu/arashi/xposed/ConfigManager.java': 'package com.lijinmu.arashi.xposed;public class ConfigManager {public static String iconShape(){return "circle";}public static boolean hasSettingsSnapshot(){return false;}public static boolean isEnabledCached(String k){return false;}}',
-'com/lijinmu/arashi/xposed/HookConfig.java': 'package com.lijinmu.arashi.xposed;public class HookConfig {public static final String KEY_ICON_SHAPE_TAKEOVER="takeover", KEY_IOS_SYSTEM_ICON_MASK="mask";}',
+'com/lijinmu/arashi/xposed/ConfigManager.java': 'package com.lijinmu.arashi.xposed;public class ConfigManager {public static boolean hasSettingsSnapshot(){return false;}public static boolean isEnabledCached(String k){return false;}}',
+'com/lijinmu/arashi/xposed/HookConfig.java': 'package com.lijinmu.arashi.xposed;public class HookConfig {public static final String KEY_IOS_SYSTEM_ICON_MASK="mask";}',
 'com/lijinmu/arashi/logs/HookLogBridge.java': 'package com.lijinmu.arashi.logs;public class HookLogBridge {public static void info(String m){}public static void error(String m,Throwable t){}}',
 'com/lijinmu/arashi/xposed/hooks/IosIconDrawable.java': 'package com.lijinmu.arashi.xposed.hooks;public class IosIconDrawable {public static android.graphics.Path maskFor(android.graphics.RectF r){return new android.graphics.Path();}}',
 'android/content/om/OverlayIdentifier.java': '''package android.content.om;public class OverlayIdentifier {
@@ -71,15 +71,7 @@ check(service.last.register&&service.last.users.equals(List.of(0,10)),"enable ev
 check(FabricatedOverlay.owner.equals("android")&&FabricatedOverlay.target.equals("android"),"framework target");
 check(FabricatedOverlay.resource.equals("android:string/config_icon_mask")&&FabricatedOverlay.type==3,"only icon mask string");
 check(FabricatedOverlay.data.equals("M62.0,0.0L100.0,38.0L62.0,0.0Z"),"desktop mask points");
-String[] shapes={"circle","rounded_square","teardrop","ios"};
-for(String shape:shapes){
- String path=GlobalIconMaskHooks.shapePathData(shape);
- check(path!=null&&path.endsWith("Z"),"valid closed mask");
- GlobalIconMaskHooks.apply(path,new int[]{0,10});
- check(FabricatedOverlay.data.equals(path),"shape change must replace the overlay");
-}
-check(GlobalIconMaskHooks.shapePathData("system")==null,"system choice removes override");
-GlobalIconMaskHooks.apply(GlobalIconMaskHooks.shapePathData("system"),new int[]{0,10});
+GlobalIconMaskHooks.apply(false,new int[]{0,10});
 check(service.last.unregister&&!service.last.register&&!service.present,"remove only own overlay");
 service.fail=true;
 try {GlobalIconMaskHooks.apply(true,new int[]{0});throw new AssertionError("failure swallowed");}

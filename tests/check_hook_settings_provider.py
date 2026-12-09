@@ -35,7 +35,6 @@ public class ProviderCheck {
   }
  }
  static class Bundle extends HashMap<String,Object> {
-  void putString(String key, String value) { put(key,value); }
   void putBoolean(String key, boolean value) { put(key,value); }
   void putStringArrayList(String key, ArrayList<String> value) { put(key,value); }
  }
@@ -73,12 +72,6 @@ public class ProviderCheck {
   check(!HookConfig.defaultEnabled(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API));
   Prefs prefs = new Prefs();
   Bundle defaults = read(prefs);
-  check("circle".equals(defaults.get(HookConfig.KEY_ICON_SHAPE)));
-  prefs.values.put(HookConfig.KEY_ICON_SHAPE, "teardrop");
-  check("teardrop".equals(read(prefs).get(HookConfig.KEY_ICON_SHAPE)));
-  prefs.values.put(HookConfig.KEY_ICON_SHAPE, "broken");
-  check("circle".equals(read(prefs).get(HookConfig.KEY_ICON_SHAPE)));
-  prefs.values.remove(HookConfig.KEY_ICON_SHAPE);
   for (String key : HookConfig.keys())
    check(Boolean.valueOf(HookConfig.defaultEnabled(key)).equals(defaults.get(key)));
   for (boolean enabled : new boolean[]{true,false}) {

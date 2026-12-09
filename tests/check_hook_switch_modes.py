@@ -20,7 +20,7 @@ import java.util.*;
 public interface SharedPreferences {
  Map<String,?> getAll(); Set<String> getStringSet(String k, Set<String> d); Editor edit();
  interface Editor { Editor remove(String k); Editor putBoolean(String k, boolean v);
- Editor putString(String k, String v); Editor putStringSet(String k, Set<String> v); void apply(); }
+ Editor putStringSet(String k, Set<String> v); void apply(); }
 }''',
     'android/content/Context.java': '''package android.content;
 public abstract class Context { public static final int MODE_PRIVATE = 0;
@@ -44,7 +44,6 @@ public class ModeCheck {
   }
   public Editor edit() { return new Editor() {
    public Editor remove(String k) { data.remove(k); return this; }
-   public Editor putString(String k, String v) { data.put(k,v); return this; }
    public Editor putBoolean(String k, boolean v) { data.put(k,v); return this; }
    public Editor putStringSet(String k, Set<String> v) { data.put(k,v); return this; }
    public void apply() {}
@@ -53,7 +52,6 @@ public class ModeCheck {
  static void check(boolean ok) { if (!ok) throw new AssertionError(); }
  public static void main(String[] args) {
   Prefs local = new Prefs(), remote = new Prefs();
-  local.data.put(HookConfig.KEY_ICON_SHAPE, "teardrop");
   Context context = new Context() {
    public SharedPreferences getSharedPreferences(String n, int m) { return local; }
   };
@@ -90,7 +88,6 @@ public class ModeCheck {
   local.data.put(HookConfig.KEY_DISABLE_INSTALLER_AUTH, true);
   Map<String,?> before = local.getAll();
   HookSettingsSync.publish(context, service);
-  check("teardrop".equals(remote.data.get(HookConfig.KEY_ICON_SHAPE)));
   check(local.getAll().equals(before));
   for (String key : HookConfig.keys()) {
    check(HookConfig.switchMode(local.data,key) == HookConfig.switchMode(remote.data,key));

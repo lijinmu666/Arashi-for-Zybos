@@ -202,7 +202,7 @@ public final class HookScopes {
         public boolean isAvailable(String key) {
             if (HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key)
                     && (android.os.Build.VERSION.SDK_INT != 34 || !BehaviorCompatibility.isLauncherLongPressSupported())) return false;
-            if ((HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) || HookConfig.KEY_ICON_SHAPE_TAKEOVER.equals(key)) && android.os.Build.VERSION.SDK_INT < 34) return false;
+            if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             if (HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key) && !BehaviorCompatibility.isScreenRecordingSupported()) return false;
             if (HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             if (HookConfig.KEY_DISABLE_FORCED_FREEZE.equals(key) && !BehaviorCompatibility.isForcedFreezeSupported()) return false;
@@ -221,7 +221,7 @@ public final class HookScopes {
                     && (android.os.Build.VERSION.SDK_INT != 34 || !BehaviorCompatibility.isLauncherLongPressSupported())) {
                 return "目前仅适配 Android 14 的 AIbangOS V9.1.2 桌面";
             }
-            if ((HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) || HookConfig.KEY_ICON_SHAPE_TAKEOVER.equals(key)) && android.os.Build.VERSION.SDK_INT < 34) return "系统图标遮罩需要 Android 14 或更新版本";
+            if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return "系统图标遮罩需要 Android 14 或更新版本";
             if (HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key) && !BehaviorCompatibility.isScreenRecordingSupported()) return BehaviorCompatibility.SCREEN_RECORDING_REQUIREMENT;
             if (HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key) && android.os.Build.VERSION.SDK_INT < 34) {
                 return "图标展开动画需要 Android 14 或更新版本的作业帮桌面";

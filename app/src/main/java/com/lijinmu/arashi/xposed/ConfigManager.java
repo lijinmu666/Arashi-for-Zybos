@@ -35,10 +35,8 @@ public final class ConfigManager {
     private static final class Snapshot {
         final Map<String, Boolean> enabled;
         final Set<String> backgroundWhitelist;
-        final String iconShape;
 
-        Snapshot(Map<String, Boolean> enabled, Set<String> backgroundWhitelist, Object iconShape) {
-            this.iconShape = HookConfig.iconShape(iconShape);
+        Snapshot(Map<String, Boolean> enabled, Set<String> backgroundWhitelist) {
             this.enabled = Collections.unmodifiableMap(new HashMap<>(enabled));
             this.backgroundWhitelist = Collections.unmodifiableSet(new HashSet<>(backgroundWhitelist));
         }
@@ -76,7 +74,7 @@ public final class ConfigManager {
                     if (item instanceof String) selected.add((String) item);
                 }
             }
-            remoteCache = new Snapshot(fresh, selected, values.get(HookConfig.KEY_ICON_SHAPE));
+            remoteCache = new Snapshot(fresh, selected);
         } catch (RuntimeException error) {
             remoteCache = null;
             Log.w("[Arashi-Settings]", "Remote settings refresh failed", error);
@@ -113,15 +111,7 @@ public final class ConfigManager {
         return remoteCache != null || cache != null;
     }
 
-    public static String iconShape() {
-        Snapshot snapshot = remoteCache;
-        if (snapshot == null) snapshot = cache;
-        return snapshot == null ? "circle" : snapshot.iconShape;
-    }
-
     public static boolean isEnabledCached(String key) {
-        if (HookConfig.KEY_IOS_ICONS.equals(key) && android.os.Build.VERSION.SDK_INT >= 34
-                && isEnabledCached(HookConfig.KEY_ICON_SHAPE_TAKEOVER)) return false;
         if (!HookConfig.isVersionSupported(key)) return false;
         Boolean value;
         Snapshot remote = remoteCache;
@@ -223,7 +213,7 @@ if (!isSystemServer && cached == null) {
             java.util.ArrayList<String> selected = bundle.getStringArrayList(
                     HookConfig.KEY_KEEP_BACKGROUND_WHITELIST);
             return new Snapshot(settings, selected == null
-                    ? Collections.emptySet() : new HashSet<>(selected), bundle.getString(HookConfig.KEY_ICON_SHAPE));
+                    ? Collections.emptySet() : new HashSet<>(selected));
         } catch (Throwable th) {
             Log.w("[Arashi-Settings]", "Provider settings read failed", th);
             return null;

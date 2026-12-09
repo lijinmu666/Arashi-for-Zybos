@@ -38,11 +38,6 @@ public final class HookSettingsSync {
                     changed = true;
                 }
             }
-            String shape = HookConfig.iconShape(values.get(HookConfig.KEY_ICON_SHAPE));
-            if (!shape.equals(saved.get(HookConfig.KEY_ICON_SHAPE))) {
-                editor.putString(HookConfig.KEY_ICON_SHAPE, shape);
-                changed = true;
-            }
             java.util.Set<String> selected = new java.util.HashSet<>(local.getStringSet(
                     HookConfig.KEY_KEEP_BACKGROUND_WHITELIST, java.util.Collections.emptySet()));
             if (!selected.equals(saved.get(HookConfig.KEY_KEEP_BACKGROUND_WHITELIST))) {
