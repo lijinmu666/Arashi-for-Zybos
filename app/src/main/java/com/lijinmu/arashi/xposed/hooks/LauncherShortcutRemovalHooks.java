@@ -33,8 +33,9 @@ public final class LauncherShortcutRemovalHooks {
             supports.setAccessible(true);
             module.hook(supports).intercept(chain -> {
                 Object info = chain.getArg(0);
-                if (ConfigManager.isEnabledCached(HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL)
-                        && info != null && canRemove(id.getInt(info), type.getInt(info), container.getInt(info))) {
+                if (info != null && canRemove(id.getInt(info), type.getInt(info), container.getInt(info),
+                        ConfigManager.isEnabledCached(HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL),
+                        ConfigManager.isEnabledCached(HookConfig.KEY_LAUNCHER_DRAWER))) {
                     return true;
                 }
                 return chain.proceed();
@@ -45,11 +46,13 @@ public final class LauncherShortcutRemovalHooks {
         }
     }
 
-    static boolean canRemove(int id, int itemType, int container) {
+    static boolean canRemove(int id, int itemType, int container, boolean shortcuts, boolean drawer) {
         // Only placed shortcuts/widgets, never app-drawer or prediction entries.
-        // Type 0 remains on the original user-app uninstall path.
+        // Drawer mode also needs removal of placed application icons (type 0).
+        // The native Remove target deletes the workspace item, not the installed package.
         return id != -1 && (container == -100 || container == -101 || container >= 0)
-                && (itemType == 1 || itemType == 6 || itemType == 4 || itemType == 5);
+                && ((drawer && itemType == 0)
+                || (shortcuts && (itemType == 1 || itemType == 6 || itemType == 4 || itemType == 5)));
     }
 
     private static Field intField(Class<?> owner, String stock, String vendor) throws NoSuchFieldException {

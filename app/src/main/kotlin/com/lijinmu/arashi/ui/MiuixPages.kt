@@ -1214,7 +1214,7 @@ private fun HookPage(
             HookItem("保留后台进程", "拦截划卡清理和厂商熄屏清理，按后台保留白名单保护应用", HookConfig.KEY_KEEP_BACKGROUND),
             HookItem("壁纸设置支持", "解除应用设置壁纸的限制，让桌面显示系统壁纸，并启用 Android 14 锁屏动态壁纸支持。动态壁纸需系统提供壁纸选择器", HookConfig.KEY_ALLOW_WALLPAPER),
             HookItem("恢复 Monet 颜色", "修复基于壁纸的动态配色", HookConfig.KEY_SYSTEMUI_MONET),
-            HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，沿用原厂抽屉。适用于 AIbangOS V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
+            HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
             HookItem("恢复桌面长按菜单", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
             HookItem("恢复通知长按操作", "允许使用通知卡片的长按菜单", HookConfig.KEY_NOTIFICATION_LONG_PRESS),
             HookItem("恢复最近任务菜单", "恢复最近任务图标菜单，并解除分屏菜单的卡片位置限制", HookConfig.KEY_RECENTS_TASK_MENU),

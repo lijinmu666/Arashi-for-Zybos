@@ -7,8 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 for layout in ('n8', 'i8'):
     sources = {
         'android/util/Log.java': 'package android.util; public class Log {public static int i(String a,String b){return 0;} public static int w(String a,String b,Throwable e){throw new AssertionError(b,e);}}',
-        'com/lijinmu/arashi/xposed/HookConfig.java': 'package com.lijinmu.arashi.xposed; public class HookConfig {public static final String KEY_LAUNCHER_SHORTCUT_REMOVAL="remove";}',
-        'com/lijinmu/arashi/xposed/ConfigManager.java': 'package com.lijinmu.arashi.xposed; public class ConfigManager {public static boolean enabled; public static boolean isEnabledCached(String k){return enabled;}}',
+        'com/lijinmu/arashi/xposed/HookConfig.java': 'package com.lijinmu.arashi.xposed; public class HookConfig {public static final String KEY_LAUNCHER_SHORTCUT_REMOVAL="remove", KEY_LAUNCHER_DRAWER="drawer";}',
+        'com/lijinmu/arashi/xposed/ConfigManager.java': 'package com.lijinmu.arashi.xposed; public class ConfigManager {public static boolean enabled, drawer; public static boolean isEnabledCached(String k){return k.equals("drawer") ? drawer : enabled;}}',
         'io/github/libxposed/api/XposedModule.java': '''package io.github.libxposed.api;
 import java.lang.reflect.*;public class XposedModule {
 public interface Chain {Object getArg(int i);Object proceed();}
@@ -39,8 +39,22 @@ item.c=-103;check(!read(m,item,false));item.c=-100;
 item.a=-1;check(!read(m,item,false));item.a=10;
 }}
 for(int type:new int[]{{0,2,3,7,99}}){{item.b=type;check(!read(m,item,false));check(read(m,item,true));}}
+// Drawer icons can be removed independently of the shortcut/widget switch.
+item.b=0;
+for(boolean shortcuts:new boolean[]{{false,true}}){{
+ConfigManager.enabled=shortcuts;
+ConfigManager.drawer=false;check(!read(m,item,false));check(read(m,item,true));
+ConfigManager.drawer=true;
+for(int container:new int[]{{-100,-101,42}}){{item.c=container;check(read(m,item,false));}}
+for(int container:new int[]{{-102,-103,-104,-1}}){{item.c=container;check(!read(m,item,false));}}
+item.c=-100;item.a=-1;check(!read(m,item,false));item.a=10;
+for(int type:new int[]{{2,3,7,99}}){{item.b=type;check(!read(m,item,false));}}
+item.b=0;
+}}
+ConfigManager.enabled=false;item.b=6;check(!read(m,item,false));
+ConfigManager.drawer=false;item.b=0;check(!read(m,item,false));
 check(!read(m,null,false));
-System.out.println("{layout}: shortcuts/widgets enabled, apps/folders unchanged, unplaced entries refused, off/native fallback passed");
+System.out.println("{layout}: shortcuts/widgets enabled, drawer workspace apps enabled, folders unchanged, unplaced entries refused, off/native fallback passed");
 }}}}
 ''',
     }
