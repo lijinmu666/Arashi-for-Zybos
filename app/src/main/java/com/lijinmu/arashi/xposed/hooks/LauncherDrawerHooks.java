@@ -18,6 +18,8 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -62,12 +64,23 @@ public final class LauncherDrawerHooks {
                                     owners = new WeakHashMap<>();
                                     registered.put(method, owners);
                                     Map<Object, WeakReference<Activity>> targets = owners;
+                                    Set<String> routes = new HashSet<>();
+                                    Log.i(TAG, "Observing selector " + method);
                                     module.hook(method).intercept(gesture -> {
                                         Object nativeTarget = gesture.proceed();
                                         WeakReference<Activity> reference = targets.get(gesture.getThisObject());
                                         Activity owner = reference == null ? null : reference.get();
                                         Object current = gesture.getArg(0);
-                                        if (owner == null || !ConfigManager.isEnabledCached(HookConfig.KEY_LAUNCHER_DRAWER)
+                                        boolean enabled = ConfigManager.isEnabledCached(HookConfig.KEY_LAUNCHER_DRAWER);
+                                        String route = "Selector " + gesture.getThisObject().getClass().getName()
+                                                + ", enabled=" + enabled + ", owner=" + (owner != null)
+                                                + ", upward=" + gesture.getArg(1) + ", from=" + stateName(current)
+                                                + ", nativeTarget=" + stateName(nativeTarget);
+                                        if (routes.size() < 32 && routes.add(route)) {
+                                            Log.i(TAG, route);
+                                            if (owner != null) logDrawer(owner, drawer);
+                                        }
+                                        if (owner == null || !enabled
                                                 || !Boolean.TRUE.equals(gesture.getArg(1)) || nativeTarget != current) {
                                             return nativeTarget;
                                         }
@@ -87,6 +100,7 @@ public final class LauncherDrawerHooks {
                                                     || gesture.proceed(new Object[] { resolved.allApps, false }) != resolved.home) {
                                                 return nativeTarget;
                                             }
+                                            Log.i(TAG, "Routing HOME to ALL_APPS");
                                             return resolved.allApps;
                                         } catch (ReflectiveOperationException | RuntimeException error) {
                                             Log.w(TAG, "Unable to resolve native drawer states", error);
@@ -116,6 +130,39 @@ public final class LauncherDrawerHooks {
         } catch (ReflectiveOperationException | RuntimeException error) {
             Log.w(TAG, "Drawer hook unavailable", error);
         }
+    }
+
+    private static String stateName(Object state) {
+        return state == null ? "null" : state.getClass().getName() + "@"
+                + Integer.toHexString(System.identityHashCode(state));
+    }
+
+    private static void logDrawer(Object launcher, Class<?> drawerType) {
+        try {
+            for (Class<?> type = launcher.getClass(); type != null; type = type.getSuperclass()) {
+                for (Field field : type.getDeclaredFields()) {
+                    if (Modifier.isStatic(field.getModifiers()) || !drawerType.isAssignableFrom(field.getType())) continue;
+                    field.setAccessible(true);
+                    Object value = field.get(launcher);
+                    if (value instanceof View) {
+                        View view = (View) value;
+                        logDrawerView(view);
+                        view.postDelayed(() -> logDrawerView(view), 750);
+                    } else {
+                        Log.i(TAG, "Drawer field " + field.getName() + "=" + stateName(value));
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException | RuntimeException error) {
+            Log.w(TAG, "Unable to read drawer visibility", error);
+        }
+    }
+
+    private static void logDrawerView(View view) {
+        Log.i(TAG, "Drawer " + view.getClass().getName() + ", visibility=" + view.getVisibility()
+                + ", alpha=" + view.getAlpha() + ", y=" + view.getTranslationY()
+                + ", size=" + view.getWidth() + "x" + view.getHeight()
+                + ", parent=" + (view.getParent() == null ? "null" : view.getParent().getClass().getName()));
     }
 
     static States resolveStates(Class<?> stateType, Object launcher, Class<?> drawerType)

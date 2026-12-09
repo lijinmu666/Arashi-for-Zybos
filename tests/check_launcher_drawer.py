@@ -8,7 +8,7 @@ sources = {
 'android/content/Context.java':'package android.content; public class Context {}',
 'android/content/ContextWrapper.java':'package android.content; public class ContextWrapper extends Context {public Context getBaseContext(){return this;}}',
 'android/app/Activity.java':'package android.app; public class Activity extends android.content.Context {}',
-'android/view/View.java':'package android.view; public class View {private android.content.Context c;public View(android.content.Context c){this.c=c;}public android.content.Context getContext(){return c;}}',
+'android/view/View.java':'package android.view; public class View {private android.content.Context c;public View(android.content.Context c){this.c=c;}public android.content.Context getContext(){return c;}public int getVisibility(){return 0;}public float getAlpha(){return 1;}public float getTranslationY(){return 0;}public int getWidth(){return 100;}public int getHeight(){return 100;}public Object getParent(){return null;}public boolean postDelayed(Runnable r,long delay){r.run();return true;}}',
 'android/os/Build.java':'package android.os; public class Build {public static class VERSION {public static int SDK_INT=34;}}',
 'android/util/Log.java':'package android.util;public class Log {public static int i(String t,String m){return 0;}public static int w(String t,String m,Throwable e){throw new AssertionError(m,e);}}',
 'com/lijinmu/arashi/xposed/BehaviorCompatibility.java':'package com.lijinmu.arashi.xposed;public class BehaviorCompatibility {public static boolean isLauncherLongPressSupported(){return true;}}',
