@@ -34,6 +34,11 @@ public final class BehaviorCompatibility {
         }
     }
 
+    private static final boolean LAUNCHER_LONG_PRESS_SUPPORTED =
+            "V9.1.2".equals(readOsVersion());
+
+    public static boolean isLauncherLongPressSupported() { return LAUNCHER_LONG_PRESS_SUPPORTED; }
+
     private BehaviorCompatibility() {}
 
     public static boolean requiresVersion(String key) {
