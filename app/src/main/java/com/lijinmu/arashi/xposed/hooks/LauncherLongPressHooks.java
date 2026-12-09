@@ -16,7 +16,6 @@ import android.view.ViewGroup;
 import com.lijinmu.arashi.xposed.BehaviorCompatibility;
 import com.lijinmu.arashi.xposed.ConfigManager;
 import com.lijinmu.arashi.xposed.HookConfig;
-import com.lijinmu.arashi.xposed.Reflect;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -36,23 +35,44 @@ public final class LauncherLongPressHooks {
             Class<?> cellLayout = loader.loadClass(PREFIX + "CellLayout");
             Class<?> workspace = loader.loadClass(PREFIX + "Workspace");
             Class<?> popup = loader.loadClass(PREFIX + "views.OptionsPopupView");
-            Class<?> context = loader.loadClass(PREFIX + "views.d");
-            Class<?> launcher = loader.loadClass(PREFIX + "e2");
-            Class<?> floating = loader.loadClass(PREFIX + "AbstractFloatingView");
-            Method dispatch = Reflect.findMethodExact(launcher, "dispatchTouchEvent", MotionEvent.class);
-            if (dispatch == null) throw new NoSuchMethodException("Launcher dispatchTouchEvent");
+            Method options = null;
+            Method show = null;
+            for (Method method : popup.getDeclaredMethods()) {
+                if (method.getName().equals("getOptions") && method.getParameterCount() == 1
+                        && java.lang.reflect.Modifier.isStatic(method.getModifiers())
+                        && List.class.isAssignableFrom(method.getReturnType())) {
+                    if (options != null) throw new NoSuchMethodException("Ambiguous workspace options");
+                    options = method;
+                }
+                Class<?>[] parameters = method.getParameterTypes();
+                if (method.getName().equals("show") && parameters.length == 4
+                        && parameters[1] == RectF.class && parameters[2] == List.class
+                        && parameters[3] == boolean.class
+                        && java.lang.reflect.Modifier.isStatic(method.getModifiers())) {
+                    if (show != null) throw new NoSuchMethodException("Ambiguous workspace popup");
+                    show = method;
+                }
+            }
+            if (options == null || show == null) throw new NoSuchMethodException("Workspace menu signature");
+            Method getOptions = options;
+            Method showMenu = show;
+            Class<?> launcher = getOptions.getParameterTypes()[0];
+            Class<?> context = showMenu.getParameterTypes()[0];
+            Method dispatch = Activity.class.getDeclaredMethod("dispatchTouchEvent", MotionEvent.class);
             Method children = cellLayout.getMethod("getShortcutsAndWidgets");
             Method switching = workspace.getMethod("isSwitchingState");
-            Method getTop = floating.getMethod("getTopOpenView", context);
-            Method options = popup.getDeclaredMethod("getOptions", launcher);
-            Method show = popup.getDeclaredMethod("show", context, RectF.class, List.class, boolean.class);
-            options.setAccessible(true);
-            show.setAccessible(true);
+            Method getTop = loader.loadClass(PREFIX + "AbstractFloatingView")
+                    .getMethod("getTopOpenView", context);
+            getOptions.setAccessible(true);
+            showMenu.setAccessible(true);
+            Log.i(TAG, "Menu activity type=" + launcher.getName()
+                    + ", activity compatible=" + Activity.class.isAssignableFrom(launcher));
 
             Gesture gesture = new Gesture();
             module.hook(dispatch).intercept(chain -> {
                 // An inherited dispatcher may also serve other activities in this process.
-                if (!launcher.isInstance(chain.getThisObject())) return chain.proceed();
+                if (!launcher.isInstance(chain.getThisObject())
+                        || !context.isInstance(chain.getThisObject())) return chain.proceed();
                 MotionEvent event = (MotionEvent) chain.getArg(0);
                 Activity activity = (Activity) chain.getThisObject();
                 View layer = activity.getWindow().getDecorView();
@@ -95,7 +115,7 @@ public final class LauncherLongPressHooks {
                         if (page.getParent() != workspaceView || Boolean.TRUE.equals(switching.invoke(workspaceView))
                                 || getTop.invoke(null, activity) != null
                                 || !isEmptyCell((ViewGroup) children.invoke(page), x, y)) return;
-                        List<?> items = (List<?>) options.invoke(null, activity);
+                        List<?> items = (List<?>) getOptions.invoke(null, activity);
                         if (items == null || items.isEmpty()) return;
                         int[] origin = new int[2];
                         // Popup coordinates are relative to DragLayer.
@@ -109,7 +129,7 @@ public final class LauncherLongPressHooks {
                         float localX = x - origin[0];
                         float localY = y - origin[1];
                         RectF anchor = new RectF(localX, localY, localX + 1, localY + 1);
-                        if (show.invoke(null, activity, anchor, items, true) != null) {
+                        if (showMenu.invoke(null, activity, anchor, items, true) != null) {
                             Log.i(TAG, "Workspace menu opened");
                             layer.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
                         }
