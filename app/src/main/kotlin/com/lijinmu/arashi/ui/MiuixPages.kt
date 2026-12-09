@@ -1097,8 +1097,8 @@ private fun HookPage(
                 }
                 MiuixPages.showMessage(
                     a,
-                    if (result.ok) "快速重启作用域" else "重启作用域失败",
-                    result.output,
+                    if (result.ok) "已快速重启作用域" else "重启作用域失败",
+                    if (result.ok) "" else result.output,
                 )
             } finally {
                 stoppingScopes = false
