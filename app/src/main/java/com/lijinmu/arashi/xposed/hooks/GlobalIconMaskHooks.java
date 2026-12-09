@@ -81,22 +81,23 @@ public final class GlobalIconMaskHooks {
     }
 
     private static void run(ClassLoader loader) {
-        Boolean applied = null;
+        String applied = null;
         int[] appliedUsers = new int[0];
         String lastError = null;
         while (!Thread.currentThread().isInterrupted()) {
             try {
                 // Never interpret a temporarily unavailable provider as "off".
                 if (ConfigManager.hasSettingsSnapshot()) {
-                    boolean enabled = ConfigManager.isEnabledCached(HookConfig.KEY_IOS_SYSTEM_ICON_MASK);
+                    boolean takeover = ConfigManager.isEnabledCached(HookConfig.KEY_ICON_SHAPE_TAKEOVER);
+                    String shape = takeover ? ConfigManager.iconShape()
+                            : ConfigManager.isEnabledCached(HookConfig.KEY_IOS_SYSTEM_ICON_MASK) ? "ios" : "system";
                     int[] users = userIds(loader);
-                    if (applied == null || applied != enabled || !Arrays.equals(users, appliedUsers)) {
-                        apply(enabled, users);
-                        applied = enabled;
+                    if (!shape.equals(applied) || !Arrays.equals(users, appliedUsers)) {
+                        apply(shapePathData(shape), users);
+                        applied = shape;
                         appliedUsers = users;
                         lastError = null;
-                        com.lijinmu.arashi.logs.HookLogBridge.info(
-                                enabled ? "已启用系统全局 iOS 图标遮罩" : "已恢复系统默认图标遮罩");
+                        com.lijinmu.arashi.logs.HookLogBridge.info("系统图标形状已更新：" + shape);
                     }
                 }
             } catch (Throwable error) {
@@ -128,6 +129,11 @@ public final class GlobalIconMaskHooks {
     }
 
     static void apply(boolean enabled, int[] users) throws ReflectiveOperationException {
+        apply(enabled ? maskPathData() : null, users);
+    }
+
+    static void apply(String path, int[] users) throws ReflectiveOperationException {
+        boolean enabled = path != null;
         long identity = Binder.clearCallingIdentity();
         try {
             Class<?> manager = Class.forName("android.os.ServiceManager");
@@ -148,7 +154,7 @@ public final class GlobalIconMaskHooks {
                         .newInstance(OWNER, NAME, "android");
                 // Type 3 is TYPE_STRING; no theme/accent/navigation resources are touched.
                 fabricatedBuilder.getMethod("setResourceValue", String.class, int.class, String.class)
-                        .invoke(fabricated, "android:string/config_icon_mask", 3, maskPathData());
+                        .invoke(fabricated, "android:string/config_icon_mask", 3, path);
                 Object built = fabricatedBuilder.getMethod("build").invoke(fabricated);
                 builderType.getMethod("registerFabricatedOverlay", overlay).invoke(builder, built);
                 Method enable = builderType.getMethod("setEnabled", idType, boolean.class, int.class);
@@ -177,6 +183,19 @@ public final class GlobalIconMaskHooks {
             }
         } finally {
             Binder.restoreCallingIdentity(identity);
+        }
+    }
+
+    static String shapePathData(String shape) {
+        switch (shape) {
+            case "system": return null;
+            case "circle": return "M50,0 A50,50 0 1,1 50,100 A50,50 0 1,1 50,0 Z";
+            case "rounded_square":
+                return "M20,0 H80 Q100,0 100,20 V80 Q100,100 80,100 H20 Q0,100 0,80 V20 Q0,0 20,0 Z";
+            case "teardrop":
+                return "M50,0 H100 V50 A50,50 0 1,1 50,0 Z";
+            case "ios": return maskPathData();
+            default: throw new IllegalArgumentException("Unknown icon shape: " + shape);
         }
     }
 

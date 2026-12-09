@@ -175,6 +175,7 @@ Log.w(TAG, "reject untrusted caller uid=" + Binder.getCallingUid());
         for (String key : HookConfig.keys()) {
             result.putBoolean(key, HookConfig.isEnabled(prefs.getAll(), key));
         }
+        result.putString(HookConfig.KEY_ICON_SHAPE, HookConfig.iconShape(prefs.getAll().get(HookConfig.KEY_ICON_SHAPE)));
         result.putStringArrayList(HookConfig.KEY_KEEP_BACKGROUND_WHITELIST,
                 new java.util.ArrayList<>(prefs.getStringSet(
                         HookConfig.KEY_KEEP_BACKGROUND_WHITELIST, java.util.Collections.emptySet())));

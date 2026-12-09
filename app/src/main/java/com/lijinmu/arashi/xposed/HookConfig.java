@@ -40,6 +40,15 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
     public static final String KEY_UNLIMITED_NOTIFICATION_ICONS = "hook_unlimited_notification_icons";
     public static final String KEY_STATUS_BAR_DATE = "hook_status_bar_date";
     public static final String KEY_ICON_LAUNCH_ANIMATION = "hook_icon_launch_animation";
+    public static final String KEY_ICON_SHAPE_TAKEOVER = "hook_icon_shape_takeover";
+    public static final String KEY_ICON_SHAPE = "icon_shape";
+    public static final String[] ICON_SHAPES = { "system", "circle", "rounded_square", "teardrop", "ios" };
+
+    public static String iconShape(Object value) {
+        for (String shape : ICON_SHAPES) if (shape.equals(value)) return shape;
+        return "circle";
+    }
+
     public static final String KEY_IOS_ICONS = "hook_ios_icons";
     public static final String KEY_IOS_SYSTEM_ICON_MASK = "hook_ios_system_icon_mask";
     public static final String KEY_LAUNCHER_LONG_PRESS = "hook_launcher_long_press";
@@ -107,7 +116,8 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
                 || KEY_DISABLE_FORCED_FREEZE.equals(key)
                 || KEY_CAPTIVE_PORTAL.equals(key)
                 || KEY_ALLOW_USB.equals(key)) return true;
-        return !KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
+        return !KEY_ICON_SHAPE_TAKEOVER.equals(key)
+                && !KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
                 && !KEY_LAUNCHER_LONG_PRESS.equals(key)
                 && !KEY_ICON_LAUNCH_ANIMATION.equals(key)
                 && !KEY_BOOT_ANIMATION_NO_WAIT.equals(key)
@@ -140,7 +150,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
                 KEY_ALLOW_ZYB_SYSTEM_API, KEY_DISABLE_SN_PACKAGE_FILTER,
                 KEY_BOOT_ANIMATION_NO_WAIT, KEY_AOSP_APP_DETAILS, KEY_BLOCK_TCP_LOGIN_FAIL, KEY_EXTERNAL_INSTALL, KEY_SHELL_INSTALL,
                 KEY_CLEAR_BLACKLIST, KEY_CAPTIVE_PORTAL, KEY_IOS_SYSTEM_ICON_MASK, KEY_ICON_LAUNCH_ANIMATION,
-                KEY_ALLOW_USB, KEY_LEGACY_POWER_MENU, KEY_UNLIMITED_NOTIFICATION_ICONS,
+                KEY_ICON_SHAPE_TAKEOVER, KEY_ALLOW_USB, KEY_LEGACY_POWER_MENU, KEY_UNLIMITED_NOTIFICATION_ICONS,
                 KEY_RECORD_INTERNAL_AUDIO, KEY_FIX_FREEFORM, KEY_RECENTS_TASK_MENU, KEY_NOTIFICATION_LONG_PRESS, KEY_NOTIFICATION_REPLY, KEY_KEEP_NAVIGATION, KEY_STATUS_BAR_DATE, KEY_AOSP_STATUS_ICONS, KEY_SYSTEMUI_MONET, KEY_IOS_ICONS, KEY_LAUNCHER_SHORTCUT_REMOVAL, KEY_LAUNCHER_LONG_PRESS, KEY_ALLOW_WALLPAPER, KEY_CLEAR_DETAIL_BLACK, KEY_DEV_OPTIONS, KEY_DEV_OPTIONS_MENU, KEY_KEEP_BACKGROUND, KEY_BLOCK_DEFAULT_BROWSER
         };
     }
