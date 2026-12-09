@@ -16,6 +16,7 @@ import android.view.ViewGroup;
 import com.lijinmu.arashi.xposed.BehaviorCompatibility;
 import com.lijinmu.arashi.xposed.ConfigManager;
 import com.lijinmu.arashi.xposed.HookConfig;
+import com.lijinmu.arashi.xposed.Reflect;
 
 import java.lang.reflect.Method;
 import java.util.List;
@@ -38,7 +39,8 @@ public final class LauncherLongPressHooks {
             Class<?> context = loader.loadClass(PREFIX + "views.d");
             Class<?> launcher = loader.loadClass(PREFIX + "e2");
             Class<?> floating = loader.loadClass(PREFIX + "AbstractFloatingView");
-            Method dispatch = launcher.getDeclaredMethod("dispatchTouchEvent", MotionEvent.class);
+            Method dispatch = Reflect.findMethodExact(launcher, "dispatchTouchEvent", MotionEvent.class);
+            if (dispatch == null) throw new NoSuchMethodException("Launcher dispatchTouchEvent");
             Method children = cellLayout.getMethod("getShortcutsAndWidgets");
             Method switching = workspace.getMethod("isSwitchingState");
             Method getTop = floating.getMethod("getTopOpenView", context);
@@ -49,6 +51,8 @@ public final class LauncherLongPressHooks {
 
             Gesture gesture = new Gesture();
             module.hook(dispatch).intercept(chain -> {
+                // An inherited dispatcher may also serve other activities in this process.
+                if (!launcher.isInstance(chain.getThisObject())) return chain.proceed();
                 MotionEvent event = (MotionEvent) chain.getArg(0);
                 Activity activity = (Activity) chain.getThisObject();
                 View layer = activity.getWindow().getDecorView();
