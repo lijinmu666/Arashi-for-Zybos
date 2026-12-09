@@ -15,7 +15,7 @@ public final class BehaviorCompatibility {
     public static boolean isInstallerAuthSupported() { return INSTALLER_AUTH_SUPPORTED; }
 
     private static final boolean SCREEN_RECORDING_SUPPORTED = supportsScreenRecordingVersion(readOsVersion());
-    public static final String SCREEN_RECORDING_REQUIREMENT = "仅支持低于 AIbangOS V9.1.2 的版本，V9.1.2 及更新版本已原生支持录屏音源选项";
+    public static final String SCREEN_RECORDING_REQUIREMENT = "仅支持 AIbangOS V9.1.2 以下的版本";
 
     public static boolean isScreenRecordingSupported() { return SCREEN_RECORDING_SUPPORTED; }
 
