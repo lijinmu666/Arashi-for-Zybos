@@ -106,7 +106,6 @@ public final class HookScopes {
     private static boolean usesSystemServer(String key) {
         return !HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
                 && !HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key)
-                && !HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key)
                 && !HookConfig.KEY_AOSP_APP_DETAILS.equals(key)
                 && !HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS.equals(key)
                 && !HookConfig.KEY_SYSTEMUI_MONET.equals(key)
@@ -127,9 +126,6 @@ public final class HookScopes {
 
     private static String[] applicationScopes(String key) {
         if (HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key)) {
-            return new String[] { "com.zuoyebang.iot.pad.launcher14" };
-        }
-        if (HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key)) {
             return new String[] { "com.zuoyebang.iot.pad.launcher14" };
         }
         if (HookConfig.KEY_KEEP_NAVIGATION.equals(key)) {
@@ -204,7 +200,6 @@ public final class HookScopes {
                     && (android.os.Build.VERSION.SDK_INT != 34 || !BehaviorCompatibility.isLauncherLongPressSupported())) return false;
             if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             if (HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key) && !BehaviorCompatibility.isScreenRecordingSupported()) return false;
-            if (HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             if (HookConfig.KEY_DISABLE_FORCED_FREEZE.equals(key) && !BehaviorCompatibility.isForcedFreezeSupported()) return false;
             if (HookConfig.KEY_DISABLE_PADMS_WATCHDOG.equals(key) && !BehaviorCompatibility.isPadMsWatchdogSupported()) return false;
             if (HookConfig.KEY_DISABLE_INSTALLER_AUTH.equals(key) && !BehaviorCompatibility.isInstallerAuthSupported()) return false;
@@ -223,9 +218,6 @@ public final class HookScopes {
             }
             if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return "系统图标遮罩需要 Android 14 或更新版本";
             if (HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key) && !BehaviorCompatibility.isScreenRecordingSupported()) return BehaviorCompatibility.SCREEN_RECORDING_REQUIREMENT;
-            if (HookConfig.KEY_ICON_LAUNCH_ANIMATION.equals(key) && android.os.Build.VERSION.SDK_INT < 34) {
-                return "图标展开动画需要 Android 14 或更新版本的作业帮桌面";
-            }
             if (HookConfig.KEY_DISABLE_FORCED_FREEZE.equals(key) && !BehaviorCompatibility.isForcedFreezeSupported()) return BehaviorCompatibility.INSTALLER_AUTH_REQUIREMENT;
             if (HookConfig.KEY_DISABLE_PADMS_WATCHDOG.equals(key) && !BehaviorCompatibility.isPadMsWatchdogSupported()) return BehaviorCompatibility.INSTALLER_AUTH_REQUIREMENT;
             if (HookConfig.KEY_DISABLE_INSTALLER_AUTH.equals(key) && !BehaviorCompatibility.isInstallerAuthSupported()) return BehaviorCompatibility.INSTALLER_AUTH_REQUIREMENT;

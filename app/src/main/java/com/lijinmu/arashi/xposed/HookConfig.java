@@ -39,7 +39,6 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
     public static final String KEY_LEGACY_POWER_MENU = "hook_legacy_power_menu";
     public static final String KEY_UNLIMITED_NOTIFICATION_ICONS = "hook_unlimited_notification_icons";
     public static final String KEY_STATUS_BAR_DATE = "hook_status_bar_date";
-    public static final String KEY_ICON_LAUNCH_ANIMATION = "hook_icon_launch_animation";
     public static final String KEY_HIDE_SHORTCUT_BADGE = "hook_hide_shortcut_badge";
     public static final String KEY_IOS_ICONS = "hook_ios_icons";
     public static final String KEY_IOS_SYSTEM_ICON_MASK = "hook_ios_system_icon_mask";
@@ -110,7 +109,6 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
                 || KEY_ALLOW_USB.equals(key)) return true;
         return !KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
                 && !KEY_LAUNCHER_LONG_PRESS.equals(key)
-                && !KEY_ICON_LAUNCH_ANIMATION.equals(key)
                 && !KEY_BOOT_ANIMATION_NO_WAIT.equals(key)
                 && !KEY_AOSP_APP_DETAILS.equals(key)
                 && !KEY_UNLIMITED_NOTIFICATION_ICONS.equals(key)
@@ -140,7 +138,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
                 KEY_DISABLE_FORCED_FREEZE, KEY_DISABLE_PADMS_WATCHDOG, KEY_DISABLE_INSTALLER_AUTH, KEY_ALLOW_WIRELESS_DEBUGGING, KEY_BLOCK_APP_UNINSTALL,
                 KEY_ALLOW_ZYB_SYSTEM_API, KEY_DISABLE_SN_PACKAGE_FILTER,
                 KEY_BOOT_ANIMATION_NO_WAIT, KEY_AOSP_APP_DETAILS, KEY_BLOCK_TCP_LOGIN_FAIL, KEY_EXTERNAL_INSTALL, KEY_SHELL_INSTALL,
-                KEY_CLEAR_BLACKLIST, KEY_CAPTIVE_PORTAL, KEY_IOS_SYSTEM_ICON_MASK, KEY_ICON_LAUNCH_ANIMATION,
+                KEY_CLEAR_BLACKLIST, KEY_CAPTIVE_PORTAL, KEY_IOS_SYSTEM_ICON_MASK,
                 KEY_ALLOW_USB, KEY_LEGACY_POWER_MENU, KEY_UNLIMITED_NOTIFICATION_ICONS,
                 KEY_RECORD_INTERNAL_AUDIO, KEY_FIX_FREEFORM, KEY_RECENTS_TASK_MENU, KEY_NOTIFICATION_LONG_PRESS, KEY_NOTIFICATION_REPLY, KEY_KEEP_NAVIGATION, KEY_STATUS_BAR_DATE, KEY_AOSP_STATUS_ICONS, KEY_SYSTEMUI_MONET, KEY_IOS_ICONS, KEY_HIDE_SHORTCUT_BADGE, KEY_LAUNCHER_SHORTCUT_REMOVAL, KEY_LAUNCHER_LONG_PRESS, KEY_ALLOW_WALLPAPER, KEY_CLEAR_DETAIL_BLACK, KEY_DEV_OPTIONS, KEY_DEV_OPTIONS_MENU, KEY_KEEP_BACKGROUND, KEY_BLOCK_DEFAULT_BROWSER
         };

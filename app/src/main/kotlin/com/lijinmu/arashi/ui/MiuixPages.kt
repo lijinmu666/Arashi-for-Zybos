@@ -3081,7 +3081,6 @@ private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) 
     var showUnpublishedHooks by remember { mutableStateOf(false) }
     var disableSnPackageFilter by remember { mutableStateOf(false) }
     var allowZybSystemApi by remember { mutableStateOf(false) }
-    var iconLaunchAnimation by remember { mutableStateOf(false) }
     OverlayDialog(
         show = showUnpublishedHooks,
         title = "未公开使用的 Hook",
@@ -3098,11 +3097,6 @@ private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) 
                 checked = allowZybSystemApi,
                 onCheckedChange = { allowZybSystemApi = it },
             )
-            SwitchPreference(
-                title = "图标展开动画",
-                checked = iconLaunchAnimation,
-                onCheckedChange = { iconLaunchAnimation = it },
-            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton("取消", { showUnpublishedHooks = false }, Modifier.weight(1f))
                 TextButton(
@@ -3111,7 +3105,6 @@ private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) 
                         prefs.edit()
                             .putBoolean(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER, disableSnPackageFilter)
                             .putBoolean(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API, allowZybSystemApi)
-                            .putBoolean(HookConfig.KEY_ICON_LAUNCH_ANIMATION, iconLaunchAnimation)
                             .apply()
                         showUnpublishedHooks = false
                     },
@@ -3130,7 +3123,6 @@ private fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) 
                 lastVersionTapAt = 0L
                 disableSnPackageFilter = prefs.getBoolean(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER, false)
                 allowZybSystemApi = prefs.getBoolean(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API, false)
-                iconLaunchAnimation = prefs.getBoolean(HookConfig.KEY_ICON_LAUNCH_ANIMATION, false)
                 showUnpublishedHooks = true
             }
     })
