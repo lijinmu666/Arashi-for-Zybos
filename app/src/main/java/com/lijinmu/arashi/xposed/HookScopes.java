@@ -106,6 +106,7 @@ public final class HookScopes {
     private static boolean usesSystemServer(String key) {
         return !HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
                 && !HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key)
+                && !HookConfig.KEY_LAUNCHER_DRAWER.equals(key)
                 && !HookConfig.KEY_AOSP_APP_DETAILS.equals(key)
                 && !HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS.equals(key)
                 && !HookConfig.KEY_SYSTEMUI_MONET.equals(key)
@@ -125,7 +126,7 @@ public final class HookScopes {
     }
 
     private static String[] applicationScopes(String key) {
-        if (HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key)) {
+        if (HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key)) {
             return new String[] { "com.zuoyebang.iot.pad.launcher14" };
         }
         if (HookConfig.KEY_KEEP_NAVIGATION.equals(key)) {
@@ -196,7 +197,7 @@ public final class HookScopes {
         }
 
         public boolean isAvailable(String key) {
-            if (HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key)
+            if ((HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key))
                     && (android.os.Build.VERSION.SDK_INT != 34 || !BehaviorCompatibility.isLauncherLongPressSupported())) return false;
             if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             if (HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key) && !BehaviorCompatibility.isScreenRecordingSupported()) return false;
@@ -212,7 +213,7 @@ public final class HookScopes {
         }
 
         public String unavailableReason(String key) {
-            if (HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key)
+            if ((HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key))
                     && (android.os.Build.VERSION.SDK_INT != 34 || !BehaviorCompatibility.isLauncherLongPressSupported())) {
                 return "目前仅适配 Android 14 的 AIbangOS V9.1.2 桌面";
             }
