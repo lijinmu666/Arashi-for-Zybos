@@ -7,8 +7,40 @@ ROOT = Path(__file__).resolve().parents[1]
 sources = {
 'android/content/Context.java':'package android.content; public class Context {}',
 'android/content/ContextWrapper.java':'package android.content; public class ContextWrapper extends Context {public Context getBaseContext(){return this;}}',
-'android/app/Activity.java':'package android.app; public class Activity extends android.content.Context {}',
-'android/view/View.java':'package android.view; public class View {private android.content.Context c;public View(android.content.Context c){this.c=c;}public android.content.Context getContext(){return c;}public int getVisibility(){return 0;}public float getAlpha(){return 1;}public float getTranslationY(){return 0;}public int getWidth(){return 100;}public int getHeight(){return 100;}public Object getParent(){return null;}public boolean postDelayed(Runnable r,long delay){r.run();return true;}}',
+'android/app/Activity.java':'package android.app; public class Activity extends android.content.Context {public boolean allApps;}',
+'android/view/ViewTreeObserver.java':"""package android.view;
+import java.util.*;
+public class ViewTreeObserver {
+ public interface OnPreDrawListener {boolean onPreDraw();}
+ public List<OnPreDrawListener> listeners=new ArrayList<>();
+ public void addOnPreDrawListener(OnPreDrawListener l){listeners.add(l);}
+ public void draw(){for(var l:listeners)l.onPreDraw();}
+}""",
+'android/view/View.java':"""package android.view;
+public class View {
+ public static final int VISIBLE=0,INVISIBLE=4,GONE=8;
+ private android.content.Context context;
+ private int visibility=GONE;
+ private float alpha=0,translation=300;
+ private ViewTreeObserver observer=new ViewTreeObserver();
+ public View(android.content.Context c){context=c;}
+ public android.content.Context getContext(){return context;}
+ public int getVisibility(){return visibility;}
+ public void setVisibility(int v){visibility=v;}
+ public float getAlpha(){return alpha;}
+ public void setAlpha(float a){alpha=a;}
+ public float getTranslationY(){return translation;}
+ public void setTranslationY(float y){translation=y;}
+ public int getWidth(){return visibility==GONE?0:100;}
+ public int getHeight(){return visibility==GONE?0:200;}
+ public Object getParent(){return null;}
+ public boolean postDelayed(Runnable r,long delay){r.run();return true;}
+ public boolean post(Runnable r){r.run();return true;}
+ public ViewTreeObserver getViewTreeObserver(){return observer;}
+ public void requestLayout(){}
+}""",
+'com/android/launcher3/Workspace.java':"""package com.android.launcher3;
+public class Workspace {public boolean switching;public boolean isSwitchingState(){return switching;}}""",
 'android/os/Build.java':'package android.os; public class Build {public static class VERSION {public static int SDK_INT=34;}}',
 'android/util/Log.java':'package android.util;public class Log {public static int i(String t,String m){return 0;}public static int w(String t,String m,Throwable e){throw new AssertionError(m,e);}}',
 'com/lijinmu/arashi/xposed/BehaviorCompatibility.java':'package com.lijinmu.arashi.xposed;public class BehaviorCompatibility {public static boolean isLauncherLongPressSupported(){return true;}}',
@@ -30,13 +62,18 @@ public DragLayer(android.content.Context a,Object... c){super(a);mControllers=c;
 public void recreateControllers(){}
 }""",
 'com/android/launcher3/allapps/ActivityAllAppsContainerView.java':"""package com.android.launcher3.allapps;
-public class ActivityAllAppsContainerView {public String getDescription(){return "All applications";}}
+public class ActivityAllAppsContainerView extends android.view.View {
+ public ActivityAllAppsContainerView(android.content.Context c){super(c);}
+ public String getDescription(){return "All applications";}
+ public boolean isInAllApps(){return ((android.app.Activity)getContext()).allApps;}
+}
 """,
 'com/lijinmu/arashi/xposed/hooks/CheckDrawer.java':"""package com.lijinmu.arashi.xposed.hooks;
 import java.lang.reflect.*;import com.lijinmu.arashi.xposed.*;import io.github.libxposed.api.*;
 import com.android.launcher3.dragndrop.*;import com.android.launcher3.allapps.*;
 public class CheckDrawer {
-public static class Desktop extends android.app.Activity {private ActivityAllAppsContainerView renamed=new ActivityAllAppsContainerView();}
+public static class Desktop extends android.app.Activity {private ActivityAllAppsContainerView renamed=new ActivityAllAppsContainerView(this);
+ private com.android.launcher3.Workspace workspace=new com.android.launcher3.Workspace();}
 public static class State {
  private static final State q7=new State(), b2=new Apps(), w8=new State();
  public String localized(Desktop a){return this==q7?"Home":"Overview";}
@@ -76,6 +113,20 @@ public static void main(String[] args)throws Throwable{
  Method other=Horizontal.class.getMethod("obfuscated",State.class,boolean.class);
  ConfigManager.enabled=false;check(call(m,select,vertical,State.q7,true)==State.q7);
  ConfigManager.enabled=true;
+ var drawer=desktop.renamed;
+ check(drawer.getVisibility()==android.view.View.GONE&&drawer.getWidth()==0);
+ desktop.workspace.switching=true;
+ desktop.allApps=true;
+ layer.getViewTreeObserver().draw();
+ check(drawer.getVisibility()==android.view.View.INVISIBLE&&drawer.getWidth()>0);
+ check(drawer.getAlpha()==0f&&drawer.getTranslationY()==300f);
+ desktop.workspace.switching=false;
+ layer.getViewTreeObserver().draw();
+ check(drawer.getVisibility()==android.view.View.VISIBLE);
+ check(drawer.getAlpha()==1f&&drawer.getTranslationY()==0f);
+ desktop.allApps=false;
+ layer.getViewTreeObserver().draw();
+ check(drawer.getVisibility()==android.view.View.INVISIBLE);
  check(call(m,select,vertical,State.q7,true)==State.b2);
  check(call(m,select,vertical,State.q7,false)==State.q7);
  check(call(m,select,vertical,State.b2,false)==State.q7);
@@ -85,8 +136,11 @@ public static void main(String[] args)throws Throwable{
  check(call(m,locked,disabledNavbar,State.q7,true)==State.q7);
  check(call(m,select,new Vertical(),State.q7,true)==State.q7);
  int count=m.callbacks.size();call(m,create,layer);check(m.callbacks.size()==count);
+ check(layer.getViewTreeObserver().listeners.size()==1);
  ConfigManager.enabled=false;check(call(m,select,vertical,State.q7,true)==State.q7);
- System.out.println("Native drawer state discovery, upward route, return, disabled fallback and unrelated gestures passed");
+ layer.getViewTreeObserver().draw();
+ check(drawer.getVisibility()==android.view.View.GONE);
+ System.out.println("Native drawer routes, layout measurement, transition boundaries, return and disabled restoration passed");
 }
 }"""
 }

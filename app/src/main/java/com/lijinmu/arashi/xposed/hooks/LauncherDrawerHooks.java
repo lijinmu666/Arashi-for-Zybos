@@ -6,6 +6,7 @@ import android.content.ContextWrapper;
 import android.os.Build;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewTreeObserver;
 
 import com.lijinmu.arashi.xposed.BehaviorCompatibility;
 import com.lijinmu.arashi.xposed.ConfigManager;
@@ -17,6 +18,7 @@ import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Set;
@@ -36,6 +38,7 @@ public final class LauncherDrawerHooks {
             Method recreate = layer.getDeclaredMethod("recreateControllers");
             Map<Method, Map<Object, WeakReference<Activity>>> registered = new HashMap<>();
             Map<Class<?>, States> states = new HashMap<>();
+            Set<View> attached = Collections.newSetFromMap(new WeakHashMap<>());
             module.hook(recreate).intercept(chain -> {
                 Object result = chain.proceed();
                 try {
@@ -47,6 +50,7 @@ public final class LauncherDrawerHooks {
                     }
                     if (!(context instanceof Activity)) return result;
                     Activity activity = (Activity) context;
+                    attachDrawerLayout((View) chain.getThisObject(), activity, drawer, loader, attached);
                     Object[] controllers = (Object[]) Reflect.getObjectField(chain.getThisObject(), "mControllers");
                     if (controllers == null) return result;
                     for (Object controller : controllers) {
@@ -100,7 +104,9 @@ public final class LauncherDrawerHooks {
                                                     || gesture.proceed(new Object[] { resolved.allApps, false }) != resolved.home) {
                                                 return nativeTarget;
                                             }
-                                            Log.i(TAG, "Routing HOME to ALL_APPS");
+                                            if (routes.add("routing-home-to-all-apps")) {
+                                                Log.i(TAG, "Routing HOME to ALL_APPS");
+                                            }
                                             return resolved.allApps;
                                         } catch (ReflectiveOperationException | RuntimeException error) {
                                             Log.w(TAG, "Unable to resolve native drawer states", error);
@@ -130,6 +136,79 @@ public final class LauncherDrawerHooks {
         } catch (ReflectiveOperationException | RuntimeException error) {
             Log.w(TAG, "Drawer hook unavailable", error);
         }
+    }
+
+    private static void attachDrawerLayout(View layer, Activity activity, Class<?> drawerType,
+            ClassLoader loader, Set<View> attached) {
+        // Run after onCreate has finished binding the drawer and workspace fields.
+        layer.post(() -> {
+            try {
+                View drawer = (View) viewField(activity, drawerType);
+                if (attached.contains(drawer)) return;
+                Class<?> workspaceType = loader.loadClass("com.android.launcher3.Workspace");
+                Object workspace = viewField(activity, workspaceType);
+                Method switching = workspaceType.getMethod("isSwitchingState");
+                Method inAllApps = drawerType.getMethod("isInAllApps");
+                int originalVisibility = drawer.getVisibility();
+                boolean[] managed = { false };
+                boolean[] shown = { false };
+                ViewTreeObserver.OnPreDrawListener listener = () -> {
+                    try {
+                        boolean enabled = ConfigManager.isEnabledCached(HookConfig.KEY_LAUNCHER_DRAWER);
+                        if (!enabled) {
+                            if (managed[0]) drawer.setVisibility(originalVisibility);
+                            managed[0] = false;
+                            shown[0] = false;
+                            return true;
+                        }
+                        managed[0] = true;
+                        // GONE prevents the native list from ever being measured.
+                        // INVISIBLE keeps it laid out while HOME is being displayed.
+                        if (drawer.getVisibility() == View.GONE) drawer.setVisibility(View.INVISIBLE);
+                        if (Boolean.TRUE.equals(switching.invoke(workspace))) return true;
+                        boolean open = Boolean.TRUE.equals(inAllApps.invoke(drawer));
+                        if (open) {
+                            if (!shown[0] || drawer.getVisibility() != View.VISIBLE
+                                    || drawer.getAlpha() != 1f || drawer.getTranslationY() != 0f) {
+                                drawer.setVisibility(View.VISIBLE);
+                                drawer.setAlpha(1f);
+                                drawer.setTranslationY(0f);
+                                drawer.requestLayout();
+                                Log.i(TAG, "ALL_APPS layout restored");
+                            }
+                            shown[0] = true;
+                        } else if (shown[0]) {
+                            drawer.setVisibility(View.INVISIBLE);
+                            shown[0] = false;
+                        }
+                    } catch (ReflectiveOperationException | RuntimeException error) {
+                        Log.w(TAG, "Unable to restore drawer layout", error);
+                    }
+                    return true;
+                };
+                layer.getViewTreeObserver().addOnPreDrawListener(listener);
+                attached.add(drawer);
+                Log.i(TAG, "Drawer layout listener installed");
+            } catch (ReflectiveOperationException | RuntimeException error) {
+                Log.w(TAG, "Drawer layout listener unavailable", error);
+            }
+        });
+    }
+
+    private static Object viewField(Object owner, Class<?> viewType) throws ReflectiveOperationException {
+        Object found = null;
+        for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (Modifier.isStatic(field.getModifiers()) || !viewType.isAssignableFrom(field.getType())) continue;
+                field.setAccessible(true);
+                Object value = field.get(owner);
+                if (value == null) continue;
+                if (found != null && found != value) throw new NoSuchFieldException("Ambiguous " + viewType.getName());
+                found = value;
+            }
+        }
+        if (found == null) throw new NoSuchFieldException(viewType.getName());
+        return found;
     }
 
     private static String stateName(Object state) {
