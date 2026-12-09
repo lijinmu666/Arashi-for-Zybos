@@ -118,6 +118,7 @@ public final class HookScopes {
                 && !HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key)
                 && !HookConfig.KEY_STATUS_BAR_DATE.equals(key)
                 && !HookConfig.KEY_IOS_ICONS.equals(key)
+                && !HookConfig.KEY_HIDE_SHORTCUT_BADGE.equals(key)
                 && !HookConfig.KEY_EXTERNAL_INSTALL.equals(key)
                 && !HookConfig.KEY_CAPTIVE_PORTAL.equals(key)
                 && !HookConfig.KEY_DEV_OPTIONS.equals(key)
@@ -153,7 +154,8 @@ public final class HookScopes {
         if (HookConfig.KEY_RECENTS_TASK_MENU.equals(key)
                 || HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
                 || HookConfig.KEY_ALLOW_WALLPAPER.equals(key)
-                || HookConfig.KEY_IOS_ICONS.equals(key)) {
+                || HookConfig.KEY_IOS_ICONS.equals(key)
+                || HookConfig.KEY_HIDE_SHORTCUT_BADGE.equals(key)) {
             return new String[] { "com.zuoyebang.iot.pad.launcher14", "com.android.launcher3" };
         }
         if (HookConfig.KEY_NOTIFICATION_LONG_PRESS.equals(key)

@@ -1233,6 +1233,7 @@ private fun HookPage(
             HookItem("解除通知图标数量限制", "取消普通状态栏通知图标的固定数量上限，按可用宽度显示", HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS),
             HookItem("接管桌面图标形状", "由 Arashi 决定系统图标遮罩，同时影响设置等界面。开启后优先于 iOS 图标样式，需要 Android 14 及更新版本", HookConfig.KEY_ICON_SHAPE_TAKEOVER),
             HookItem("iOS 桌面图标样式", "统一桌面、快捷方式、最近任务及卸载界面的图标样式", HookConfig.KEY_IOS_ICONS),
+            HookItem("去除应用快捷方式角标", "隐藏桌面快捷方式右下角的来源应用图标", HookConfig.KEY_HIDE_SHORTCUT_BADGE),
             HookItem("iOS 样式图标遮罩", "修改系统全局自适应图标遮罩，需要 Android 14 及更新版本", HookConfig.KEY_IOS_SYSTEM_ICON_MASK),
             HookItem("状态栏显示日期", "仿 iPadOS 在状态栏左侧时间后显示月日与星期，如 16:40  10月17日周六", HookConfig.KEY_STATUS_BAR_DATE),
         ),
