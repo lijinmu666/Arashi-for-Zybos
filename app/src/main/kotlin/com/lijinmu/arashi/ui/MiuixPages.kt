@@ -3360,7 +3360,7 @@ private fun ZybosEnvPage(a: ComponentActivity, back: () -> Unit = a::finish) = P
 
 
 
-private enum class ConsoleSection { Display, Status, Apps }
+private enum class ConsoleSection { Display, Status, Apps, Pages, Packages }
 
 @Composable
 private fun ConsoleRow(title: String, actions: @Composable RowScope.() -> Unit) {
@@ -3395,6 +3395,10 @@ private fun ZybosConsolePage(a: ComponentActivity) {
     var resultSection by rememberSaveable { mutableStateOf<ConsoleSection?>(null) }
     var showApps by remember { mutableStateOf(false) }
     var selected by rememberSaveable { mutableStateOf("") }
+    var pagePackage by rememberSaveable { mutableStateOf("") }
+    var pageClass by rememberSaveable { mutableStateOf("") }
+    var apkPath by rememberSaveable { mutableStateOf("") }
+    var packageName by rememberSaveable { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(AppPickerFilter.USER) }
     val apps = rememberAppPickerData(a) {
@@ -3412,6 +3416,8 @@ private fun ZybosConsolePage(a: ComponentActivity) {
         transaction: Int,
         arguments: String = "",
         booleanResult: Boolean = false,
+        submittedResult: Boolean = false,
+        argumentsProvider: (() -> String)? = null,
     ) {
         if (running) return
         resultSection = section
@@ -3419,12 +3425,14 @@ private fun ZybosConsolePage(a: ComponentActivity) {
         running = true
         scope.launch {
             val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching { com.lijinmu.arashi.tools.ZybosConsole.call(transaction, arguments) }
+                runCatching { com.lijinmu.arashi.tools.ZybosConsole.call(transaction, argumentsProvider?.invoke() ?: arguments) }
             }
             output = result.fold(
                 onSuccess = { raw ->
                     val value = Regex("Parcel\\(\\s*00000000\\s+([0-9a-fA-F]{8})").find(raw)?.groupValues?.get(1)
-                    if (booleanResult && value != null) {
+                    if (submittedResult) {
+                        "$title\n请求已提交，请检查应用的实际状态。\n$raw"
+                    } else if (booleanResult && value != null) {
                         "$title\n结果为 " + if (value == "00000000") "否" else "是"
                     } else "$title\n$raw"
                 },
@@ -3520,6 +3528,84 @@ private fun ZybosConsolePage(a: ComponentActivity) {
         }
     }
 
+    val pageControl: @Composable () -> Unit = {
+        Group("页面管控") {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextField(
+                    value = pagePackage, onValueChange = { pagePackage = it },
+                    modifier = Modifier.fillMaxWidth(), label = "应用包名",
+                    singleLine = true, enabled = !running,
+                )
+                TextField(
+                    value = pageClass, onValueChange = { pageClass = it },
+                    modifier = Modifier.fillMaxWidth(), label = "Activity 类名（完整类名或 .开头）",
+                    singleLine = true, enabled = !running,
+                )
+                Text(
+                    "使用系统的页面禁止列表，按类名包含匹配。覆盖后仅保留输入的页面；清空会移除全部条目。系统重启或策略更新后可能重置。",
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.footnote1,
+                )
+                TextButton("查询页面是否被禁止", {
+                    val pkg = pagePackage.trim()
+                    val cls = pageClass.trim()
+                    execute(ConsoleSection.Pages, "查询页面 $cls", 2, booleanResult = true,
+                        argumentsProvider = { com.lijinmu.arashi.tools.ZybosConsole.classArgument(pkg, cls) })
+                }, Modifier.fillMaxWidth(), enabled = !running && pagePackage.isNotBlank() && pageClass.isNotBlank())
+                TextButton("用此页面覆盖禁止列表", {
+                    val pkg = pagePackage.trim()
+                    val cls = pageClass.trim()
+                    execute(ConsoleSection.Pages, "禁止页面 $cls", 5,
+                        argumentsProvider = { "i32 1 " + com.lijinmu.arashi.tools.ZybosConsole.classArgument(pkg, cls) })
+                }, Modifier.fillMaxWidth(), enabled = !running && pagePackage.isNotBlank() && pageClass.isNotBlank())
+                TextButton("清空页面禁止列表", {
+                    execute(ConsoleSection.Pages, "清空页面禁止列表", 5, "i32 0")
+                }, Modifier.fillMaxWidth(), enabled = !running)
+                if (resultSection == ConsoleSection.Pages) ConsoleResult(running, output)
+            }
+        }
+    }
+
+    val packageControl: @Composable () -> Unit = {
+        Group("静默装卸") {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextField(
+                    value = apkPath, onValueChange = { apkPath = it },
+                    modifier = Modifier.fillMaxWidth(), label = "APK 绝对路径",
+                    singleLine = true, enabled = !running,
+                )
+                TextField(
+                    value = packageName, onValueChange = { packageName = it },
+                    modifier = Modifier.fillMaxWidth(), label = "应用包名（卸载必填，安装选填）",
+                    singleLine = true, enabled = !running,
+                )
+                Text(
+                    "路径需能被系统服务读取，建议使用 /data/media/0/…；/sdcard/… 可能不可用。卸载会删除所有用户的应用及数据。装卸结果以实际应用状态为准。",
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.footnote1,
+                )
+                TextButton("静默安装", {
+                    val path = apkPath.trim()
+                    val pkg = packageName.trim()
+                    execute(ConsoleSection.Packages, "静默安装 $path", 25, submittedResult = true,
+                        argumentsProvider = { com.lijinmu.arashi.tools.ZybosConsole.installArguments(path, pkg) })
+                }, Modifier.fillMaxWidth(), enabled = !running && apkPath.isNotBlank())
+                TextButton("静默卸载", {
+                    val pkg = packageName.trim()
+                    execute(ConsoleSection.Packages, "静默卸载 $pkg", 24, submittedResult = true,
+                        argumentsProvider = { com.lijinmu.arashi.tools.ZybosConsole.uninstallArguments(pkg) })
+                }, Modifier.fillMaxWidth(), enabled = !running && packageName.isNotBlank())
+                if (resultSection == ConsoleSection.Packages) ConsoleResult(running, output)
+            }
+        }
+    }
+
     Page(a, "控制台") {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             BoxWithConstraints(Modifier.widthIn(max = 1000.dp).fillMaxWidth()) {
@@ -3540,12 +3626,21 @@ private fun ZybosConsolePage(a: ComponentActivity) {
                                 display()
                                 status()
                             }
-                            Column(Modifier.weight(1f)) { appControl() }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                appControl()
+                                pageControl()
+                                packageControl()
+                            }
                         }
                     } else {
                         display()
                         status()
                         appControl()
+                        pageControl()
+                        packageControl()
                     }
                 }
             }

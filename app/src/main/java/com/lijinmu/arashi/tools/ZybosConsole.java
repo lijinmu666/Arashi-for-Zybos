@@ -28,4 +28,32 @@ public final class ZybosConsole {
         }
         return "s16 '" + packageName + "'";
     }
+
+    public static String classArgument(String packageName, String className) {
+        packageArgument(packageName);
+        String expanded = className.startsWith(".") ? packageName + className : className;
+        if (!expanded.matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+")) {
+            throw new IllegalArgumentException("请输入完整 Activity 类名，或以 . 开头的相对类名");
+        }
+        return stringArgument(expanded);
+    }
+
+    public static String installArguments(String path, String packageName) {
+        if (!path.startsWith("/") || path.endsWith("/") || path.indexOf('\0') >= 0
+                || path.indexOf('\n') >= 0 || path.indexOf('\r') >= 0) {
+            throw new IllegalArgumentException("请输入 APK 文件的绝对路径");
+        }
+        String target = packageName.isEmpty() ? stringArgument("") : packageArgument(packageName);
+        // 9.1.2: silentInstallApk(path, changePath=false, installPackageName).
+        return stringArgument(path) + " i32 0 " + target;
+    }
+
+    public static String uninstallArguments(String packageName) {
+        // keepData=false: remove app data as well (vendor adds DELETE_ALL_USERS).
+        return packageArgument(packageName) + " i32 0";
+    }
+
+    private static String stringArgument(String value) {
+        return "s16 '" + value.replace("'", "'\"'\"'") + "'";
+    }
 }

@@ -28,6 +28,8 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      - name: 验证控制台页面和静默装卸参数
+        run: python3 tests/check_zybos_console.py
       - name: 验证原厂应用抽屉手势与状态解析
         run: python3 tests/check_launcher_drawer.py
       - name: 验证快捷方式角标隐藏与绘制状态恢复
