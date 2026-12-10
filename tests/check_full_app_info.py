@@ -20,10 +20,51 @@ for version in (12,14):
     fixture = json.loads((ROOT/f'tests/fixtures/app_info_{version}.json').read_text())
     stubs = dict(BASE)
     stubs.pop('Check.java')
+    stubs['android/app/Activity.java'] = '''package android.app;public class Activity extends android.content.Context {
+      public boolean hasActionBar;public Object getActionBar(){return hasActionBar?this:null;}
+      public boolean isFinishing(){return false;}public android.view.MenuInflater getMenuInflater(){return new android.view.MenuInflater();}
+    }'''
+    stubs['android/view/MenuInflater.java'] = 'package android.view;public class MenuInflater {}'
+    stubs['android/view/MenuItem.java'] = '''package android.view;public class MenuItem {
+      public final int id;public boolean visible=true,enabled=true;MenuItem(int i){id=i;}
+      public boolean isVisible(){return visible;}public boolean isEnabled(){return enabled;}
+    }'''
+    stubs['android/view/Menu.java'] = '''package android.view;public class Menu {
+      public final java.util.List<MenuItem> items=new java.util.ArrayList<>();
+      public void add(int id){items.add(new MenuItem(id));}
+      public boolean hasVisibleItems(){return items.stream().anyMatch(MenuItem::isVisible);}
+    }'''
+    stubs['android/view/View.java'] = stubs['android/view/View.java'].replace('public static java.util', '''
+      public static final int VISIBLE=0,GONE=8;
+      public int visibility=VISIBLE;public Object tag;
+      public void setVisibility(int value){visibility=value;}public void setTag(Object value){tag=value;}
+      public View findViewById(int id){return id==123?this:null;}
+      public void onWindowFocusChanged(boolean focused){}
+      public static java.util''', 1)
+    stubs['android/widget/RelativeLayout.java'] = '''package android.widget;import android.view.View;
+      public class RelativeLayout extends View {
+        public final java.util.List<View> children=new java.util.ArrayList<>();
+        public android.content.Context getContext(){return new android.content.Context();}
+        @SuppressWarnings("unchecked") public <T extends View> T findViewWithTag(Object tag){
+          return (T)children.stream().filter(v->tag.equals(v.tag)).findFirst().orElse(null);}
+        public void addView(View v,LayoutParams p){children.add(v);}
+        public static class LayoutParams {public static final int WRAP_CONTENT=-2,MATCH_PARENT=-1;
+          public LayoutParams(int w,int h){}public void addRule(int rule){}}
+        public static final int ALIGN_PARENT_END=21;
+      }
+    '''
+    stubs['android/widget/Toolbar.java'] = '''package android.widget;import android.view.*;
+      public class Toolbar extends View {
+        private final Menu menu=new Menu();public java.util.function.Predicate<MenuItem> click;
+        public Toolbar(android.content.Context c){}public Menu getMenu(){return menu;}
+        public void setContentInsetsRelative(int a,int b){}
+        public void setOnMenuItemClickListener(java.util.function.Predicate<MenuItem> listener){click=listener;}
+      }
+    '''
     stubs['android/util/AttributeSet.java'] = 'package android.util;public interface AttributeSet {}'
     stubs['android/content/pm/PackageInfo.java'] = '''package android.content.pm;public class PackageInfo {
       public String packageName="target.app",versionName="1";public ApplicationInfo applicationInfo=new ApplicationInfo();}'''
-    identifiers = ''.join(f'case "{k}"-> {v};' for k,v in fixture['resources'].items())
+    identifiers = 'case "id/title_container"->123;' + ''.join(f'case "{k}"-> {v};' for k,v in fixture['resources'].items())
     stubs['android/content/res/Resources.java'] = f'''package android.content.res;public class Resources {{
       public int getIdentifier(String n,String t,String p){{return switch(t+"/"+n){{{identifiers}default->0;}};}}
       public android.util.DisplayMetrics getDisplayMetrics(){{return new android.util.DisplayMetrics();}}}}'''
@@ -75,6 +116,14 @@ for version in (12,14):
       public android.content.pm.PackageInfo mPackageInfo=new android.content.pm.PackageInfo();public Object entry=new Object();
       public List<Object> mCallbacks=new ArrayList<>(List.of("original"));
       public androidx.preference.PreferenceScreen screen;public android.content.Context context=new android.content.Context();
+      public android.app.Activity activity=new android.app.Activity();
+      public android.widget.RelativeLayout title=new android.widget.RelativeLayout();
+      public boolean menuVisible,menuEnabled=true;public int menuSelection,menuCreates;
+      public android.app.Activity getActivity(){{return activity;}}public android.view.View getView(){{return title;}}
+      public void onResume(){{}}public void onActivityResult(int request,int result,android.content.Intent data){{}}
+      public void onCreateOptionsMenu(android.view.Menu m,android.view.MenuInflater i){{menuCreates++;m.add(2);}}
+      public void onPrepareOptionsMenu(android.view.Menu m){{m.items.get(0).visible=menuVisible;m.items.get(0).enabled=menuEnabled;}}
+      public boolean onOptionsItemSelected(android.view.MenuItem item){{menuSelection=item.id;return true;}}
       public AppInfoDashboardFragment(){{mPackageInfo.applicationInfo.uid=1012345;}}
       public Object getAppEntry(){{return entry;}}public android.content.Context getContext(){{return context;}}
       public com.android.settingslib.core.lifecycle.Lifecycle getSettingsLifecycle(){{return new com.android.settingslib.core.lifecycle.Lifecycle();}}
@@ -107,11 +156,23 @@ for version in (12,14):
           AppInfoPageHooks.hookSettings(Host.module,Check.class.getClassLoader());
           var create=AppInfoDashboardFragment.class.getMethod("createPreferenceControllers",android.content.Context.class);
           var inflate=AppInfoDashboardFragment.class.getMethod("onCreatePreferences",android.os.Bundle.class,String.class);
+          var resume=AppInfoDashboardFragment.class.getMethod("onResume");
           var off=new AppInfoDashboardFragment();ConfigManager.enabled=false;
           check(((List<?>)Host.invoke(create,off,off.context)).size()==1&&Host.xml(off)==99);
+          Host.invoke(resume,off);check(off.title.children.isEmpty());
           var page=new AppInfoDashboardFragment();ConfigManager.enabled=true;
           var controllers=(List<?>)Host.invoke(create,page,page.context);
           check(controllers.size()>25&&Host.xml(page)!=99&&NativeController.uid==1012345);
+          page.activity.hasActionBar=true;Host.invoke(resume,page);check(page.title.children.isEmpty());
+          page.activity.hasActionBar=false;Host.invoke(resume,page);
+          var toolbar=(android.widget.Toolbar)page.title.children.get(0);
+          check(toolbar.visibility==android.view.View.GONE);
+          page.menuVisible=true;page.menuEnabled=false;Host.invoke(resume,page);
+          var item=toolbar.getMenu().items.get(0);
+          check(toolbar.visibility==android.view.View.VISIBLE&&page.menuCreates==1&&page.title.children.size()==1);
+          check(!toolbar.click.test(item)&&page.menuSelection==0);
+          page.menuEnabled=true;check(toolbar.click.test(item)&&page.menuSelection==2);
+          page.menuVisible=false;toolbar.onWindowFocusChanged(true);check(toolbar.visibility==android.view.View.GONE);
           var metadata=com.android.settings.core.PreferenceControllerListHelper.class.getMethod("getPreferenceControllersFromXml",android.content.Context.class,int.class);
           check(((List<?>)Host.invoke(metadata,null,page.context,Host.xml(page))).isEmpty());
           check(((List<?>)Host.invoke(metadata,null,page.context,99)).size()==1);

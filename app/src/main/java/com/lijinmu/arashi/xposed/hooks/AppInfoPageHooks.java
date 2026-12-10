@@ -1,9 +1,17 @@
 package com.lijinmu.arashi.xposed.hooks;
 
+import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.Menu;
+import android.view.MenuInflater;
+import android.view.MenuItem;
+import android.view.View;
+import android.widget.RelativeLayout;
+import android.widget.Toolbar;
 import com.lijinmu.arashi.xposed.ConfigManager;
 import com.lijinmu.arashi.xposed.HookConfig;
 import com.lijinmu.arashi.xposed.Reflect;
@@ -24,6 +32,7 @@ import java.util.WeakHashMap;
 public final class AppInfoPageHooks {
     private static final String TAG = "[Arashi-AppInfoPage]";
     private static final String PREFIX = "com.android.settings.applications.appinfo.";
+    private static final String MENU_TAG = "arashi_app_info_overflow";
     private static final Map<Object, Plan> PAGES = Collections.synchronizedMap(new WeakHashMap<>());
     private static final ThreadLocal<Plan> INFLATING = new ThreadLocal<>();
     private AppInfoPageHooks() {}
@@ -103,7 +112,96 @@ public final class AppInfoPageHooks {
                     module.deoptimize(method);
                 }
             }
+            hookOverflowMenu(module, page);
         } catch (Throwable error) { Log.w(TAG, "Full app-info restoration unavailable", error); }
+    }
+
+    private static void hookOverflowMenu(XposedModule module, Class<?> page) {
+        Method create = Reflect.findMethodExact(page, "onCreateOptionsMenu", Menu.class, MenuInflater.class);
+        Method prepare = Reflect.findMethodExact(page, "onPrepareOptionsMenu", Menu.class);
+        Method select = Reflect.findMethodExact(page, "onOptionsItemSelected", MenuItem.class);
+        if (create == null || prepare == null || select == null || create.getDeclaringClass() != page
+                || prepare.getDeclaringClass() != page || select.getDeclaringClass() != page) return;
+
+        Method resume = Reflect.findMethodExact(page, "onResume");
+        Method activityResult = Reflect.findMethodExact(page, "onActivityResult", int.class, int.class, Intent.class);
+        for (Method trigger : new Method[] {resume, activityResult}) {
+            if (trigger == null || trigger.getDeclaringClass() != page) continue;
+            module.hook(trigger).intercept(chain -> {
+                Object result = chain.proceed();
+                Object fragment = chain.getThisObject();
+                Plan plan = PAGES.get(fragment);
+                if (plan == null) return result;
+                try {
+                    Object host = call(fragment, "getActivity");
+                    Object root = call(fragment, "getView");
+                    if (!(host instanceof Activity) || !(root instanceof View)) return result;
+                    Activity activity = (Activity) host;
+                    // Standard Settings hosts already dispatch and display the fragment menu.
+                    if (activity.getActionBar() != null || activity.isFinishing()) return result;
+                    int titleId = resource(plan.context, plan.loader, "id", "title_container");
+                    View title = titleId != 0 ? ((View) root).findViewById(titleId) : null;
+                    if (!(title instanceof RelativeLayout)) return result;
+                    RelativeLayout header = (RelativeLayout) title;
+                    AppInfoOverflow menu = header.findViewWithTag(MENU_TAG);
+                    if (menu == null) {
+                        menu = new AppInfoOverflow(header.getContext(), fragment, activity, create, prepare, select);
+                        RelativeLayout.LayoutParams params = new RelativeLayout.LayoutParams(
+                                RelativeLayout.LayoutParams.WRAP_CONTENT, RelativeLayout.LayoutParams.MATCH_PARENT);
+                        params.addRule(RelativeLayout.ALIGN_PARENT_END);
+                        header.addView(menu, params);
+                    }
+                    menu.refresh();
+                } catch (Exception error) {
+                    Log.w(TAG, "App-info overflow unavailable", error);
+                }
+                return result;
+            });
+        }
+    }
+
+    private static final class AppInfoOverflow extends Toolbar {
+        private final Object fragment;
+        private final Method prepare;
+
+        AppInfoOverflow(Context context, Object fragment, Activity activity, Method create, Method prepare,
+                Method select) throws Exception {
+            super(context);
+            this.fragment = fragment;
+            this.prepare = prepare;
+            setTag(MENU_TAG);
+            setContentInsetsRelative(0, 0);
+            create.invoke(fragment, getMenu(), activity.getMenuInflater());
+            setOnMenuItemClickListener(item -> {
+                refresh();
+                if (!item.isVisible() || !item.isEnabled()) return false;
+                try {
+                    return Boolean.TRUE.equals(select.invoke(fragment, item));
+                } catch (Exception error) {
+                    Log.w(TAG, "App-info menu action unavailable", error);
+                    return false;
+                }
+            });
+        }
+
+        @Override
+        public void onWindowFocusChanged(boolean hasWindowFocus) {
+            super.onWindowFocusChanged(hasWindowFocus);
+            if (hasWindowFocus) refresh();
+        }
+
+        void refresh() {
+            try {
+                if (PAGES.containsKey(fragment) && ConfigManager.isEnabled(HookConfig.KEY_AOSP_APP_DETAILS)) {
+                    prepare.invoke(fragment, getMenu());
+                    setVisibility(getMenu().hasVisibleItems() ? View.VISIBLE : View.GONE);
+                    return;
+                }
+            } catch (Exception error) {
+                Log.w(TAG, "Could not prepare app-info overflow", error);
+            }
+            setVisibility(View.GONE);
+        }
     }
 
     // Original AOSP row keys and controllers. Empty parent denotes a top-level row.
