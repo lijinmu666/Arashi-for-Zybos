@@ -169,6 +169,7 @@ public final class AppInfoPageHooks {
             super(context);
             this.fragment = fragment;
             this.prepare = prepare;
+            setVisibility(View.GONE);
             setTag(MENU_TAG);
             setContentInsetsRelative(0, 0);
             create.invoke(fragment, getMenu(), activity.getMenuInflater());

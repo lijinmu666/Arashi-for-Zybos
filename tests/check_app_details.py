@@ -23,10 +23,17 @@ stubs.update({
 'android/content/pm/PackageInfo.java': 'package android.content.pm;public class PackageInfo {public String versionName="1.0";}',
 'android/graphics/drawable/Drawable.java': 'package android.graphics.drawable;public class Drawable {}',
 'android/view/View.java': '''package android.view;public class View {
- public static java.util.List<Runnable> queue=new java.util.ArrayList<>();public boolean accept=true;
- public boolean post(Runnable r){if(!accept)return false;queue.add(r);return true;}
- public static void drain(){var copy=new java.util.ArrayList<>(queue);queue.clear();for(var r:copy)r.run();}
+ public final ViewTreeObserver observer=new ViewTreeObserver();
+ public ViewTreeObserver getViewTreeObserver(){return observer;}public void invalidate(){}
  public interface OnClickListener {void onClick(View v);}}''',
+'android/view/ViewTreeObserver.java': '''package android.view; public class ViewTreeObserver {
+ public final java.util.List<OnPreDrawListener> listeners=new java.util.ArrayList<>();
+ public void addOnPreDrawListener(OnPreDrawListener listener){listeners.add(listener);}
+ public void removeOnPreDrawListener(OnPreDrawListener listener){listeners.remove(listener);}
+ public boolean isAlive(){return true;}
+ public boolean draw(){boolean draw=true;for(var l:java.util.List.copyOf(listeners))draw &= l.onPreDraw();return draw;}
+ public interface OnPreDrawListener {boolean onPreDraw();}
+}''',
 'android/view/Gravity.java': 'package android.view;public class Gravity {public static int CENTER_HORIZONTAL=1,CENTER=2;}',
 'android/widget/LinearLayout.java': 'package android.widget;public class LinearLayout extends android.view.View {public static int VERTICAL=1;public LinearLayout(android.content.Context c){}public void setOrientation(int v){}public void setGravity(int v){}public void setPadding(int a,int b,int c,int d){}public void addView(android.view.View v){}public void addView(android.view.View v,LayoutParams p){}public static class LayoutParams {public LayoutParams(int a,int b){}}}',
 'android/widget/ImageView.java': 'package android.widget;public class ImageView extends android.view.View {public ImageView(android.content.Context c){}public void setImageDrawable(android.graphics.drawable.Drawable d){}}',
@@ -162,16 +169,19 @@ public class Check {
   late.view=new View();lateController.mFragment=late;lateController.nextHeader=lateHeader;
   call(AppButtonsPreferenceController.class.getMethod("initButtonPreference"),lateController,new Object[]{});
   call(AppInfoDashboardFragment.class.getMethod("onResume"),late,new Object[]{});
-  check(View.queue.size()==1&&late.screen.items.size()==1&&lateHeader.visible);
-  // The old pane disappears before the posted callback; it must remain untouched.
-  late.view=new View();View.drain();check(late.screen.items.size()==1&&lateHeader.visible);
+  check(late.view.observer.listeners.size()==1&&late.screen.items.size()==1&&lateHeader.visible);
+  // Replacing the pane before draw must leave the old pane untouched.
+  var oldPane=late.view;late.view=new View();check(oldPane.observer.draw()&&lateHeader.visible);
   call(AppInfoDashboardFragment.class.getMethod("onResume"),late,new Object[]{});
-  ConfigManager.enabled=false;View.drain();check(late.screen.items.size()==1&&lateHeader.visible);
-  ConfigManager.enabled=true;late.view.accept=false;
-  call(AppInfoDashboardFragment.class.getMethod("onResume"),late,new Object[]{});check(View.queue.isEmpty());
-  late.view.accept=true;call(AppInfoDashboardFragment.class.getMethod("onResume"),late,new Object[]{});
-  check(late.screen.items.size()==1);View.drain();
+  ConfigManager.enabled=false;check(late.view.observer.draw()&&late.screen.items.size()==1&&lateHeader.visible);
+  ConfigManager.enabled=true;
+  call(AppInfoDashboardFragment.class.getMethod("onResume"),late,new Object[]{});
+  // A failed swap lets the vendor frame draw and leaves the original header usable.
+  late.screen.rejectActions=true;check(late.view.observer.draw()&&lateHeader.visible);
+  late.screen.rejectActions=false;call(AppInfoDashboardFragment.class.getMethod("onResume"),late,new Object[]{});
+  check(late.screen.items.size()==1&&!late.view.observer.draw());
   check(late.screen.items.containsKey("arashi_app_actions")&&!lateHeader.visible);
+  check(late.view.observer.draw()&&late.view.observer.listeners.isEmpty());
   var modernPage=new AppInfoDashboardFragment();var modernController=new ModernController();
   var modernHeader=new com.android.settings.zyb.widget.ZybAppStoreDetailHeaderPreference();modernHeader.setKey("app_store_detail_header");
   modernHeader.uninstallListener=v->{};modernHeader.forceStopListener=v->{};
@@ -179,7 +189,8 @@ public class Check {
   call(create,modernPage,new Object[]{null,null});check(modernPage.screen.items.size()==1);
   modernPage.view=new View();modernController.mFragment=modernPage;modernController.nextHeader=modernHeader;
   call(ZybAppButtonsPreferenceController.class.getMethod("initButtonPreference"),modernController,new Object[]{});
-  check(modernPage.screen.items.size()==1);View.drain();check(modernPage.screen.items.size()==3&&!modernHeader.visible);
+  check(modernPage.screen.items.size()==1&&!modernPage.view.observer.draw());
+  check(modernPage.screen.items.size()==3&&!modernHeader.visible&&modernPage.view.observer.draw());
   AppInfoDashboardFragment unrelated=new AppInfoDashboardFragment();call(create,unrelated,new Object[]{null,null});check(unrelated.screen.items.isEmpty());
   // Full retained XML reuses its real header and adds the native open action.
   var full=new AppInfoDashboardFragment();var fullController=new Controller();

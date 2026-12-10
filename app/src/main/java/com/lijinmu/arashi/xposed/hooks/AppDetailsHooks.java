@@ -9,6 +9,7 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -31,7 +32,7 @@ import io.github.libxposed.api.XposedModule;
 public final class AppDetailsHooks {
     private static final String TAG = "[Arashi-AppDetails]";
     private static final String APP_INFO = "com.android.settings.applications.appinfo.AppInfoDashboardFragment";
-    private static final Set<Object> PENDING = Collections.synchronizedSet(
+    private static final Set<View> PENDING = Collections.synchronizedSet(
             Collections.newSetFromMap(new WeakHashMap<>()));
     private static final Map<Object, WeakReference<Bridge>> HEADERS =
             Collections.synchronizedMap(new WeakHashMap<>());
@@ -71,27 +72,41 @@ public final class AppDetailsHooks {
         try {
             Object current = invoke(fragment, "getView");
             if (current instanceof View) {
-                View view = (View) current;
-                if (!PENDING.add(fragment)) return;
-                boolean posted = view.post(() -> {
-                    PENDING.remove(fragment);
-                    try {
-                        // A reused two-pane host may have detached or replaced this view.
-                        if (invoke(fragment, "getView") == view
-                                && ConfigManager.isEnabled(HookConfig.KEY_AOSP_APP_DETAILS)) {
-                            install(fragment, loader);
-                        }
-                    } catch (Throwable error) { Log.w(TAG, "Keeping original app details", error); }
-                });
-                if (!posted) PENDING.remove(fragment);
+                Object screen = invoke(fragment, "getPreferenceScreen");
+                if (screen != null && find(screen, "arashi_app_actions") == null) {
+                    installBeforeDraw(fragment, (View) current, loader);
+                }
             } else if (beforeView) {
                 // The initial preference screen is safe to edit before its adapter/view exists.
                 install(fragment, loader);
             }
         } catch (Throwable error) {
-            PENDING.remove(fragment);
             Log.w(TAG, "Keeping original app details", error);
         }
+    }
+
+    private static void installBeforeDraw(Object fragment, View view, ClassLoader loader) {
+        ViewTreeObserver observer = view.getViewTreeObserver();
+        if (!observer.isAlive() || !PENDING.add(view)) return;
+        observer.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                ViewTreeObserver current = observer.isAlive() ? observer : view.getViewTreeObserver();
+                if (current.isAlive()) current.removeOnPreDrawListener(this);
+                PENDING.remove(view);
+                try {
+                    if (invoke(fragment, "getView") == view
+                            && ConfigManager.isEnabled(HookConfig.KEY_AOSP_APP_DETAILS)) {
+                        // The preference adapter needs another layout after the row swap.
+                        return !install(fragment, loader);
+                    }
+                } catch (Exception error) {
+                    Log.w(TAG, "Keeping original app details", error);
+                }
+                return true;
+            }
+        });
+        view.invalidate();
     }
 
     private static void deoptimizeStateCallers(XposedModule module, ClassLoader loader) {
@@ -150,16 +165,16 @@ public final class AppDetailsHooks {
         }
     }
 
-    private static void install(Object fragment, ClassLoader loader) throws Exception {
+    private static boolean install(Object fragment, ClassLoader loader) throws Exception {
         Object screen = invoke(fragment, "getPreferenceScreen");
-        if (screen == null || find(screen, "arashi_app_actions") != null) return;
+        if (screen == null || find(screen, "arashi_app_actions") != null) return false;
         Object header = find(screen, "app_store_detail_header");
         Object controller = Reflect.getObjectField(fragment, "mAppButtonsPreferenceController");
         // Do not change ordinary AOSP screens or an unrecognized firmware.
         if (header == null || !SUPPORTED.contains(header.getClass().getName()) || controller == null
-                || Reflect.getObjectField(controller, "mButtonsPref") != header) return;
+                || Reflect.getObjectField(controller, "mButtonsPref") != header) return false;
         Context context = (Context) invoke(fragment, "getContext");
-        if (context == null) return;
+        if (context == null) return false;
         Bridge bridge = new Bridge(context, screen, header, controller, loader);
         try {
             bridge.prepare(); // Resolve every required component before touching the screen.
@@ -176,6 +191,7 @@ public final class AppDetailsHooks {
             Object vendorTitle = find(screen, "app_store_title");
             if (vendorTitle != null) invoke(vendorTitle, "setVisible", false);
             Log.i(TAG, "SettingsLib app actions installed: " + controller.getClass().getName());
+            return true;
         } catch (Throwable error) {
             bridge.restore();
             if (error instanceof Exception) throw (Exception) error;

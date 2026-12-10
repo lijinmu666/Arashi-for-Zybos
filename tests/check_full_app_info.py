@@ -34,13 +34,13 @@ for version in (12,14):
       public void add(int id){items.add(new MenuItem(id));}
       public boolean hasVisibleItems(){return items.stream().anyMatch(MenuItem::isVisible);}
     }'''
-    stubs['android/view/View.java'] = stubs['android/view/View.java'].replace('public static java.util', '''
+    stubs['android/view/View.java'] = stubs['android/view/View.java'].replace('public final ViewTreeObserver', '''
       public static final int VISIBLE=0,GONE=8;
       public int visibility=VISIBLE;public Object tag;
       public void setVisibility(int value){visibility=value;}public void setTag(Object value){tag=value;}
       public View findViewById(int id){return id==123?this:null;}
       public void onWindowFocusChanged(boolean focused){}
-      public static java.util''', 1)
+      public final ViewTreeObserver''', 1)
     stubs['android/widget/RelativeLayout.java'] = '''package android.widget;import android.view.View;
       public class RelativeLayout extends View {
         public final java.util.List<View> children=new java.util.ArrayList<>();
