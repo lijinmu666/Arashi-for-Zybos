@@ -82,7 +82,7 @@ final class LauncherIconDetailsHooks {
     private static Object findTask(View icon, boolean launcher3) throws Exception {
         for (ViewParent parent = icon.getParent(); parent instanceof View; parent = parent.getParent()) {
             if (!isTaskView(parent.getClass())) continue;
-            if (!launcher3) {
+            if (!launcher3 && Reflect.findMethodExact(parent.getClass(), "getTaskIdAttributeContainers") != null) {
                 Object containers = Reflect.callMethod(parent, "getTaskIdAttributeContainers");
                 if (containers instanceof Object[]) {
                     for (Object container : (Object[]) containers) {

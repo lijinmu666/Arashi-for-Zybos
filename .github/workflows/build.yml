@@ -32,6 +32,12 @@ jobs:
         run: python3 tests/check_zybos_console.py
       - name: 验证原厂应用抽屉手势与状态解析
         run: python3 tests/check_launcher_drawer.py
+      - name: 验证旧版桌面与自由窗口兼容
+        run: |
+          python3 tests/check_p20_drawer.py
+          python3 tests/check_p20_shortcut_badge.py
+          python3 tests/check_recents_menu_compat.py
+          python3 tests/check_freeform_compat.py
       - name: 验证快捷方式角标隐藏与绘制状态恢复
         run: python3 tests/check_launcher_shortcut_badge.py
       - name: 验证桌面快捷方式与小组件移除

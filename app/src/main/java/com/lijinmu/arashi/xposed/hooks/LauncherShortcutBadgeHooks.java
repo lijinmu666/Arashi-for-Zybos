@@ -25,6 +25,7 @@ public final class LauncherShortcutBadgeHooks {
     private LauncherShortcutBadgeHooks() {}
 
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
+        hookLegacyShortcutArtwork(module, loader);
         Set<Class<?>> renderers = new LinkedHashSet<>();
         try {
             Class<?> bubble = loader.loadClass("com.android.launcher3.BubbleTextView");
@@ -106,6 +107,62 @@ public final class LauncherShortcutBadgeHooks {
             } catch (Throwable error) {
                 Log.w(TAG, "Shortcut badge hook unavailable: " + renderer.getName(), error);
             }
+        }
+    }
+
+    private static void hookLegacyShortcutArtwork(XposedModule module, ClassLoader loader) {
+        try {
+            // P20 bakes the shortcut's app badge into the bitmap. Its o/p
+            // Drawable fields are supervision/download overlays, not the badge.
+            Class<?> renderer = loader.loadClass("d8.q");
+            Class<?> bubble = loader.loadClass("com.android.launcher3.BubbleTextView");
+            if (bubble.getMethod("getIcon").getReturnType() != renderer) return;
+            Method body = Reflect.findMethodExact(renderer, "a", Canvas.class, android.graphics.Rect.class);
+            if (body == null || body.getReturnType() != void.class) return;
+            java.lang.reflect.Field paint = renderer.getDeclaredField("a");
+            if (paint.getType() != android.graphics.Paint.class) return;
+            paint.setAccessible(true);
+            module.hook(body).intercept(chain -> {
+                Drawable icon = (Drawable) chain.getThisObject();
+                if (!ConfigManager.isEnabledCached(HookConfig.KEY_HIDE_SHORTCUT_BADGE)) return chain.proceed();
+                Drawable.Callback callback = icon.getCallback();
+                if (!(callback instanceof View)) return chain.proceed();
+                View view = (View) callback;
+                Object item = view.getTag();
+                if (!isShortcut(item)) return chain.proceed();
+                Drawable source;
+                try {
+                    LauncherIconHooks.bind(icon, view.getContext(), item);
+                    source = LauncherIconHooks.unbadgedShortcut(icon);
+                    if (source != null && ConfigManager.isEnabledCached(HookConfig.KEY_IOS_ICONS)) {
+                        source = LauncherIconHooks.styled(icon);
+                    }
+                } catch (Exception error) {
+                    Log.w(TAG, "Unbadged shortcut artwork unavailable", error);
+                    return chain.proceed();
+                }
+                if (source == null) return chain.proceed();
+                android.graphics.Rect bounds = (android.graphics.Rect) chain.getArg(1);
+                if (bounds.isEmpty()) return chain.proceed();
+                android.graphics.Rect previous = new android.graphics.Rect(source.getBounds());
+                Canvas canvas = (Canvas) chain.getArg(0);
+                int save = canvas.saveLayer(new android.graphics.RectF(bounds), (android.graphics.Paint) paint.get(icon));
+                try {
+                    source.setBounds(bounds);
+                    source.draw(canvas);
+                } finally {
+                    source.setBounds(previous);
+                    canvas.restoreToCount(save);
+                }
+                return null;
+            });
+            module.deoptimize(body);
+            Method draw = renderer.getMethod("draw", Canvas.class);
+            module.deoptimize(draw);
+            Log.i(TAG, "P20 unbadged shortcut artwork hook installed");
+        } catch (ClassNotFoundException absent) {
+        } catch (Throwable error) {
+            Log.w(TAG, "Legacy shortcut artwork hook unavailable", error);
         }
     }
 

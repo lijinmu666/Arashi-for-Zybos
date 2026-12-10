@@ -41,6 +41,7 @@ public final class LauncherIconHooks {
         final String shortcut;
         final int generation;
         final IosIconDrawable icon;
+        final Drawable source;
         Artwork(android.content.ComponentName component, android.os.UserHandle user, Bitmap bitmap, String shortcut, Drawable source) {
             this.component = component;
             this.user = user;
@@ -48,7 +49,16 @@ public final class LauncherIconHooks {
             this.shortcut = shortcut;
             this.generation = bitmap.getGenerationId();
             this.icon = new IosIconDrawable(source, null);
+            this.source = source;
         }
+    }
+
+    static Drawable unbadgedShortcut(Drawable drawable) throws Exception {
+        Binding binding;
+        synchronized (BINDINGS) { binding = BINDINGS.get(drawable); }
+        if (binding == null || itemType(binding.item) != 6) return null;
+        Artwork artwork = currentArtwork(drawable);
+        return artwork == null || artwork.shortcut == null ? null : artwork.source;
     }
     private static final java.util.Map<Object, Float> CARD_RADII = new java.util.WeakHashMap<>();
     private static final ThreadLocal<Boolean> STYLING = new ThreadLocal<>();
@@ -107,7 +117,7 @@ public final class LauncherIconHooks {
         for (String renderer : new String[] {
                 "g8.v", "g8.p0", "g8.o", "g8.m0", // launcher14 7.10.2
                 "b8.x", "b8.a1", "b8.p", "b8.x0", // launcher14 9.1.2
-                "d8.q" // older launcher3
+                "d8.q", "d8.j0", "d8.j", "d8.d0" // P20 7.13.2 Launcher3
         }) try {
             Class<?> fastIcon = Class.forName(renderer, false, loader);
             if (!Drawable.class.isAssignableFrom(fastIcon)) continue;

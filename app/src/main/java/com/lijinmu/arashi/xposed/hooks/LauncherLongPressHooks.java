@@ -29,7 +29,7 @@ public final class LauncherLongPressHooks {
     private LauncherLongPressHooks() {}
 
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 34 || !BehaviorCompatibility.isLauncherLongPressSupported()) return;
+        if (Build.VERSION.SDK_INT < 31 || !BehaviorCompatibility.isLauncherLongPressSupported()) return;
         try {
             Log.i(TAG, "Installing workspace menu hook");
             Class<?> cellLayout = loader.loadClass(PREFIX + "CellLayout");
@@ -61,8 +61,18 @@ public final class LauncherLongPressHooks {
             Method dispatch = Activity.class.getDeclaredMethod("dispatchTouchEvent", MotionEvent.class);
             Method children = cellLayout.getMethod("getShortcutsAndWidgets");
             Method switching = workspace.getMethod("isSwitchingState");
-            Method getTop = loader.loadClass(PREFIX + "AbstractFloatingView")
-                    .getMethod("getTopOpenView", context);
+            Method top = null;
+            for (Method method : loader.loadClass(PREFIX + "AbstractFloatingView").getMethods()) {
+                if (method.getName().equals("getTopOpenView")
+                        && java.lang.reflect.Modifier.isStatic(method.getModifiers())
+                        && method.getParameterCount() == 1
+                        && method.getParameterTypes()[0].isAssignableFrom(launcher)) {
+                    if (top != null) throw new NoSuchMethodException("Ambiguous floating view context");
+                    top = method;
+                }
+            }
+            if (top == null) throw new NoSuchMethodException("getTopOpenView");
+            Method getTop = top;
             getOptions.setAccessible(true);
             showMenu.setAccessible(true);
             Log.i(TAG, "Menu activity type=" + launcher.getName()

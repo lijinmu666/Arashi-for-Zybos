@@ -108,14 +108,35 @@ public class CheckBadge {
  }
 }"""
 }
-with tempfile.TemporaryDirectory(prefix='arashi-badge-') as directory:
-    base=Path(directory)
-    for name,source in sources.items():
-        path=base/name
-        path.parent.mkdir(parents=True,exist_ok=True)
-        path.write_text(source)
-    compiler=[shutil.which('javac')] if shutil.which('javac') else ['java','com.sun.tools.javac.Main']
-    subprocess.run(compiler+['-d',directory,*map(str,base.rglob('*.java')),
-        str(ROOT/'app/src/main/java/com/lijinmu/arashi/xposed/Reflect.java'),
-        str(ROOT/'app/src/main/java/com/lijinmu/arashi/xposed/hooks/LauncherShortcutBadgeHooks.java')],check=True)
-    subprocess.run(['java','-cp',directory,'CheckBadge'],check=True)
+sources.update({
+ 'android/content/Context.java':'package android.content;public class Context {}',
+ 'android/graphics/Rect.java':'package android.graphics;public class Rect {public Rect(){}public Rect(Rect r){}public boolean isEmpty(){return false;}}',
+ 'android/graphics/RectF.java':'package android.graphics;public class RectF {public RectF(Rect r){}}',
+ 'android/graphics/Paint.java':'package android.graphics;public class Paint {}',
+ 'com/lijinmu/arashi/xposed/hooks/LauncherIconHooks.java':'''package com.lijinmu.arashi.xposed.hooks;
+ public class LauncherIconHooks {
+ public static android.graphics.drawable.Drawable raw;
+ static void bind(android.graphics.drawable.Drawable d,android.content.Context c,Object i){}
+ static android.graphics.drawable.Drawable unbadgedShortcut(android.graphics.drawable.Drawable d){return raw;}
+ static android.graphics.drawable.Drawable styled(android.graphics.drawable.Drawable d){return raw;}
+ }''',
+})
+sources['android/graphics/Canvas.java']='package android.graphics;public class Canvas {public int saveLayer(RectF r,Paint p){return 1;}public void restoreToCount(int n){}}'
+sources['android/graphics/drawable/Drawable.java']=sources['android/graphics/drawable/Drawable.java'].replace('public abstract void draw', 'public android.graphics.Rect getBounds(){return new android.graphics.Rect();}public void setBounds(android.graphics.Rect r){}public abstract void draw')
+sources['android/view/View.java']=sources['android/view/View.java'].replace('private Object tag;', 'public android.content.Context getContext(){return new android.content.Context();}private Object tag;')
+sources['com/lijinmu/arashi/xposed/HookConfig.java']=sources['com/lijinmu/arashi/xposed/HookConfig.java'].replace('KEY_HIDE_SHORTCUT_BADGE="badge";', 'KEY_HIDE_SHORTCUT_BADGE="badge",KEY_IOS_ICONS="ios";')
+def run(sources,main="CheckBadge"):
+    with tempfile.TemporaryDirectory(prefix='arashi-badge-') as directory:
+        base=Path(directory)
+        for name,source in sources.items():
+            path=base/name
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_text(source)
+        compiler=[shutil.which('javac')] if shutil.which('javac') else ['java','com.sun.tools.javac.Main']
+        subprocess.run(compiler+['-d',directory,*map(str,base.rglob('*.java')),
+            str(ROOT/'app/src/main/java/com/lijinmu/arashi/xposed/Reflect.java'),
+            str(ROOT/'app/src/main/java/com/lijinmu/arashi/xposed/hooks/LauncherShortcutBadgeHooks.java')],check=True)
+        subprocess.run(['java','-cp',directory,main],check=True)
+
+if __name__ == "__main__":
+    run(sources)

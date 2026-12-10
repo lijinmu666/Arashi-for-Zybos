@@ -29,7 +29,7 @@ public final class LauncherWallpaperHooks {
         for (String name : new String[] { "c1", "l1", "a1" }) {
             hookSnapshot(module, loader, "com.zuoyebang.iot.pad.launcher." + name);
         }
-        for (String name : new String[] { "d1", "m1" }) {
+        for (String name : new String[] { "d1", "m1", "b1" }) {
             deoptimizeSnapshotCaller(module, loader, "com.zuoyebang.iot.pad.launcher." + name);
         }
         // Optional snapshot classes must not prevent the window hooks registering.

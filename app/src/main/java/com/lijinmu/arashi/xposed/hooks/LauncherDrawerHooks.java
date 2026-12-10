@@ -31,10 +31,10 @@ public final class LauncherDrawerHooks {
     private LauncherDrawerHooks() {}
 
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
-        if (Build.VERSION.SDK_INT != 34 || !BehaviorCompatibility.isLauncherLongPressSupported()) return;
+        if (Build.VERSION.SDK_INT < 31 || !BehaviorCompatibility.isLauncherLongPressSupported()) return;
         try {
             Class<?> layer = loader.loadClass("com.android.launcher3.dragndrop.DragLayer");
-            Class<?> drawer = loader.loadClass("com.android.launcher3.allapps.ActivityAllAppsContainerView");
+            Class<?> drawer = drawerClass(loader);
             Method recreate = layer.getDeclaredMethod("recreateControllers");
             Map<Method, Map<Object, WeakReference<Activity>>> registered = new HashMap<>();
             Map<Class<?>, States> states = new HashMap<>();
@@ -148,7 +148,19 @@ public final class LauncherDrawerHooks {
                 Class<?> workspaceType = loader.loadClass("com.android.launcher3.Workspace");
                 Object workspace = viewField(activity, workspaceType);
                 Method switching = workspaceType.getMethod("isSwitchingState");
-                Method inAllApps = drawerType.getMethod("isInAllApps");
+                Method inAllApps = Reflect.findMethodExact(drawerType, "isInAllApps");
+                // P20 Launcher3 keeps the state predicate on StateActivity.
+                Method legacyInState = null;
+                Object legacyApps = null;
+                if (inAllApps == null) {
+                    Class<?> state = loader.loadClass("com.android.launcher3.g3");
+                    legacyApps = resolveStates(state, activity, drawerType).allApps;
+                    legacyInState = Reflect.findMethodExact(activity.getClass(), "c1", loader.loadClass("a9.a"));
+                    if (legacyInState == null || legacyInState.getReturnType() != boolean.class)
+                        throw new NoSuchMethodException("P20 launcher state predicate");
+                }
+                final Method isInState = legacyInState;
+                final Object allAppsState = legacyApps;
                 int originalVisibility = drawer.getVisibility();
                 boolean[] managed = { false };
                 boolean[] shown = { false };
@@ -166,7 +178,8 @@ public final class LauncherDrawerHooks {
                         // INVISIBLE keeps it laid out while HOME is being displayed.
                         if (drawer.getVisibility() == View.GONE) drawer.setVisibility(View.INVISIBLE);
                         if (Boolean.TRUE.equals(switching.invoke(workspace))) return true;
-                        boolean open = Boolean.TRUE.equals(inAllApps.invoke(drawer));
+                        boolean open = Boolean.TRUE.equals(inAllApps != null ? inAllApps.invoke(drawer)
+                                : isInState.invoke(activity, allAppsState));
                         if (open) {
                             if (!shown[0] || drawer.getVisibility() != View.VISIBLE
                                     || drawer.getAlpha() != 1f || drawer.getTranslationY() != 0f) {
@@ -193,6 +206,14 @@ public final class LauncherDrawerHooks {
                 Log.w(TAG, "Drawer layout listener unavailable", error);
             }
         });
+    }
+
+    private static Class<?> drawerClass(ClassLoader loader) throws ClassNotFoundException {
+        try {
+            return loader.loadClass("com.android.launcher3.allapps.ActivityAllAppsContainerView");
+        } catch (ClassNotFoundException legacy) {
+            return loader.loadClass("com.android.launcher3.allapps.AllAppsContainerView");
+        }
     }
 
     private static Object viewField(Object owner, Class<?> viewType) throws ReflectiveOperationException {
@@ -285,7 +306,7 @@ public final class LauncherDrawerHooks {
         }
         if (allApps == null) throw new NoSuchFieldException("ALL_APPS state");
         Method history = null;
-        for (Method method : allApps.getClass().getDeclaredMethods()) {
+        for (Method method : allApps.getClass().getMethods()) {
             if (!Modifier.isStatic(method.getModifiers()) && method.getReturnType() == stateType
                     && method.getParameterCount() == 1 && method.getParameterTypes()[0] == stateType) {
                 if (history != null) throw new NoSuchMethodException("Ambiguous state history");
