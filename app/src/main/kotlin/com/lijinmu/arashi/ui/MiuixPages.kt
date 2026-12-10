@@ -231,14 +231,14 @@ object MiuixPages {
                 var useInter by remember(uiPrefs) { mutableStateOf(uiPrefs.getBoolean("use_inter", true)) }
                 var mode by remember(uiPrefs) { mutableIntStateOf(uiPrefs.getInt("mode", 0)) }
                 var colorScheme by remember(uiPrefs) {
-                    mutableIntStateOf(uiPrefs.getInt("color_scheme", 2))
+                    mutableIntStateOf(uiPrefs.getInt("color_scheme", 1))
                 }
                 DisposableEffect(uiPrefs) {
                     val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
                         when (key) {
                             "use_inter" -> useInter = prefs.getBoolean("use_inter", true)
                             "mode" -> mode = prefs.getInt("mode", 0)
-                            "color_scheme" -> colorScheme = prefs.getInt("color_scheme", 2)
+                            "color_scheme" -> colorScheme = prefs.getInt("color_scheme", 1)
                         }
                     }
                     uiPrefs.registerOnSharedPreferenceChangeListener(listener)
@@ -2878,7 +2878,7 @@ private fun SettingsPage(
     // Keep persisted values: 0 = purple, 1 = blue, 2 = system Monet.
     val colorSchemeValues = listOf(1, 0, 2)
     var selectedColorScheme by remember {
-        mutableIntStateOf(colorSchemeValues.indexOf(prefs.getInt("color_scheme", 2)).coerceAtLeast(0))
+        mutableIntStateOf(colorSchemeValues.indexOf(prefs.getInt("color_scheme", 1)).coerceAtLeast(0))
     }
     val launcher = remember(a) { android.content.ComponentName(a, "com.lijinmu.arashi.LauncherAlias") }
     var hidden by remember {
