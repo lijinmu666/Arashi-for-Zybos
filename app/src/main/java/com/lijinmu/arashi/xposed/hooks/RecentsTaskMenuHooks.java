@@ -37,7 +37,7 @@ public final class RecentsTaskMenuHooks {
             }
             module.hook(setIcon).intercept(chain -> {
                 Object result = chain.proceed();
-                if (!ConfigManager.isEnabledCached(HookConfig.KEY_RECENTS_TASK_MENU)
+                if (!enabled()
                         || chain.getArg(legacy ? 0 : 1) == null) return result;
                 Object task = chain.getThisObject();
                 View icon = (View) (legacy ? getIcon.invoke(task) : chain.getArg(0));
@@ -80,7 +80,7 @@ public final class RecentsTaskMenuHooks {
             }
             module.hook(position).intercept(chain -> {
                 if (Boolean.TRUE.equals(BUILDING_SPLIT_MENU.get())
-                        && ConfigManager.isEnabledCached(HookConfig.KEY_RECENTS_TASK_MENU)) {
+                        && enabled()) {
                     // This predicate suppresses split selection on the focused grid card.
                     // Other callers still need its actual scroll-position result.
                     return false;
@@ -88,7 +88,7 @@ public final class RecentsTaskMenuHooks {
                 return chain.proceed();
             });
             module.hook(build).intercept(chain -> {
-                if (!ConfigManager.isEnabledCached(HookConfig.KEY_RECENTS_TASK_MENU)) {
+                if (!enabled()) {
                     return chain.proceed();
                 }
                 Boolean previous = BUILDING_SPLIT_MENU.get();
@@ -112,8 +112,13 @@ public final class RecentsTaskMenuHooks {
         }
     }
 
+    private static boolean enabled() {
+        return ConfigManager.isEnabledCached(HookConfig.KEY_RECENTS_TASK_MENU)
+                || ConfigManager.isEnabledCached(HookConfig.KEY_RESTORE_OVERVIEW);
+    }
+
     private static boolean showMenu(Method method, Object task, View icon) {
-        if (!ConfigManager.isEnabledCached(HookConfig.KEY_RECENTS_TASK_MENU)) return false;
+        if (!enabled()) return false;
         try {
             return Boolean.TRUE.equals(method.getParameterCount() == 0
                     ? method.invoke(task) : method.invoke(task, icon));

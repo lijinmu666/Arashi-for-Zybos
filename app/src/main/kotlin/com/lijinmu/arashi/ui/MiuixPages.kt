@@ -1214,9 +1214,10 @@ private fun HookPage(
             HookItem("保留后台进程", "拦截划卡清理和厂商熄屏清理，按后台保留白名单保护应用", HookConfig.KEY_KEEP_BACKGROUND),
             HookItem("壁纸设置支持", "解除应用设置壁纸的限制，让桌面显示系统壁纸，并启用 Android 14 锁屏动态壁纸支持。动态壁纸需系统提供壁纸选择器", HookConfig.KEY_ALLOW_WALLPAPER),
             HookItem("恢复 Monet 颜色", "修复基于壁纸的动态配色", HookConfig.KEY_SYSTEMUI_MONET),
-            HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
-            HookItem("恢复桌面长按菜单", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
+            HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
+            HookItem("恢复桌面长按菜单", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
             HookItem("恢复通知长按操作", "允许使用通知卡片的长按菜单", HookConfig.KEY_NOTIFICATION_LONG_PRESS),
+            HookItem("恢复原版最近任务页面", "恢复 Quickstep 平板网格任务卡片、截图操作及原生全部清除，移除厂商标题和底部清理按钮。重启桌面后生效", HookConfig.KEY_RESTORE_OVERVIEW),
             HookItem("恢复最近任务菜单", "恢复最近任务图标菜单，并解除分屏菜单的卡片位置限制", HookConfig.KEY_RECENTS_TASK_MENU),
             HookItem("修复自由窗口", "尝试修复从最近任务切换应用时，小窗变为全屏的问题", HookConfig.KEY_FIX_FREEFORM),
             HookItem("恢复通知快捷回复", "修复 SystemUI 通知回复框出现后立即关闭的问题", HookConfig.KEY_NOTIFICATION_REPLY),
@@ -1295,7 +1296,7 @@ private fun HookPage(
                                 HookConfig.KEY_ALLOW_WALLPAPER -> "重启系统后生效"
                                 HookConfig.KEY_FIX_FREEFORM -> "重启系统后生效"
                                 HookConfig.KEY_LAUNCHER_DRAWER,
-                                HookConfig.KEY_RECENTS_TASK_MENU -> "重启桌面后生效"
+                                HookConfig.KEY_RESTORE_OVERVIEW, HookConfig.KEY_RECENTS_TASK_MENU -> "重启桌面后生效"
                                 HookConfig.KEY_IOS_ICONS -> "设置已保存，请重启桌面刷新图标"
                                 HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "系统遮罩已请求更新，部分系统图标需重启设备"
                                 else -> null

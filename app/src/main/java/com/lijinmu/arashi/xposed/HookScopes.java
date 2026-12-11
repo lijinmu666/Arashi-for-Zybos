@@ -111,6 +111,7 @@ public final class HookScopes {
                 && !HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS.equals(key)
                 && !HookConfig.KEY_SYSTEMUI_MONET.equals(key)
                 && !HookConfig.KEY_AOSP_STATUS_ICONS.equals(key)
+                && !HookConfig.KEY_RESTORE_OVERVIEW.equals(key)
                 && !HookConfig.KEY_RECENTS_TASK_MENU.equals(key)
                 && !HookConfig.KEY_NOTIFICATION_LONG_PRESS.equals(key)
                 && !HookConfig.KEY_NOTIFICATION_REPLY.equals(key)
@@ -126,8 +127,8 @@ public final class HookScopes {
     }
 
     private static String[] applicationScopes(String key) {
-        if (HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key)) {
-            return new String[] { "com.zuoyebang.iot.pad.launcher14" };
+        if (HookConfig.KEY_RESTORE_OVERVIEW.equals(key) || HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key)) {
+            return new String[] { "com.zuoyebang.iot.pad.launcher14", "com.android.launcher3" };
         }
         if (HookConfig.KEY_KEEP_NAVIGATION.equals(key)) {
             return new String[] { "com.android.systemui", "com.zuoyebang.iot.pad.launcher14", "com.android.launcher3" };
@@ -148,7 +149,8 @@ public final class HookScopes {
                 || HookConfig.KEY_AOSP_APP_DETAILS.equals(key)) {
             return new String[] { "com.android.settings" };
         }
-        if (HookConfig.KEY_RECENTS_TASK_MENU.equals(key)
+        if (HookConfig.KEY_RESTORE_OVERVIEW.equals(key)
+                || HookConfig.KEY_RECENTS_TASK_MENU.equals(key)
                 || HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
                 || HookConfig.KEY_ALLOW_WALLPAPER.equals(key)
                 || HookConfig.KEY_IOS_ICONS.equals(key)
@@ -197,7 +199,7 @@ public final class HookScopes {
         }
 
         public boolean isAvailable(String key) {
-            if ((HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key))
+            if ((HookConfig.KEY_RESTORE_OVERVIEW.equals(key) || HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key))
                     && (android.os.Build.VERSION.SDK_INT < 31 || !BehaviorCompatibility.isLauncherLongPressSupported())) return false;
             if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             if (HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key) && !BehaviorCompatibility.isScreenRecordingSupported()) return false;
@@ -213,7 +215,7 @@ public final class HookScopes {
         }
 
         public String unavailableReason(String key) {
-            if ((HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key))
+            if ((HookConfig.KEY_RESTORE_OVERVIEW.equals(key) || HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key))
                     && (android.os.Build.VERSION.SDK_INT < 31 || !BehaviorCompatibility.isLauncherLongPressSupported())) {
                 return "支持 Android 12 及以上的 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2 桌面";
             }

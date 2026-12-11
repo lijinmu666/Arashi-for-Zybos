@@ -38,6 +38,7 @@ jobs:
           python3 tests/check_p20_shortcut_badge.py
           python3 tests/check_recents_menu_compat.py
           python3 tests/check_freeform_compat.py
+          python3 tests/check_quickstep_overview.py
       - name: 验证快捷方式角标隐藏与绘制状态恢复
         run: python3 tests/check_launcher_shortcut_badge.py
       - name: 验证桌面快捷方式与小组件移除

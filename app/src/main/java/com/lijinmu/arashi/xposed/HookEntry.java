@@ -117,6 +117,7 @@ public final class HookEntry extends XposedModule {
             LauncherShortcutBadgeHooks.hookLauncher(this, param.getClassLoader());
             LauncherFolderHooks.hookLauncher(this, param.getClassLoader(), "com.android.launcher3".equals(pkg));
             LauncherUninstallHooks.hookLauncher(this, param.getClassLoader());
+            com.lijinmu.arashi.xposed.hooks.QuickstepOverviewHooks.hookLauncher(this, param.getClassLoader());
             RecentsTaskMenuHooks.hookLauncher(this, param.getClassLoader());
             com.lijinmu.arashi.xposed.hooks.LauncherShortcutRemovalHooks.hookLauncher(this, param.getClassLoader());
             LauncherLongPressHooks.hookLauncher(this, param.getClassLoader());

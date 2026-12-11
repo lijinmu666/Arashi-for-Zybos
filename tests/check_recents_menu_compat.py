@@ -15,8 +15,8 @@ for layout in ['p20','710','912']:
  public interface OnClickListener{void onClick(View v);}public interface OnLongClickListener{boolean onLongClick(View v);}
  public OnClickListener click;public OnLongClickListener longClick;
  public void setOnClickListener(OnClickListener l){click=l;}public void setOnLongClickListener(OnLongClickListener l){longClick=l;}}''',
- 'com/lijinmu/arashi/xposed/HookConfig.java':'package com.lijinmu.arashi.xposed;public class HookConfig {public static String KEY_RECENTS_TASK_MENU="menu";}',
- 'com/lijinmu/arashi/xposed/ConfigManager.java':'package com.lijinmu.arashi.xposed;public class ConfigManager {public static boolean enabled;public static boolean isEnabledCached(String k){return enabled;}}',
+ 'com/lijinmu/arashi/xposed/HookConfig.java':'package com.lijinmu.arashi.xposed;public class HookConfig {public static String KEY_RECENTS_TASK_MENU="menu", KEY_RESTORE_OVERVIEW="overview";}',
+ 'com/lijinmu/arashi/xposed/ConfigManager.java':'package com.lijinmu.arashi.xposed;public class ConfigManager {public static boolean enabled,overview;public static boolean isEnabledCached(String k){return k.equals("overview")?overview:enabled;}}',
  'com/android/quickstep/views/IconView.java':'package com.android.quickstep.views;public class IconView extends android.view.View {}',
  'com/android/quickstep/views/TaskView.java':'''package com.android.quickstep.views;
  import android.graphics.drawable.Drawable;
@@ -51,6 +51,9 @@ for layout in ['p20','710','912']:
  ConfigManager.enabled=false;task.icon.click.onClick(task.icon);check(task.opened==2);
  ConfigManager.enabled=true;task.icon=new IconView();values=VALUES;
  call(m,set,task,values,()->null);check(task.icon.longClick.onLongClick(task.icon));check(task.opened==3);
+ ConfigManager.enabled=false;ConfigManager.overview=true;
+ call(m,set,task,values,()->null);task.icon.click.onClick(task.icon);check(task.opened==4);
+ ConfigManager.overview=false;ConfigManager.enabled=true;
  SPLIT
  System.out.println("LAYOUT menu binding, click/long press, recycling and disabled switch passed");
  }}'''.replace('PARAMS','android.graphics.drawable.Drawable.class' if layout=='p20' else 'IconView.class,android.graphics.drawable.Drawable.class').replace('VALUES','new Object[]{drawable}' if layout=='p20' else 'new Object[]{task.icon,drawable}').replace('LAYOUT',layout)
