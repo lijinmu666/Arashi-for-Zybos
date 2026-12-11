@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cottage
+import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Security
@@ -52,9 +53,21 @@ internal const val SHOW_CONSOLE_TAB = "show_console_tab"
 
 internal val LocalNavigationContentPadding = compositionLocalOf { 28.dp }
 
+internal enum class ArashiTab(
+    val stateKey: Int,
+    val label: String,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+) {
+    Home(0, "主页", Icons.Rounded.Cottage),
+    Jailbreak(1, "越狱", Icons.Rounded.Security),
+    Console(2, "控制台", Icons.Rounded.Terminal),
+    Toolbox(4, "工具箱", Icons.Rounded.Handyman),
+    Settings(3, "设置", Icons.Rounded.Settings),
+}
+
 /** The backdrop contains only page content, never the bar itself. */
 @Composable
-internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Int) -> Unit) {
+internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (ArashiTab) -> Unit) {
     val prefs = remember(a) { a.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE) }
     var style by remember { mutableIntStateOf(prefs.getInt("navigation_style", 0)) }
     var showConsole by remember(prefs) { mutableStateOf(prefs.getBoolean(SHOW_CONSOLE_TAB, false)) }
@@ -66,16 +79,15 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Int) -
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val pages = if (showConsole) listOf(0, 1, 2, 3) else listOf(0, 1, 3)
+    val pages = ArashiTab.entries.filter { showConsole || it != ArashiTab.Console }
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     val states = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val backdrop = if (android.os.Build.VERSION.SDK_INT >= 33) rememberLayerBackdrop() else null
     val legacyLayer = rememberGraphicsLayer()
     var pageOrigin by remember { mutableStateOf(Offset.Zero) }
-    val labels = listOf("主页", "越狱", "控制台", "设置").let { all -> pages.map { all[it] } }
-    val icons = listOf(Icons.Rounded.Cottage, Icons.Rounded.Security, Icons.Rounded.Terminal, Icons.Rounded.Settings)
-        .let { all -> pages.map { all[it] } }
+    val labels = pages.map { it.label }
+    val icons = pages.map { it.icon }
     val select: (Int) -> Unit = { index ->
         scope.launch { pager.animateScrollToPage(index, animationSpec = spring(dampingRatio = 0.9f, stiffness = 400f)) }
     }
@@ -106,7 +118,7 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Int) -
             Box(Modifier.fillMaxSize()) {
             HorizontalPager(
                 state = pager,
-                key = { pages[it] },
+                key = { pages[it].stateKey },
                 modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
                     .onGloballyPositioned { pageOrigin = it.positionInRoot() }
                     .then(if (style == 1 && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
@@ -119,7 +131,7 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Int) -
                 verticalAlignment = Alignment.Top,
             ) { index ->
                 val page = pages[index]
-                states.SaveableStateProvider(page) {
+                states.SaveableStateProvider(page.stateKey) {
                     CompositionLocalProvider(LocalNavigationContentPadding provides if (style == 1) 124.dp else 28.dp) {
                         content(page)
                     }

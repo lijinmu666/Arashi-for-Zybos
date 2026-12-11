@@ -571,20 +571,23 @@ private fun MainNavigationPage(a: Main) {
                 ArashiRoute.Notifications -> NotificationSettingsPage(a, back)
                 ArashiRoute.About -> AboutPage(a, back)
                 ArashiRoute.Logs -> RuntimeLogPage(a, back)
-                ArashiRoute.Main -> ArashiNavigation(a) { page ->
-                    if (page == 0) HomePage(a, bottomBar = {},
-                        onHookSettings = { open(ArashiRoute.HookSettings) },
-                        onDeviceControl = { open(ArashiRoute.DeviceControl) },
-                        onSettingsEditor = { open(ArashiRoute.SettingsEditor) },
-                        onUninstallSettings = { open(ArashiRoute.UninstallSettings) })
-                    else if (page == 1) JailbreakPage(a)
-                    else if (page == 2) ZybosConsolePage(a)
-                    else SettingsPage(a,
-                        onWorkMode = { open(ArashiRoute.WorkModeSettings) },
-                        onFreezeMode = { open(ArashiRoute.FreezeModeSettings) },
-                        onNotifications = { open(ArashiRoute.Notifications) },
-                        onAbout = { open(ArashiRoute.About) },
-                        onLogs = { open(ArashiRoute.Logs) })
+                ArashiRoute.Main -> ArashiNavigation(a) { tab ->
+                    when (tab) {
+                        ArashiTab.Home -> HomePage(a,
+                            onHookSettings = { open(ArashiRoute.HookSettings) },
+                            onUninstallSettings = { open(ArashiRoute.UninstallSettings) })
+                        ArashiTab.Jailbreak -> JailbreakPage(a)
+                        ArashiTab.Console -> ZybosConsolePage(a)
+                        ArashiTab.Toolbox -> ToolboxPage(a,
+                            onDeviceControl = { open(ArashiRoute.DeviceControl) },
+                            onSettingsEditor = { open(ArashiRoute.SettingsEditor) })
+                        ArashiTab.Settings -> SettingsPage(a,
+                            onWorkMode = { open(ArashiRoute.WorkModeSettings) },
+                            onFreezeMode = { open(ArashiRoute.FreezeModeSettings) },
+                            onNotifications = { open(ArashiRoute.Notifications) },
+                            onAbout = { open(ArashiRoute.About) },
+                            onLogs = { open(ArashiRoute.Logs) })
+                    }
                 }
             }
         }
@@ -913,13 +916,10 @@ private fun JailbreakPage(a: Main) = Page(a, "越狱") {
 @Composable
 private fun HomePage(
     a: Main,
-    bottomBar: @Composable () -> Unit,
     onHookSettings: () -> Unit,
-    onDeviceControl: () -> Unit,
-    onSettingsEditor: () -> Unit,
     onUninstallSettings: () -> Unit,
 ) =
-    Page(a, "Arashi for Zybos", bottomBar = bottomBar) {
+    Page(a, "Arashi for Zybos") {
     val moduleActive by rememberSystemServerActivation(a)
     val statusColor = if (moduleActive) MiuixTheme.colorScheme.primary else Color.White
     val statusBackground = if (moduleActive) MiuixTheme.colorScheme.tertiaryContainer
@@ -987,9 +987,21 @@ private fun HomePage(
     }
     Group("功能") {
         Link("Hook 设置", "控制 Hook 是否启用", Icons.Rounded.Extension) { onHookSettings() }
-        Link("管控和云控", DEVICE_CONTROL_DESCRIPTION, Icons.Rounded.Block) { onDeviceControl() }
-        Link("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, Icons.Rounded.Edit) { onSettingsEditor() }
         Link("包管理服务管控", "管控发起的卸载、冻结等请求", Icons.Rounded.Apps) { onUninstallSettings() }
+    }
+}
+
+@Composable
+private fun ToolboxPage(
+    a: Main,
+    onDeviceControl: () -> Unit,
+    onSettingsEditor: () -> Unit,
+) = Page(a, "工具箱") {
+    Card(Modifier.fillMaxWidth()) {
+        Column {
+            Link("管控和云控", DEVICE_CONTROL_DESCRIPTION, Icons.Rounded.Block, action = onDeviceControl)
+            Link("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, Icons.Rounded.Edit, action = onSettingsEditor)
+        }
     }
 }
 
