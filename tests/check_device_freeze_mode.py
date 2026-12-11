@@ -41,32 +41,51 @@ with tempfile.TemporaryDirectory() as directory:
     for output,success in [('Success',True),('Failure [DELETE_FAILED_INTERNAL_ERROR]',False)]:
         pm=f"pm() {{ printf '%s\\n' '{output}'; }}\n"
         subprocess.run(['sh','-c',pm+'item_ok=0\n'+uninstall+f'\ntest "$item_ok" = {1 if success else 0}'],check=True)
-    restore_uninstalled=command('UNINSTALLED','test.pkg/.Activity',False)
-    for install_ok in [True,False]:
-        state=temp/'installed';state.write_text('no')
-        pm="""pm() {
-case "$1" in
-list) [ "$(cat 'STATE')" = yes ] && echo 'package:test.pkg';;
-install-existing) INSTALL;;
-enable) [ "$(cat 'STATE')" = yes ] && echo 'new state: enabled';;
-esac
+    restore = command('USER', 'test.pkg', False)
+    assert all(command(mode, 'test.pkg', False) == restore for mode in ('SYSTEM', 'HIDDEN', 'UNINSTALLED'))
+    for initial, can_unhide, can_install, expected in [
+        ('hidden', True, True, ['unhide', 'default-state']),
+        ('hidden disabled', True, True, ['unhide', 'enable', 'default-state']),
+        ('disabled', False, False, ['enable', 'default-state']),
+        ('installed', False, False, ['default-state']),
+        ('uninstalled', True, True, ['unhide', 'install-existing', 'default-state']),
+        ('uninstalled', True, False, ['unhide', 'install-existing']),
+        ('hidden disabled', False, True, ['unhide', 'install-existing']),
+    ]:
+        state, trace = temp / 'state', temp / 'trace'
+        state.write_text(initial)
+        trace.write_text('')
+        pm = r"""
+pm() {
+    state=$(cat "$STATE")
+    case "$1" in
+        list)
+            case "$state" in *hidden*|uninstalled) return 0;; esac
+            if [ "$3" != -d ] || [ "$state" = disabled ]; then echo 'package:test.pkg'; fi
+            return 0;;
+        *) echo "$1" >> "$TRACE";;
+    esac
+    case "$1" in
+        unhide)
+            [ "$CAN_UNHIDE" = true ] || return 1
+            case "$state" in
+                'hidden disabled') echo disabled > "$STATE";;
+                hidden) echo installed > "$STATE";;
+            esac;;
+        install-existing)
+            [ "$CAN_INSTALL" = true ] || return 1
+            if [ "$state" = uninstalled ]; then echo installed > "$STATE"; fi;;
+        enable) echo installed > "$STATE"; echo 'new state: enabled';;
+        default-state) echo default > "$STATE"; echo 'new state: default';;
+    esac
 }
-""".replace('STATE',str(state)).replace('INSTALL',f"echo yes > '{state}'; echo 'Package test.pkg installed for user: 0'" if install_ok else 'return 1')
-        subprocess.run(['sh','-c',pm+'item_ok=0\n'+restore_uninstalled+f'\ntest "$item_ok" = {1 if install_ok else 0}'],check=True)
-    restore=command('HIDDEN','test.pkg',False)
-    for can_unhide,hidden,success in [(True,True,True),(False,True,False),(False,False,True)]:
-        pm='''pm() {
-case "$1" in
-unhide) if [ CAN_UNHIDE = yes ]; then hidden=no; echo 'Package test.pkg new hidden state: false'; else return 1; fi;;
-list) [ "$hidden" = yes ] || echo 'package:test.pkg';;
-enable) echo 'Package test.pkg new state: enabled';;
-esac
-}
-'''.replace('CAN_UNHIDE','yes' if can_unhide else 'no')
-        # pm runs inside command substitution, so use a file for hidden state.
-        state=temp/'hidden';state.write_text('yes' if hidden else 'no')
-        pm=pm.replace('hidden=no;',f"echo no > '{state}';").replace('"$hidden"',f'"$(cat \'{state}\')"')
-        subprocess.run(['sh','-c',pm+'item_ok=0\n'+restore+f'\ntest "$item_ok" = {1 if success else 0}'],check=True)
+"""
+        settings = f"STATE='{state}' TRACE='{trace}' CAN_UNHIDE={str(can_unhide).lower()} CAN_INSTALL={str(can_install).lower()}"
+        success = int(expected[-1] == 'default-state')
+        subprocess.run(['sh', '-c', settings+'\n'+pm+'\nitem_ok=0\n'+restore+f'\ntest "$item_ok" = {success}'], check=True)
+        assert trace.read_text().splitlines() == expected, initial
+        if success:
+            assert state.read_text().strip() == 'default'
 ui=(ROOT/'app/src/main/kotlin/com/lijinmu/arashi/ui/MiuixPages.kt').read_text()
 assert 'device_freeze_automatic' not in ui and 'title = "自动选择"' not in ui
 assert 'enabled = option.available(rootAvailable)' in ui

@@ -51,16 +51,35 @@ public enum DeviceFreezeMode {
             action = "pm " + command + " --user current '" + (this == HIDDEN ? pkg : target) + "'";
             expected = resultState;
         } else {
-            // Do not report a hidden app as restored just because enable succeeded.
-            // Shell can still enable ordinary apps when unhide itself is disallowed.
-            action = "if ! pm list packages --user 0 '" + pkg + "' | grep -Fxq 'package:" + pkg + "'; then "
-                    + "pm install-existing --user 0 '" + pkg + "' || exit 1; fi; "
-                    + "(pm unhide --user current '" + pkg + "' 2>&1 || true) >/dev/null; "
-                    + "pm list packages --user current '" + pkg + "' | grep -Fxq 'package:" + pkg + "'"
-                    + " && pm enable --user current '" + target + "'";
-            expected = "new state: enabled";
+            action = thaw(pkg, target);
+            expected = "new state: default";
         }
         return "if result=$( " + action + " 2>&1) && printf '%s\\n' \"$result\" | grep -q '"
                 + expected + "$'; then item_ok=1; else printf '%s\\n' \"$result\"; fi";
+    }
+
+    private static String thaw(String pkg, String target) {
+        String packageArg = " --user current '" + pkg + "'";
+        String listed = " | grep -Fxq 'package:" + pkg + "'";
+        String list = "pm list packages" + packageArg;
+        // Hidden packages may be missing from the normal list even though still installed.
+        // Restore visibility before checking for a separate disabled state.
+        String action = "packages=$(" + list + ") || exit 1; "
+                + "if ! printf '%s\\n' \"$packages\"" + listed + "; then "
+                + "pm unhide" + packageArg + "; "
+                + "packages=$(" + list + ") || exit 1; "
+                + "if ! printf '%s\\n' \"$packages\"" + listed + "; then "
+                + "pm install-existing" + packageArg + " || exit 1; "
+                + "packages=$(" + list + ") || exit 1; "
+                + "printf '%s\\n' \"$packages\"" + listed + " || { "
+                + "printf '%s\\n' '应用解冻后仍不可见：" + pkg + "'; exit 1; }; fi; fi; "
+                + "disabled=$(pm list packages -d" + packageArg + ") || exit 1; "
+                + "if printf '%s\\n' \"$disabled\"" + listed + "; then pm enable" + packageArg + " || exit 1; fi; "
+                + "pm default-state" + packageArg + " || exit 1";
+        if (!target.equals(pkg)) {
+            String componentArg = " --user current '" + target + "'";
+            action += "; pm enable" + componentArg + " && pm default-state" + componentArg;
+        }
+        return action;
     }
 }
