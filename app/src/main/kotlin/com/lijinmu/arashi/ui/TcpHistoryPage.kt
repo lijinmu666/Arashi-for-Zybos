@@ -124,47 +124,42 @@ internal fun TcpHistoryPage(a: androidx.activity.ComponentActivity, back: () -> 
                     val time = remember(record.time) {
                         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(record.time))
                     }
-                    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("已拦截 · " + (record.errorCode ?: "未知错误码"),
-                                style = MiuixTheme.textStyles.title3, color = MiuixTheme.colorScheme.primary)
-                            Text(time, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            Text("触发路径：" + (record.source ?: "未识别"))
-                            Text("错误类型：" + if (record.errorType < 0) "未提供" else record.errorType.toString())
-                            TextButton(if (expanded) "收起详情" else "查看详情", { expanded = !expanded })
-                            AnimatedVisibility(
-                                visible = expanded,
-                                enter = expandVertically(
-                                    animationSpec = tween(250, easing = FastOutSlowInEasing),
-                                    expandFrom = Alignment.Top,
-                                ) + fadeIn(animationSpec = tween(200)),
-                                exit = shrinkVertically(
-                                    animationSpec = tween(250, easing = FastOutSlowInEasing),
-                                    shrinkTowards = Alignment.Top,
-                                ) + fadeOut(animationSpec = tween(150)),
-                            ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    SelectionContainer {
-                                        Text("进程：${record.process ?: "未知"} (${record.pid})\n" +
-                                            record.details.orEmpty() + "\n\n调用栈：\n" + record.stack.orEmpty(),
-                                            style = MiuixTheme.textStyles.footnote1)
-                                    }
-                                    TextButton("复制详情", {
-                                        a.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                                            ClipData.newPlainText("TCP 拦截记录", "$time\n错误码：${record.errorCode}\n" +
-                                                "错误类型：${record.errorType}\n触发路径：${record.source}\n" +
-                                                "进程：${record.process} (${record.pid})\n" +
-                                                record.details.orEmpty() + "\n\n" + record.stack.orEmpty()),
-                                        )
-                                        MiuixPages.showMessage(a, "已复制详情", "")
-                                    })
+                    RecordCard("已拦截 · " + (record.errorCode ?: "未知错误码"), time) {
+                        Text("触发路径：" + (record.source ?: "未识别"))
+                        Text("错误类型：" + if (record.errorType < 0) "未提供" else record.errorType.toString())
+                        TextButton(if (expanded) "收起详情" else "查看详情", { expanded = !expanded })
+                        AnimatedVisibility(
+                            visible = expanded,
+                            enter = expandVertically(
+                                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                                expandFrom = Alignment.Top,
+                            ) + fadeIn(animationSpec = tween(200)),
+                            exit = shrinkVertically(
+                                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                                shrinkTowards = Alignment.Top,
+                            ) + fadeOut(animationSpec = tween(150)),
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                SelectionContainer {
+                                    Text("进程：${record.process ?: "未知"} (${record.pid})\n" +
+                                        record.details.orEmpty() + "\n\n调用栈：\n" + record.stack.orEmpty(),
+                                        style = MiuixTheme.textStyles.footnote1)
                                 }
+                                TextButton("复制详情", {
+                                    a.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                                        ClipData.newPlainText("TCP 拦截记录", "$time\n错误码：${record.errorCode}\n" +
+                                            "错误类型：${record.errorType}\n触发路径：${record.source}\n" +
+                                            "进程：${record.process} (${record.pid})\n" +
+                                            record.details.orEmpty() + "\n\n" + record.stack.orEmpty()),
+                                    )
+                                    MiuixPages.showMessage(a, "已复制详情", "")
+                                })
                             }
                         }
                     }
                 }
                 if (loading) item { LoadingCard("加载记录") }
-                if (error != null) item { InfoCard("操作失败：" + error.orEmpty()) }
+                if (error != null) item { IntroCard("操作失败：" + error.orEmpty(), warning = true) }
                 if (records.isEmpty() && !loading && error == null) item { EmptyState("暂无 TCP 拦截记录", Icons.Rounded.History) }
                 if (hasMore && !loading && !clearing && error == null) item {
                     TextButton("加载更多", { request++ }, Modifier.fillMaxWidth())

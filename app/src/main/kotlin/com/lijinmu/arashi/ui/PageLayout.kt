@@ -56,7 +56,9 @@ internal fun Page(
         snackbarHost = snackbarHost,
         topBar = {
             if (back == null) {
-                TopAppBar(title = title, largeTitle = title, scrollBehavior = behavior, actions = actions)
+                TitlePane {
+                    TopAppBar(title = title, largeTitle = title, scrollBehavior = behavior, actions = actions)
+                }
             } else {
                 DetailBar(title, back, actions)
             }
@@ -81,7 +83,14 @@ internal fun Page(
 }
 
 @Composable
-private fun DetailBar(title: String, back: () -> Unit, actions: @Composable RowScope.() -> Unit) {
+private fun TitlePane(content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.widthIn(max = PageWidth).fillMaxWidth()) { content() }
+    }
+}
+
+@Composable
+private fun DetailBar(title: String, back: () -> Unit, actions: @Composable RowScope.() -> Unit) = TitlePane {
     SmallTopAppBar(
         title = title,
         navigationIcon = {
@@ -215,6 +224,25 @@ internal fun AdaptiveSections(first: @Composable ColumnScope.() -> Unit, second:
         layout(constraints.maxWidth, height) {
             left.placeRelative(0, 0)
             if (wide) right.placeRelative(width + gap, 0) else right.placeRelative(0, left.height + gap)
+        }
+    }
+}
+
+@Composable
+internal fun RecordCard(
+    title: String,
+    metadata: String,
+    warning: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(18.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MiuixTheme.textStyles.title3,
+                color = if (warning) warningColor() else MiuixTheme.colorScheme.primary)
+            Text(metadata, style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            Spacer(Modifier.height(2.dp))
+            content()
         }
     }
 }

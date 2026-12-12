@@ -1,7 +1,6 @@
 package com.lijinmu.arashi.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
@@ -22,7 +21,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 // Enum names form a stable, Bundle-saveable route format without reflection/serialization.
 internal enum class ArashiRoute : NavKey {
     Main, HookSettings, BackgroundWhitelist, TcpHistory, UninstallSettings,
-    UninstallWhitelist, UninstallBlacklist, UninstallBlockedTargets, UninstallUnmanagedTargets, UninstallHistory, Notifications, About, Logs, ZybosEnv, DeviceControl, FreezeApps, SettingsEditor, WorkModeSettings, FreezeModeSettings,
+    UninstallWhitelist, UninstallBlacklist, UninstallBlockedTargets, UninstallUnmanagedTargets,
+    UninstallHistory, Notifications, About, Logs, ZybosEnv, DeviceControl, FreezeApps,
+    SettingsEditor, WorkModeSettings, FreezeModeSettings,
 }
 
 private val ArashiBackStackSaver = Saver<NavBackStack, ArrayList<String>>(

@@ -20,7 +20,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -147,55 +146,58 @@ internal fun SettingsEditorPage(
         }
     }) {
         IntroCard("集成了作业帮系统的自定义设置和属性")
-        Group("系统功能") {
-            QuickCommandItem("USB 调试") {
-                openToggle("USB 调试", "adb_enabled")
+        AdaptiveSections(first = {
+            Group("系统功能") {
+                QuickCommandItem("USB 调试") {
+                    openToggle("USB 调试", "adb_enabled")
+                }
+                QuickCommandItem("启用自由窗口模式") {
+                    openToggle("启用自由窗口模式", "enable_freeform_support")
+                }
             }
-            QuickCommandItem("启用自由窗口模式") {
-                openToggle("启用自由窗口模式", "enable_freeform_support")
-            }
-        }
-        Group("厂商功能") {
-            QuickCommandItem("启用投屏功能") {
-                val title = "启用投屏功能"
-                commandAction = QuickAction(title, listOf(true, false).map { enabled ->
-                    QuickOption(if (enabled) "开启" else "关闭") { done ->
-                        val command =
-                        "settings put global wifi_display_on ${if (enabled) 1 else 0} && am broadcast --user current -a com.android.systemui.cast.${if (enabled) "Add" else "Remove"} -p com.android.systemui"
-                        commands.run(title, command, done)
+            Group("管控") {
+                QuickCommandItem("启用素养") {
+                    openToggle("启用素养", "zyb_suyang_enabled", system = true)
+                }
+                QuickCommandItem("启用精选应用") {
+                    openToggle("启用精选应用", "zyb_selected_app_enabled", system = true)
+                }
+                // Keep these settings available in source while their entries are hidden.
+                if (SHOW_EXTRA_SETTINGS_EDITOR_ITEMS) {
+                    QuickCommandItem("息屏关闭 WLAN") {
+                        openToggle("息屏关闭 WLAN", "zyb_power_screen_off_wifi")
                     }
-                })
-            }
-            QuickCommandItem("截屏音效") {
-                openToggle("截屏音效", "zyb_screenshot_sounds_enabled")
-            }
-            QuickCommandItem("认证型 WLAN") {
-                openToggle("认证型 WLAN", "zyb_captiveportal_enabled", system = true)
-            }
-            QuickCommandItem("禁用下拉面板") {
-                openToggle("禁用下拉面板", "control_panelbar")
-            }
-            Link("环境控制", "切换作业帮系统环境") {
-                onZybosEnv()
-            }
-        }
-        Group("管控") {
-            QuickCommandItem("启用素养") {
-                openToggle("启用素养", "zyb_suyang_enabled", system = true)
-            }
-            QuickCommandItem("启用精选应用") {
-                openToggle("启用精选应用", "zyb_selected_app_enabled", system = true)
-            }
-            // Keep these settings available in source while their entries are hidden.
-            if (SHOW_EXTRA_SETTINGS_EDITOR_ITEMS) {
-                QuickCommandItem("息屏关闭 WLAN") {
-                    openToggle("息屏关闭 WLAN", "zyb_power_screen_off_wifi")
-                }
-                QuickCommandItem("三指下拉截屏") {
-                    openToggle("三指下拉截屏", "zyb_three_pointer_touch_screenshot")
+                    QuickCommandItem("三指下拉截屏") {
+                        openToggle("三指下拉截屏", "zyb_three_pointer_touch_screenshot")
+                    }
                 }
             }
-        }
+        }, second = {
+            Group("厂商功能") {
+                QuickCommandItem("启用投屏功能") {
+                    val title = "启用投屏功能"
+                    commandAction = QuickAction(title, listOf(true, false).map { enabled ->
+                        QuickOption(if (enabled) "开启" else "关闭") { done ->
+                            val command =
+                            "settings put global wifi_display_on ${if (enabled) 1 else 0} && am broadcast --user current -a com.android.systemui.cast.${if (enabled) "Add" else "Remove"} -p com.android.systemui"
+                            commands.run(title, command, done)
+                        }
+                    })
+                }
+                QuickCommandItem("截屏音效") {
+                    openToggle("截屏音效", "zyb_screenshot_sounds_enabled")
+                }
+                QuickCommandItem("认证型 WLAN") {
+                    openToggle("认证型 WLAN", "zyb_captiveportal_enabled", system = true)
+                }
+                QuickCommandItem("禁用下拉面板") {
+                    openToggle("禁用下拉面板", "control_panelbar")
+                }
+                Link("环境控制", "切换作业帮系统环境") {
+                    onZybosEnv()
+                }
+            }
+        })
     }
 }
 

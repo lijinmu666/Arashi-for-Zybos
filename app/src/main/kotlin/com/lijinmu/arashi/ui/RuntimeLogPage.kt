@@ -172,34 +172,27 @@ internal fun RuntimeLogPage(a: ComponentActivity, back: () -> Unit) {
                 if (initialLoading || (loading && !refreshing) || clearing) item {
                     LoadingCard(if (clearing) "正在清除日志…" else "正在读取日志…")
                 }
-                if (error != null) item { InfoCard("操作失败：${error.orEmpty()}") }
+                if (error != null) item { IntroCard("操作失败：${error.orEmpty()}", warning = true) }
                 items(records, key = { it.id }) { record ->
                     var expanded by rememberSaveable(record.id) { mutableStateOf(false) }
                     val timestamp = remember(record.time) {
                         SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.getDefault()).format(Date(record.time))
                     }
-                    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("${record.level} · ${record.tag}", style = MiuixTheme.textStyles.title3,
-                                color = MiuixTheme.colorScheme.primary)
-                            Text("$timestamp · ${record.process} (${record.pid})",
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                style = MiuixTheme.textStyles.footnote1)
-                            SelectionContainer {
-                                Text(if (expanded) record.message else record.message.lineSequence().firstOrNull().orEmpty().take(240),
-                                    style = MiuixTheme.textStyles.body1)
+                    RecordCard("${record.level} · ${record.tag}", "$timestamp · ${record.process} (${record.pid})") {
+                        SelectionContainer {
+                            Text(if (expanded) record.message else record.message.lineSequence().firstOrNull().orEmpty().take(240),
+                                style = MiuixTheme.textStyles.body1)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (record.message.contains('\n') || record.message.length > 240) {
+                                TextButton(if (expanded) "收起" else "查看详情", { expanded = !expanded })
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (record.message.contains('\n') || record.message.length > 240) {
-                                    TextButton(if (expanded) "收起" else "查看详情", { expanded = !expanded })
-                                }
-                                TextButton("复制", {
-                                    a.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
-                                        ClipData.newPlainText("Arashi 运行日志", RuntimeLogStore.format(record)),
-                                    )
-                                    scope.launch { snackbar.showSnackbar("已复制日志") }
-                                })
-                            }
+                            TextButton("复制", {
+                                a.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                                    ClipData.newPlainText("Arashi 运行日志", RuntimeLogStore.format(record)),
+                                )
+                                scope.launch { snackbar.showSnackbar("已复制日志") }
+                            })
                         }
                     }
                 }

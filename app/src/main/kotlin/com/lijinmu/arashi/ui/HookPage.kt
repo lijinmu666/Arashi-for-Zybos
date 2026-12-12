@@ -17,7 +17,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -230,6 +230,174 @@ internal fun HookPage(
         }
         if (matching.isEmpty()) null else name to matching
     }
+
+    val renderEntry: @Composable ColumnScope.(HookItem) -> Unit = { entry ->
+        val available = ignoreHookRestrictions || scopes.isAvailable(entry.key)
+        var checked by remember(entry.key, ignoreHookRestrictions) {
+            mutableStateOf(
+                HookConfig.isEnabled(prefs.all, entry.key, ignoreHookRestrictions),
+            )
+        }
+        DisposableEffect(prefs, entry.key, ignoreHookRestrictions) {
+            val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (key == entry.key) {
+                    a.runOnUiThread {
+                        checked = HookConfig.isEnabled(prefs.all, entry.key, ignoreHookRestrictions)
+                    }
+                }
+            }
+            prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        fun saveHook(enabled: Boolean) {
+            checked = enabled
+            prefs.edit().putBoolean(entry.key, enabled).apply()
+            val effectMessage = when (entry.key) {
+                HookConfig.KEY_NOTIFICATION_LONG_PRESS,
+                HookConfig.KEY_SYSTEMUI_MONET,
+                HookConfig.KEY_AOSP_STATUS_ICONS -> "重启 SystemUI 后生效"
+                HookConfig.KEY_DISABLE_FORCED_FREEZE,
+                HookConfig.KEY_DISABLE_PADMS_WATCHDOG,
+                HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING,
+                HookConfig.KEY_BLOCK_APP_UNINSTALL,
+                HookConfig.KEY_BOOT_ANIMATION_NO_WAIT,
+                HookConfig.KEY_CLEAR_BLACKLIST -> "重启系统后生效"
+                HookConfig.KEY_STATUS_BAR_DATE -> "下一次时钟刷新后生效"
+                HookConfig.KEY_ALLOW_WALLPAPER -> "重启系统后生效"
+                HookConfig.KEY_FIX_FREEFORM -> "重启系统后生效"
+                HookConfig.KEY_LAUNCHER_DRAWER,
+                HookConfig.KEY_RESTORE_OVERVIEW, HookConfig.KEY_RECENTS_TASK_MENU -> "重启桌面后生效"
+                HookConfig.KEY_IOS_ICONS -> "设置已保存，请重启桌面刷新图标"
+                HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "系统遮罩已请求更新，部分系统图标需重启设备"
+                else -> null
+            }
+            if (effectMessage != null && available) {
+                coroutineScope.launch {
+                    snackbar.newestSnackbarData()?.dismiss()
+                    snackbar.showSnackbar(effectMessage)
+                }
+            }
+            if (entry.key == HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL && enabled &&
+                com.lijinmu.arashi.notifications.NotificationPreferences.enabled(a, com.lijinmu.arashi.notifications.NotificationPreferences.TCP)) {
+                com.lijinmu.arashi.notifications.AppNotifications.requestPermissionIfNeeded(a)
+            }
+        }
+        val hasHelp = hookDescription(entry.key) != null
+        Box(if (hasHelp) Modifier.hookHelpLongPress {
+            hookHelpKey = entry.key
+            showHookHelp = true
+        } else Modifier) {
+            SwitchPreference(
+                endActions = {
+                    if (hasHelp) {
+                        IconButton(onClick = {
+                            hookHelpKey = entry.key
+                            showHookHelp = true
+                        }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                contentDescription = "查看${entry.title}说明",
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
+                checked = available && checked,
+                onCheckedChange = { enabled ->
+                    if (available) saveHook(enabled)
+                },
+                title = entry.title,
+                summary = entry.summary,
+                enabled = available,
+            )
+            if (!available && !hasHelp) {
+                Box(
+                    Modifier.matchParentSize()
+                        .semantics { contentDescription = entry.title + "，不可用，点击查看原因" }
+                        .clickable {
+                            coroutineScope.launch {
+                                snackbar.newestSnackbarData()?.dismiss()
+                                snackbar.showSnackbar(scopes.unavailableReason(entry.key))
+                            }
+                        },
+                )
+            }
+        }
+        if (entry.key == HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL) {
+            ArrowPreference(
+                title = tcpHistoryTitle,
+                summary = tcpHistorySummary,
+                onClick = onTcpHistory,
+            )
+        }
+        if (entry.key == HookConfig.KEY_DEV_OPTIONS) {
+            var injectDeveloperMenu by remember {
+                mutableStateOf(
+                    prefs.getBoolean(
+                        HookConfig.KEY_DEV_OPTIONS_MENU,
+                        HookConfig.defaultEnabled(HookConfig.KEY_DEV_OPTIONS_MENU),
+                    ),
+                )
+            }
+            DisposableEffect(prefs) {
+                val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                    if (key == HookConfig.KEY_DEV_OPTIONS_MENU) {
+                        injectDeveloperMenu = prefs.getBoolean(
+                            HookConfig.KEY_DEV_OPTIONS_MENU,
+                            HookConfig.defaultEnabled(HookConfig.KEY_DEV_OPTIONS_MENU),
+                        )
+                    }
+                }
+                prefs.registerOnSharedPreferenceChangeListener(listener)
+                onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+            }
+            AnimatedVisibility(
+                visible = available && checked,
+                enter = expandVertically(
+                    animationSpec = tween(250, easing = FastOutSlowInEasing),
+                    expandFrom = Alignment.Top,
+                ) + fadeIn(animationSpec = tween(200)),
+                exit = shrinkVertically(
+                    animationSpec = tween(250, easing = FastOutSlowInEasing),
+                    shrinkTowards = Alignment.Top,
+                ) + fadeOut(animationSpec = tween(150)),
+            ) {
+                SwitchPreference(
+                    checked = available && injectDeveloperMenu,
+                    onCheckedChange = {
+                        if (available) {
+                            injectDeveloperMenu = it
+                            prefs.edit().putBoolean(HookConfig.KEY_DEV_OPTIONS_MENU, it).apply()
+                        }
+                    },
+                    title = developerMenuTitle,
+                    summary = developerMenuSummary,
+                    enabled = available,
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = entry.key == HookConfig.KEY_KEEP_BACKGROUND && available && checked,
+            enter = expandVertically(
+                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                expandFrom = Alignment.Top,
+            ) + fadeIn(animationSpec = tween(200)),
+            exit = shrinkVertically(
+                animationSpec = tween(250, easing = FastOutSlowInEasing),
+                shrinkTowards = Alignment.Top,
+            ) + fadeOut(animationSpec = tween(150)),
+        ) {
+            ArrowPreference(
+                title = backgroundListTitle,
+                summary = backgroundListSummary,
+                onClick = {
+                    onBackgroundWhitelist()
+                },
+            )
+        }
+    }
+
     val listState = rememberLazyListState()
     var lastSearch by rememberSaveable { mutableStateOf(searchQuery) }
     LaunchedEffect(searchQuery) {
@@ -306,173 +474,7 @@ internal fun HookPage(
                         item(key = name) {
                             Group(name, "${entries.size} 项") {
                                 entries.forEach { entry ->
-                                    key(entry.key) {
-                                        val available = ignoreHookRestrictions || scopes.isAvailable(entry.key)
-                                        var checked by remember(entry.key, ignoreHookRestrictions) {
-                                            mutableStateOf(
-                                                HookConfig.isEnabled(prefs.all, entry.key, ignoreHookRestrictions),
-                                            )
-                                        }
-                                        DisposableEffect(prefs, entry.key, ignoreHookRestrictions) {
-                                            val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                                                if (key == entry.key) {
-                                                    a.runOnUiThread {
-                                                        checked = HookConfig.isEnabled(prefs.all, entry.key, ignoreHookRestrictions)
-                                                    }
-                                                }
-                                            }
-                                            prefs.registerOnSharedPreferenceChangeListener(listener)
-                                            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-                                        }
-                                        fun saveHook(enabled: Boolean) {
-                                            checked = enabled
-                                            prefs.edit().putBoolean(entry.key, enabled).apply()
-                                            val effectMessage = when (entry.key) {
-                                                HookConfig.KEY_NOTIFICATION_LONG_PRESS,
-                                                HookConfig.KEY_SYSTEMUI_MONET,
-                                                HookConfig.KEY_AOSP_STATUS_ICONS -> "重启 SystemUI 后生效"
-                                                HookConfig.KEY_DISABLE_FORCED_FREEZE,
-                                                HookConfig.KEY_DISABLE_PADMS_WATCHDOG,
-                                                HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING,
-                                                HookConfig.KEY_BLOCK_APP_UNINSTALL,
-                                                HookConfig.KEY_BOOT_ANIMATION_NO_WAIT,
-                                                HookConfig.KEY_CLEAR_BLACKLIST -> "重启系统后生效"
-                                                HookConfig.KEY_STATUS_BAR_DATE -> "下一次时钟刷新后生效"
-                                                HookConfig.KEY_ALLOW_WALLPAPER -> "重启系统后生效"
-                                                HookConfig.KEY_FIX_FREEFORM -> "重启系统后生效"
-                                                HookConfig.KEY_LAUNCHER_DRAWER,
-                                                HookConfig.KEY_RESTORE_OVERVIEW, HookConfig.KEY_RECENTS_TASK_MENU -> "重启桌面后生效"
-                                                HookConfig.KEY_IOS_ICONS -> "设置已保存，请重启桌面刷新图标"
-                                                HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "系统遮罩已请求更新，部分系统图标需重启设备"
-                                                else -> null
-                                            }
-                                            if (effectMessage != null && available) {
-                                                coroutineScope.launch {
-                                                    snackbar.newestSnackbarData()?.dismiss()
-                                                    snackbar.showSnackbar(effectMessage)
-                                                }
-                                            }
-                                            if (entry.key == HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL && enabled &&
-                                                com.lijinmu.arashi.notifications.NotificationPreferences.enabled(a, com.lijinmu.arashi.notifications.NotificationPreferences.TCP)) {
-                                                com.lijinmu.arashi.notifications.AppNotifications.requestPermissionIfNeeded(a)
-                                            }
-
-                                        }
-                                        val hasHelp = hookDescription(entry.key) != null
-                                        Box(if (hasHelp) Modifier.hookHelpLongPress {
-                                            hookHelpKey = entry.key
-                                            showHookHelp = true
-                                        } else Modifier) {
-                                            SwitchPreference(
-                                                endActions = {
-                                                    if (hasHelp) {
-                                                        IconButton(onClick = {
-                                                            hookHelpKey = entry.key
-                                                            showHookHelp = true
-                                                        }) {
-                                                            Icon(
-                                                                imageVector = Icons.Rounded.HelpOutline,
-                                                                contentDescription = "查看${entry.title}说明",
-                                                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                                                modifier = Modifier.size(18.dp),
-                                                            )
-                                                        }
-                                                    }
-                                                },
-                                                checked = available && checked,
-                                                onCheckedChange = { enabled ->
-                                                    if (available) saveHook(enabled)
-                                                },
-                                                title = entry.title,
-                                                summary = entry.summary,
-                                                enabled = available,
-                                            )
-                                            if (!available && !hasHelp) {
-                                                Box(
-                                                    Modifier.matchParentSize()
-                                                        .semantics { contentDescription = entry.title + "，不可用，点击查看原因" }
-                                                        .clickable {
-                                                            coroutineScope.launch {
-                                                                snackbar.newestSnackbarData()?.dismiss()
-                                                                snackbar.showSnackbar(scopes.unavailableReason(entry.key))
-                                                            }
-                                                        },
-                                                )
-                                            }
-                                        }
-                                        if (entry.key == HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL) {
-                                            ArrowPreference(
-                                                title = tcpHistoryTitle,
-                                                summary = tcpHistorySummary,
-                                                onClick = onTcpHistory,
-                                            )
-                                        }
-                                        if (entry.key == HookConfig.KEY_DEV_OPTIONS) {
-                                            var injectDeveloperMenu by remember {
-                                                mutableStateOf(
-                                                    prefs.getBoolean(
-                                                        HookConfig.KEY_DEV_OPTIONS_MENU,
-                                                        HookConfig.defaultEnabled(HookConfig.KEY_DEV_OPTIONS_MENU),
-                                                    ),
-                                                )
-                                            }
-                                            DisposableEffect(prefs) {
-                                                val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                                                    if (key == HookConfig.KEY_DEV_OPTIONS_MENU) {
-                                                        injectDeveloperMenu = prefs.getBoolean(
-                                                            HookConfig.KEY_DEV_OPTIONS_MENU,
-                                                            HookConfig.defaultEnabled(HookConfig.KEY_DEV_OPTIONS_MENU),
-                                                        )
-                                                    }
-                                                }
-                                                prefs.registerOnSharedPreferenceChangeListener(listener)
-                                                onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-                                            }
-                                            AnimatedVisibility(
-                                                visible = available && checked,
-                                                enter = expandVertically(
-                                                    animationSpec = tween(250, easing = FastOutSlowInEasing),
-                                                    expandFrom = Alignment.Top,
-                                                ) + fadeIn(animationSpec = tween(200)),
-                                                exit = shrinkVertically(
-                                                    animationSpec = tween(250, easing = FastOutSlowInEasing),
-                                                    shrinkTowards = Alignment.Top,
-                                                ) + fadeOut(animationSpec = tween(150)),
-                                            ) {
-                                                SwitchPreference(
-                                                    checked = available && injectDeveloperMenu,
-                                                    onCheckedChange = {
-                                                        if (available) {
-                                                            injectDeveloperMenu = it
-                                                            prefs.edit().putBoolean(HookConfig.KEY_DEV_OPTIONS_MENU, it).apply()
-                                                        }
-                                                    },
-                                                    title = developerMenuTitle,
-                                                    summary = developerMenuSummary,
-                                                    enabled = available,
-                                                )
-                                            }
-                                        }
-                                        AnimatedVisibility(
-                                            visible = entry.key == HookConfig.KEY_KEEP_BACKGROUND && available && checked,
-                                            enter = expandVertically(
-                                                animationSpec = tween(250, easing = FastOutSlowInEasing),
-                                                expandFrom = Alignment.Top,
-                                            ) + fadeIn(animationSpec = tween(200)),
-                                            exit = shrinkVertically(
-                                                animationSpec = tween(250, easing = FastOutSlowInEasing),
-                                                shrinkTowards = Alignment.Top,
-                                            ) + fadeOut(animationSpec = tween(150)),
-                                        ) {
-                                            ArrowPreference(
-                                                title = backgroundListTitle,
-                                                summary = backgroundListSummary,
-                                                onClick = {
-                                                    onBackgroundWhitelist()
-                                                },
-                                            )
-                                        }
-                                    }
+                                    key(entry.key) { renderEntry(entry) }
                                 }
                             }
                         }

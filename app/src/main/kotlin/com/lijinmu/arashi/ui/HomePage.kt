@@ -13,8 +13,10 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lijinmu.arashi.BuildConfig
 import com.lijinmu.arashi.Main
@@ -30,7 +32,7 @@ internal fun HomePage(a: Main, onHookSettings: () -> Unit, onUninstallSettings: 
         val active by rememberSystemServerActivation(a)
         ModuleStatus(active)
         Destinations(
-            Destination("Hook 设置", "管理模块功能与作用域", Icons.Rounded.Extension, onHookSettings),
+            Destination("Hook 设置", "管理模块功能和开关", Icons.Rounded.Extension, onHookSettings),
             Destination("包管理服务管控", "管理卸载、冻结等请求", Icons.Rounded.Apps, onUninstallSettings),
         )
         Group("当前设备") {
@@ -46,7 +48,7 @@ private fun DeviceRow(label: String, value: String) {
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body1)
-        Text(value, modifier = Modifier.weight(2f, fill = false), style = MiuixTheme.textStyles.body2,
+        Text(value, modifier = Modifier.weight(2f), textAlign = TextAlign.End, style = MiuixTheme.textStyles.body2,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
 }
@@ -106,7 +108,7 @@ private data class Destination(
 @Composable
 private fun Destinations(first: Destination, second: Destination) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 600.dp) {
+        if (maxWidth >= 600.dp && LocalDensity.current.fontScale <= 1.3f) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 DestinationTile(first, Modifier.weight(1f).fillMaxHeight())
                 DestinationTile(second, Modifier.weight(1f).fillMaxHeight())

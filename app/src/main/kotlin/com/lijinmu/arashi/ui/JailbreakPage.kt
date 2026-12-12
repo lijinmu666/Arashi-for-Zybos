@@ -22,7 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.automirrored.rounded.FactCheck
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.runtime.*
@@ -118,7 +118,7 @@ internal fun JailbreakPage(a: Main) = Page(a, "越狱") {
                     }
                     val statusIcon = when (visibleStage) {
                         1, 6, 8, 9 -> Icons.Rounded.ErrorOutline
-                        2 -> Icons.Rounded.FactCheck
+                        2 -> Icons.AutoMirrored.Rounded.FactCheck
                         4 -> Icons.Rounded.HourglassTop
                         5 -> Icons.Rounded.CheckCircle
                         7 -> Icons.Rounded.Download

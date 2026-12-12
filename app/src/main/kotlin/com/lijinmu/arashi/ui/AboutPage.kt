@@ -98,62 +98,38 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
     }
     Group("应用信息") {
         AboutRow("版本号", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", onClick = {
-                val now = SystemClock.elapsedRealtime()
-                versionTapCount = if (now - lastVersionTapAt <= 1200L) versionTapCount + 1 else 1
-                lastVersionTapAt = now
-                if (versionTapCount >= 7) {
-                    versionTapCount = 0
-                    lastVersionTapAt = 0L
-                    disableSnPackageFilter = prefs.getBoolean(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER, false)
-                    allowZybSystemApi = prefs.getBoolean(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API, false)
-                    showConsole = uiPrefs.getBoolean(SHOW_CONSOLE_TAB, false)
-                    showUnpublishedHooks = true
-                }
+            val now = SystemClock.elapsedRealtime()
+            versionTapCount = if (now - lastVersionTapAt <= 1200L) versionTapCount + 1 else 1
+            lastVersionTapAt = now
+            if (versionTapCount >= 7) {
+                versionTapCount = 0
+                lastVersionTapAt = 0L
+                disableSnPackageFilter = prefs.getBoolean(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER, false)
+                allowZybSystemApi = prefs.getBoolean(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API, false)
+                showConsole = uiPrefs.getBoolean(SHOW_CONSOLE_TAB, false)
+                showUnpublishedHooks = true
+            }
         })
         AboutRow("作者", "李瑾沐", arrow = true, onClick = {
             MiuixPages.showDetails(a, "关于作者", "我的名字叫李瑾沐（€rustStore 或者是 H…Hey），一名独立开发者。可以在我的网站或者群聊上找到我")
         })
     }
     Group("链接与交流") {
-        AboutRow("Arashi 官网", "arashi.lijinmu.com", externalLink = true, onClick = {
-            val url = "https://arashi.lijinmu.com"
-            try {
-                a.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-            } catch (_: android.content.ActivityNotFoundException) {
-                MiuixPages.showMessage(a, "无法打开链接", "请先安装可打开网页的应用")
-            }
-        })
-        AboutRow("GitHub 仓库", "lijinmu666/Arashi-for-Zybos", externalLink = true, onClick = {
-            val url = "https://github.com/lijinmu666/Arashi-for-Zybos"
-            try {
-                a.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-            } catch (_: android.content.ActivityNotFoundException) {
-                MiuixPages.showMessage(a, "无法打开链接", "请先安装可打开网页的应用")
-            }
-        })
-        AboutRow("Telegram", "t.me/asi_zyb", externalLink = true, onClick = {
-            val url = "https://t.me/asi_zyb"
-            try {
-                a.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-            } catch (_: android.content.ActivityNotFoundException) {
-                MiuixPages.showMessage(a, "无法打开链接", "请先安装可打开网页的应用")
-            }
-        })
-        AboutRow("QQ 群聊", "加入 Arashi 用户交流与反馈群", externalLink = true, onClick = {
-            val url = "https://qun.qq.com/universal-share/share?ac=1&authKey=i%2Bh3ZyTelsMfhjWvc8srNCHnS4BMGrsr4hj1fDcEXx0fC5ECgHyUjh45kS5qiQ3W&busi_data=eyJncm91cENvZGUiOiIxMTI1MTkwMzUwIiwidG9rZW4iOiIrRFg2KzdBTHhRRlZKODZjUUt2U2gySFRBaHFBeFNIYTdFTFc0emcydXJuTEZsN1dvS3MwT1J4ZFF2dnNJNUhOIiwidWluIjoiODQxNTYzNjAifQ%3D%3D&data=PB0LIOhizgFR_GzQFzdDn6FEbw0rzkzMw5JbqCzMZp0t72lHOOiSfSqMcISpvsGOvjkcACA_44t9aKGSV3GaNQ&svctype=4&tempid=h5_group_info"
-            try {
-                a.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-            } catch (_: android.content.ActivityNotFoundException) {
-                MiuixPages.showMessage(a, "无法打开链接", "请先安装可打开网页的应用")
-            }
-        })
-        AboutRow("lijinmu.com", "前往我的主页", externalLink = true, onClick = {
-            val url = "https://lijinmu.com"
-            try {
-                a.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-            } catch (_: android.content.ActivityNotFoundException) {
-                MiuixPages.showMessage(a, "无法打开链接", "请先安装可打开网页的应用")
-            }
-        })
+        ExternalLink(a, "Arashi 官网", "arashi.lijinmu.com", "https://arashi.lijinmu.com")
+        ExternalLink(a, "GitHub 仓库", "lijinmu666/Arashi-for-Zybos", "https://github.com/lijinmu666/Arashi-for-Zybos")
+        ExternalLink(a, "Telegram", "t.me/asi_zyb", "https://t.me/asi_zyb")
+        ExternalLink(a, "QQ 群聊", "加入 Arashi 用户交流与反馈群", "https://qun.qq.com/universal-share/share?ac=1&authKey=i%2Bh3ZyTelsMfhjWvc8srNCHnS4BMGrsr4hj1fDcEXx0fC5ECgHyUjh45kS5qiQ3W&busi_data=eyJncm91cENvZGUiOiIxMTI1MTkwMzUwIiwidG9rZW4iOiIrRFg2KzdBTHhRRlZKODZjUUt2U2gySFRBaHFBeFNIYTdFTFc0emcydXJuTEZsN1dvS3MwT1J4ZFF2dnNJNUhOIiwidWluIjoiODQxNTYzNjAifQ%3D%3D&data=PB0LIOhizgFR_GzQFzdDn6FEbw0rzkzMw5JbqCzMZp0t72lHOOiSfSqMcISpvsGOvjkcACA_44t9aKGSV3GaNQ&svctype=4&tempid=h5_group_info")
+        ExternalLink(a, "lijinmu.com", "前往我的主页", "https://lijinmu.com")
+    }
+}
+
+@Composable
+private fun ExternalLink(a: ComponentActivity, title: String, summary: String, url: String) {
+    AboutRow(title, summary, externalLink = true) {
+        try {
+            a.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+        } catch (_: android.content.ActivityNotFoundException) {
+            MiuixPages.showMessage(a, "无法打开链接", "请先安装可打开网页的应用")
+        }
     }
 }

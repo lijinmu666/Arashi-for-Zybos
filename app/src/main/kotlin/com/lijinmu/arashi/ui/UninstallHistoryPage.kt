@@ -7,7 +7,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.lijinmu.arashi.uninstall.UninstallConfig
 import com.lijinmu.arashi.uninstall.UninstallHistoryStore
@@ -23,7 +22,6 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -123,42 +121,32 @@ internal fun UninstallHistoryPage(a: ComponentActivity, back: () -> Unit = a::fi
                     val time = remember(record.time) {
                         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(record.time))
                     }
-                    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(
-                                    if (record.allowed) "允许" else "拒绝",
-                                    color = if (record.allowed) Color(0xFF36A866) else Color(0xFFE05252),
-                                    style = MiuixTheme.textStyles.title3,
-                                )
-                                Text(time, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    RecordCard(if (record.allowed) "允许" else "拒绝", time, warning = !record.allowed) {
+                        Text("操作：" + UninstallConfig.operationLabel(record.operation))
+                        if (record.operation == UninstallConfig.FREEZE) {
+                            val state = when (record.requestedState) {
+                                2 -> "disabled"
+                                3 -> "disabled-user"
+                                4 -> "disabled-until-used"
+                                else -> record.requestedState.toString()
                             }
-                            Text("操作：" + UninstallConfig.operationLabel(record.operation))
-                            if (record.operation == UninstallConfig.FREEZE) {
-                                val state = when (record.requestedState) {
-                                    2 -> "disabled"
-                                    3 -> "disabled-user"
-                                    4 -> "disabled-until-used"
-                                    else -> record.requestedState.toString()
-                                }
-                                Text("请求状态：$state · 用户：${record.userId}")
-                            }
-                            Text("目标应用：" + (record.targetName ?: record.targetPackage ?: "未知应用"))
-                            if (!record.targetPackage.isNullOrBlank()
-                                && record.targetPackage != record.targetName) {
-                                Text(record.targetPackage.orEmpty(),
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            }
-                            Text("发起方：" + (record.callerName ?: "进程") + " (" + record.callerUid + ")")
-                            if (!record.callerPackage.isNullOrBlank()
-                                && record.callerPackage != record.callerName) {
-                                Text(record.callerPackage.orEmpty(),
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            }
-                            if (record.callerPid > 0) Text("发起进程 PID：${record.callerPid}")
-                            Text("原因：" + (record.reason ?: "未知"),
+                            Text("请求状态：$state · 用户：${record.userId}")
+                        }
+                        Text("目标应用：" + (record.targetName ?: record.targetPackage ?: "未知应用"))
+                        if (!record.targetPackage.isNullOrBlank()
+                            && record.targetPackage != record.targetName) {
+                            Text(record.targetPackage.orEmpty(),
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                         }
+                        Text("发起方：" + (record.callerName ?: "进程") + " (" + record.callerUid + ")")
+                        if (!record.callerPackage.isNullOrBlank()
+                            && record.callerPackage != record.callerName) {
+                            Text(record.callerPackage.orEmpty(),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        }
+                        if (record.callerPid > 0) Text("发起进程 PID：${record.callerPid}")
+                        Text("原因：" + (record.reason ?: "未知"),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                     }
                 }
                 if (records.isEmpty() && !loading && loadError == null) {
@@ -168,10 +156,10 @@ internal fun UninstallHistoryPage(a: ComponentActivity, back: () -> Unit = a::fi
                     item { LoadingCard("加载记录") }
                 }
                 if (loadError != null) {
-                    item { InfoCard("读取失败：" + loadError) }
+                    item { IntroCard("读取失败：" + loadError, warning = true) }
                 }
                 if (clearError != null) {
-                    item { InfoCard("清空失败：" + clearError) }
+                    item { IntroCard("清空失败：" + clearError, warning = true) }
                 }
                 if (hasMore && !loading && !clearing && loadError == null) {
                     item {
