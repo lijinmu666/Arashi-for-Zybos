@@ -3,23 +3,26 @@ package com.lijinmu.arashi.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.ui.Alignment
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.lijinmu.arashi.tcp.TcpHistoryActivity
 import com.lijinmu.arashi.tcp.TcpHistoryStore
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,13 +32,8 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 internal fun TcpHistoryPage(a: androidx.activity.ComponentActivity, back: () -> Unit = a::finish) {
@@ -104,18 +102,8 @@ internal fun TcpHistoryPage(a: androidx.activity.ComponentActivity, back: () -> 
             }
         }
     }
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
-        topBar = {
-            SmallTopAppBar(
-                title = "TCP 拦截记录",
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Icon(MiuixIcons.Back, contentDescription = "返回")
-                    }
-                },
-            )
-        },
+    ListPage(
+        "TCP 拦截记录", back,
     ) { innerPadding ->
         PullToRefresh(
             isRefreshing = refreshingRequested || (loading && !initialLoading),
@@ -123,13 +111,9 @@ internal fun TcpHistoryPage(a: androidx.activity.ComponentActivity, back: () -> 
             modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
             refreshTexts = listOf("下拉刷新", "松开刷新", "正在刷新", "刷新完成"),
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            PageList {
                 item {
-                    TcpInfoCard("记录已拦截的 login.fail 通知，错误码来自广播，响应字段在捕获到对应登录流程时显示。记录不包含登录令牌和设备密钥")
+                    IntroCard("记录已拦截的 login.fail 通知，错误码来自广播，响应字段在捕获到对应登录流程时显示。记录不包含登录令牌和设备密钥")
                 }
                 item {
                     LoadingTextButton("清空记录", { confirmClear = true }, Modifier.fillMaxWidth(),
@@ -180,8 +164,8 @@ internal fun TcpHistoryPage(a: androidx.activity.ComponentActivity, back: () -> 
                     }
                 }
                 if (loading) item { LoadingCard("加载记录") }
-                if (error != null) item { TcpInfoCard("操作失败：" + error.orEmpty()) }
-                if (records.isEmpty() && !loading && error == null) item { TcpInfoCard("暂无 TCP 拦截记录") }
+                if (error != null) item { InfoCard("操作失败：" + error.orEmpty()) }
+                if (records.isEmpty() && !loading && error == null) item { EmptyState("暂无 TCP 拦截记录", Icons.Rounded.History) }
                 if (hasMore && !loading && !clearing && error == null) item {
                     TextButton("加载更多", { request++ }, Modifier.fillMaxWidth())
                 }
@@ -203,12 +187,5 @@ internal fun TcpHistoryPage(a: androidx.activity.ComponentActivity, back: () -> 
                 }, Modifier.weight(1f))
             }
         }
-    }
-}
-
-@Composable
-private fun TcpInfoCard(text: String) {
-    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-        Text(text, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
 }

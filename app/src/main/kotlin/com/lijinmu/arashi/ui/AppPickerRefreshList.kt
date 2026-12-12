@@ -1,18 +1,12 @@
 package com.lijinmu.arashi.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.PullToRefresh
-import top.yukonga.miuix.kmp.basic.Text
 
 /** Keep the last successful snapshot visible while refreshing, including after a failure. */
 internal class AppPickerData<T> {
@@ -68,16 +62,12 @@ internal fun <T> AppPickerRefreshList(
         modifier = modifier,
         refreshTexts = listOf("下拉刷新", "松开刷新", "正在刷新", "刷新完成"),
     ) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        PageList {
             if (data.loading && !data.initialized) {
                 item(key = "picker-loading") { LoadingCard("加载应用") }
             }
             data.error?.let { error ->
-                item(key = "picker-error") { Text("加载失败：$error，下拉可重试") }
+                item(key = "picker-error") { IntroCard("加载失败：$error，下拉可重试", warning = true) }
             }
             content()
         }

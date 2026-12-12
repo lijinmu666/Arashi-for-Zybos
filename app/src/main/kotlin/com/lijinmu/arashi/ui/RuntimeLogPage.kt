@@ -6,15 +6,20 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import com.lijinmu.arashi.logs.RuntimeLogStore
+import java.io.IOException
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -23,14 +28,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.*
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Composable
 internal fun RuntimeLogPage(a: ComponentActivity, back: () -> Unit) {
@@ -141,17 +140,9 @@ internal fun RuntimeLogPage(a: ComponentActivity, back: () -> Unit) {
         }
     }
 
-    Scaffold(
-        modifier = Modifier.fillMaxSize(),
+    ListPage(
+        "运行日志", back,
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = {
-            SmallTopAppBar(
-                title = "运行日志",
-                navigationIcon = {
-                    IconButton(onClick = back) { Icon(MiuixIcons.Back, contentDescription = "返回") }
-                },
-            )
-        },
     ) { innerPadding ->
         PullToRefresh(
             isRefreshing = refreshing,
@@ -159,13 +150,9 @@ internal fun RuntimeLogPage(a: ComponentActivity, back: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
             refreshTexts = listOf("下拉刷新", "松开刷新", "正在刷新", "刷新完成"),
         ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+            PageList {
                 item {
-                    LogInfoCard("仅保留最近 12 小时的应用运行与 Hook 加载日志。导出包含全部保留日志，日志量过大时优先保留最新记录")
+                    IntroCard("仅保留最近 12 小时的应用运行与 Hook 加载日志。导出包含全部保留日志，日志量过大时优先保留最新记录")
                 }
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -183,9 +170,9 @@ internal fun RuntimeLogPage(a: ComponentActivity, back: () -> Unit) {
                     }
                 }
                 if (initialLoading || (loading && !refreshing) || clearing) item {
-                    LogInfoCard(if (clearing) "正在清除日志…" else "正在读取日志…")
+                    LoadingCard(if (clearing) "正在清除日志…" else "正在读取日志…")
                 }
-                if (error != null) item { LogInfoCard("操作失败：${error.orEmpty()}") }
+                if (error != null) item { InfoCard("操作失败：${error.orEmpty()}") }
                 items(records, key = { it.id }) { record ->
                     var expanded by rememberSaveable(record.id) { mutableStateOf(false) }
                     val timestamp = remember(record.time) {
@@ -217,7 +204,7 @@ internal fun RuntimeLogPage(a: ComponentActivity, back: () -> Unit) {
                     }
                 }
                 if (!initialLoading && !loading && records.isEmpty() && error == null) item {
-                    LogInfoCard("最近 12 小时内暂无日志")
+                    EmptyState("最近 12 小时内暂无日志", Icons.Rounded.History)
                 }
                 if (hasMore) item {
                     TextButton("加载更多", { scope.launch { load(reset = false) } }, Modifier.fillMaxWidth(), enabled = !busy)
@@ -255,12 +242,5 @@ internal fun RuntimeLogPage(a: ComponentActivity, back: () -> Unit) {
                 }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
             }
         }
-    }
-}
-
-@Composable
-private fun LogInfoCard(text: String) {
-    Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-        Text(text, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
 }

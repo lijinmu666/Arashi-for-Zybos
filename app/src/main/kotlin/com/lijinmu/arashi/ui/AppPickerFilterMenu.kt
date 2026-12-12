@@ -1,21 +1,22 @@
 package com.lijinmu.arashi.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -55,23 +56,21 @@ internal fun AppPickerFilterTags(
     val colors = MiuixTheme.colorScheme
     val haptic = LocalHapticFeedback.current
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         labels.forEachIndexed { index, label ->
-            // Chip proportions and feedback follow SukiSU Nova's SuperUserMiuix header.
             val isSelected = selectedIndex == index
             Text(
                 text = label,
                 modifier = Modifier
-                    .semantics { selected = isSelected }
                     .clip(CircleShape)
                     .background(if (isSelected) colors.primary else colors.surfaceContainer)
-                    .clickable {
+                    .selectable(selected = isSelected, role = Role.RadioButton) {
                         haptic.performHapticFeedback(HapticFeedbackType.VirtualKey)
                         onSelect(index)
                     }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (isSelected) colors.onPrimary else colors.onSurfaceVariantSummary,
@@ -124,6 +123,5 @@ internal fun ManualAppPickerDialog(
 
 @Composable
 internal fun AppPickerStatus(status: String) {
-    Text(status, modifier = Modifier.fillMaxWidth().padding(start = 12.dp),
-        color = MiuixTheme.colorScheme.primary, style = MiuixTheme.textStyles.footnote1)
+    SectionTitle(status)
 }

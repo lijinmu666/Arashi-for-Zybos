@@ -3,9 +3,6 @@ package com.lijinmu.arashi.ui
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import androidx.activity.ComponentActivity
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -18,6 +15,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cottage
+import androidx.compose.material.icons.rounded.Handyman
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,21 +36,17 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cottage
-import androidx.compose.material.icons.rounded.Handyman
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.Security
-import top.yukonga.miuix.kmp.theme.MiuixTheme
-
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
+import androidx.compose.ui.unit.sp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import com.lijinmu.arashi.ui.installerx.library.FloatingBottomBar
 import com.lijinmu.arashi.ui.installerx.library.FloatingBottomBarMode
-import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal const val SHOW_CONSOLE_TAB = "show_console_tab"
 
@@ -79,15 +78,15 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val pages = ArashiTab.entries.filter { showConsole || it != ArashiTab.Console }
+    val pages = remember(showConsole) { ArashiTab.entries.filter { showConsole || it != ArashiTab.Console } }
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     val states = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
     val backdrop = if (android.os.Build.VERSION.SDK_INT >= 33) rememberLayerBackdrop() else null
     val legacyLayer = rememberGraphicsLayer()
     var pageOrigin by remember { mutableStateOf(Offset.Zero) }
-    val labels = pages.map { it.label }
-    val icons = pages.map { it.icon }
+    val labels = remember(pages) { pages.map { it.label } }
+    val icons = remember(pages) { pages.map { it.icon } }
     val select: (Int) -> Unit = { index ->
         scope.launch { pager.animateScrollToPage(index, animationSpec = spring(dampingRatio = 0.9f, stiffness = 400f)) }
     }
@@ -99,23 +98,22 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
         isBackEnabled = pager.currentPage != 0,
         onBackCompleted = { select(0) },
     )
-    Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            bottomBar = {
-                if (style != 1) NavigationBar {
-                    labels.forEachIndexed { index, label ->
-                        NavigationBarItem(
-                            selected = pager.targetPage == index, onClick = { select(index) },
-                            icon = icons[index], label = label,
-                        )
-                    }
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (style != 1) NavigationBar {
+                labels.forEachIndexed { index, label ->
+                    NavigationBarItem(
+                        selected = pager.targetPage == index, onClick = { select(index) },
+                        icon = icons[index], label = label,
+                    )
                 }
-            },
-        ) { padding ->
-            // Keep the floating bar inside the root Scaffold so its overlay host
-            // draws dialogs and dimming above both navigation styles.
-            Box(Modifier.fillMaxSize()) {
+            }
+        },
+    ) { padding ->
+        // Keep the floating bar inside the root Scaffold so its overlay host
+        // draws dialogs and dimming above both navigation styles.
+        Box(Modifier.fillMaxSize()) {
             HorizontalPager(
                 state = pager,
                 key = { pages[it].stateKey },
@@ -137,30 +135,28 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
                     }
                 }
             }
-        if (style == 1 && backdrop != null) Box(
-            Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp),
-        ) {
-            FloatingBottomBar(
-                items = labels,
-                selectedIndex = { pager.targetPage },
-                onSelected = select,
-                backdrop = backdrop,
-                mode = FloatingBottomBarMode.LiquidGlass,
-                iconContent = { _, index -> Icon(icons[index], contentDescription = null) },
-                labelContent = { label, _ ->
-                    Text(label, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false)
-                },
+            if (style == 1 && backdrop != null) Box(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
+            ) {
+                FloatingBottomBar(
+                    items = labels,
+                    selectedIndex = { pager.targetPage.coerceIn(pages.indices) },
+                    onSelected = select,
+                    backdrop = backdrop,
+                    mode = FloatingBottomBarMode.LiquidGlass,
+                    iconContent = { _, index -> Icon(icons[index], contentDescription = null) },
+                    labelContent = { label, _ ->
+                        Text(label, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false)
+                    },
+                )
+            }
+            if (style == 1 && backdrop == null) LegacyGlassNavigationBar(
+                selected = pager.targetPage.coerceIn(pages.indices), onSelected = select, backdrop = legacyLayer,
+                labels = labels, icons = icons,
+                pageOrigin = pageOrigin,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
             )
         }
-        if (style == 1 && backdrop == null) LegacyGlassNavigationBar(
-            selected = pager.targetPage, onSelected = select, backdrop = legacyLayer,
-            labels = labels, icons = icons,
-            pageOrigin = pageOrigin,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp),
-        )
-            }
-        }
-
     }
 }
 
@@ -184,9 +180,10 @@ private fun LegacyGlassNavigationBar(
     val surface = MiuixTheme.colorScheme.surfaceContainer
     val primary = MiuixTheme.colorScheme.primary
     val onSurface = MiuixTheme.colorScheme.onSurface
-    Box(modifier) {
+    BoxWithConstraints(modifier.widthIn(max = if (labels.size > 4) 392.dp else 336.dp).fillMaxWidth()) {
+        val tabWidth = ((maxWidth - 12.dp) / labels.size).coerceAtLeast(0.dp)
         Box(
-            Modifier.width(336.dp).height(76.dp)
+            Modifier.fillMaxWidth().height(76.dp)
                 .shadow(12.dp, CircleShape).clip(CircleShape)
                 .onGloballyPositioned { origin = it.positionInRoot() }
                 .selectableGroup(),
@@ -202,8 +199,8 @@ private fun LegacyGlassNavigationBar(
                 .background(surface.copy(alpha = 0.68f))
                 .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)))
                 .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.5f), onSurface.copy(alpha = 0.08f))), CircleShape))
-            Box(Modifier.padding(6.dp).offset(x = (324.dp / labels.size) * position)
-                .width(324.dp / labels.size).fillMaxHeight().clip(CircleShape)
+            Box(Modifier.padding(6.dp).offset(x = tabWidth * position)
+                .width(tabWidth).fillMaxHeight().clip(CircleShape)
                 .background(primary.copy(alpha = 0.16f))
                 .border(0.75.dp, Color.White.copy(alpha = 0.25f), CircleShape))
             Row(Modifier.fillMaxSize().padding(6.dp)) {
@@ -217,7 +214,7 @@ private fun LegacyGlassNavigationBar(
                     ) {
                         Icon(icons[index], contentDescription = null,
                             tint = tint, modifier = Modifier.size(24.dp))
-                        Text(label, color = tint, style = MiuixTheme.textStyles.footnote1)
+                        Text(label, color = tint, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false)
                     }
                 }
             }

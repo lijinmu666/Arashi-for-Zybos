@@ -1,0 +1,157 @@
+package com.lijinmu.arashi.ui
+
+import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.lijinmu.arashi.BuildConfig
+import com.lijinmu.arashi.Main
+import top.yukonga.miuix.kmp.basic.*
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun HomePage(a: Main, onHookSettings: () -> Unit, onUninstallSettings: () -> Unit) =
+    Page(a, "Arashi") {
+        val active by rememberSystemServerActivation(a)
+        ModuleStatus(active)
+        Destinations(
+            Destination("Hook 设置", "管理模块功能与作用域", Icons.Rounded.Extension, onHookSettings),
+            Destination("包管理服务管控", "管理卸载、冻结等请求", Icons.Rounded.Apps, onUninstallSettings),
+        )
+        Group("当前设备") {
+            DeviceRow("设备型号", Build.MODEL)
+            DeviceRow("系统版本", "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
+        }
+    }
+
+@Composable
+private fun DeviceRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
+        .padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body1)
+        Text(value, modifier = Modifier.weight(2f, fill = false), style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+    }
+}
+
+@Composable
+private fun ModuleStatus(active: Boolean) {
+    val colors = MiuixTheme.colorScheme
+    val accent by animateColorAsState(if (active) colors.primary else warningColor(), label = "activation")
+    Card(Modifier.fillMaxWidth(), cornerRadius = 24.dp, colors = CardDefaults.defaultColors(
+        color = accent.copy(alpha = 0.10f), contentColor = colors.onSurface,
+    )) {
+        Box(Modifier.fillMaxWidth().clipToBounds().semantics(mergeDescendants = true) {}) {
+            // The wind lines occupy the trailing edge and scale with the status card.
+            Canvas(Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                repeat(10) { index ->
+                    val rise = index * h * 0.048f
+                    val wave = Path().apply {
+                        moveTo(w * 0.38f, h * 1.12f + rise)
+                        cubicTo(w * 0.61f, h * 0.48f + rise, w * 0.73f, h * 0.99f - rise,
+                            w * 1.05f, h * 0.08f + rise)
+                    }
+                    drawPath(wave, accent.copy(alpha = 0.14f), style = Stroke(1.5.dp.toPx()))
+                }
+            }
+            Column(Modifier.padding(horizontal = 22.dp, vertical = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Icon(if (active) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                        contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+                    Text("LSPosed", style = MiuixTheme.textStyles.body2, color = colors.onSurface)
+                }
+                Text(if (active) "已激活" else "未激活", color = colors.onSurface,
+                    style = MiuixTheme.textStyles.title1.copy(fontWeight = FontWeight.SemiBold))
+                Text("Arashi ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    color = colors.onSurfaceVariantSummary, style = MiuixTheme.textStyles.footnote1)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ToolboxPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit) =
+    Page(a, "工具箱") {
+        Destinations(
+            Destination("管控和云控", DEVICE_CONTROL_DESCRIPTION, Icons.Rounded.Block, onDeviceControl),
+            Destination("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, Icons.Rounded.Edit, onSettingsEditor),
+        )
+    }
+
+private data class Destination(
+    val title: String, val summary: String, val icon: ImageVector, val open: () -> Unit,
+)
+
+@Composable
+private fun Destinations(first: Destination, second: Destination) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 600.dp) {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                DestinationTile(first, Modifier.weight(1f).fillMaxHeight())
+                DestinationTile(second, Modifier.weight(1f).fillMaxHeight())
+            }
+        } else {
+            Card(Modifier.fillMaxWidth()) {
+                Column {
+                    Link(first.title, first.summary, first.icon, first.open)
+                    Link(second.title, second.summary, second.icon, second.open)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DestinationTile(item: Destination, modifier: Modifier) {
+    Card(modifier = modifier, onClick = item.open, insideMargin = PaddingValues(20.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                PreferenceIcon(item.icon)
+                Icon(MiuixIcons.Basic.ArrowRight, contentDescription = null, modifier = Modifier.size(10.dp, 16.dp),
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(item.title, style = MiuixTheme.textStyles.title3)
+            Text(item.summary, style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        }
+    }
+}
+
+@Composable
+internal fun UnsupportedDevicePage(a: Main) = Page(a, "Arashi") {
+    OverlayDialog(
+        show = true,
+        summary = "当前系统不支持 Arashi",
+        onDismissRequest = a::exitUnsupportedDevice,
+    ) {
+        TextButton(
+            "确定",
+            a::exitUnsupportedDevice,
+            Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.textButtonColorsPrimary(),
+        )
+    }
+}
