@@ -184,11 +184,13 @@ internal fun HookPage(
     }
 
     val prefs = a.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE)
+    var hookValues by remember(prefs) { mutableStateOf(prefs.all) }
     var backgroundSelected by remember {
         mutableStateOf(prefs.getStringSet(HookConfig.KEY_KEEP_BACKGROUND_WHITELIST, emptySet()).orEmpty().toSet())
     }
     DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            hookValues = prefs.all
             if (key == HookConfig.KEY_KEEP_BACKGROUND_WHITELIST) {
                 backgroundSelected = prefs.getStringSet(key, emptySet()).orEmpty().toSet()
             }
@@ -231,26 +233,16 @@ internal fun HookPage(
         if (matching.isEmpty()) null else name to matching
     }
 
+    fun isAvailable(entry: HookItem) = ignoreHookRestrictions || scopes.isAvailable(entry.key)
+    fun isChecked(entry: HookItem) =
+        isAvailable(entry) && HookConfig.isEnabled(hookValues, entry.key, ignoreHookRestrictions)
+    val injectDeveloperMenu = hookValues[HookConfig.KEY_DEV_OPTIONS_MENU] as? Boolean
+        ?: HookConfig.defaultEnabled(HookConfig.KEY_DEV_OPTIONS_MENU)
+
     val renderEntry: @Composable ColumnScope.(HookItem) -> Unit = { entry ->
-        val available = ignoreHookRestrictions || scopes.isAvailable(entry.key)
-        var checked by remember(entry.key, ignoreHookRestrictions) {
-            mutableStateOf(
-                HookConfig.isEnabled(prefs.all, entry.key, ignoreHookRestrictions),
-            )
-        }
-        DisposableEffect(prefs, entry.key, ignoreHookRestrictions) {
-            val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                if (key == entry.key) {
-                    a.runOnUiThread {
-                        checked = HookConfig.isEnabled(prefs.all, entry.key, ignoreHookRestrictions)
-                    }
-                }
-            }
-            prefs.registerOnSharedPreferenceChangeListener(listener)
-            onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-        }
+        val available = isAvailable(entry)
+        val checked = isChecked(entry)
         fun saveHook(enabled: Boolean) {
-            checked = enabled
             prefs.edit().putBoolean(entry.key, enabled).apply()
             val effectMessage = when (entry.key) {
                 HookConfig.KEY_NOTIFICATION_LONG_PRESS,
@@ -303,7 +295,7 @@ internal fun HookPage(
                         }
                     }
                 },
-                checked = available && checked,
+                checked = checked,
                 onCheckedChange = { enabled ->
                     if (available) saveHook(enabled)
                 },
@@ -332,28 +324,8 @@ internal fun HookPage(
             )
         }
         if (entry.key == HookConfig.KEY_DEV_OPTIONS) {
-            var injectDeveloperMenu by remember {
-                mutableStateOf(
-                    prefs.getBoolean(
-                        HookConfig.KEY_DEV_OPTIONS_MENU,
-                        HookConfig.defaultEnabled(HookConfig.KEY_DEV_OPTIONS_MENU),
-                    ),
-                )
-            }
-            DisposableEffect(prefs) {
-                val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                    if (key == HookConfig.KEY_DEV_OPTIONS_MENU) {
-                        injectDeveloperMenu = prefs.getBoolean(
-                            HookConfig.KEY_DEV_OPTIONS_MENU,
-                            HookConfig.defaultEnabled(HookConfig.KEY_DEV_OPTIONS_MENU),
-                        )
-                    }
-                }
-                prefs.registerOnSharedPreferenceChangeListener(listener)
-                onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-            }
             AnimatedVisibility(
-                visible = available && checked,
+                visible = checked,
                 enter = expandVertically(
                     animationSpec = tween(250, easing = FastOutSlowInEasing),
                     expandFrom = Alignment.Top,
@@ -366,10 +338,7 @@ internal fun HookPage(
                 SwitchPreference(
                     checked = available && injectDeveloperMenu,
                     onCheckedChange = {
-                        if (available) {
-                            injectDeveloperMenu = it
-                            prefs.edit().putBoolean(HookConfig.KEY_DEV_OPTIONS_MENU, it).apply()
-                        }
+                        if (available) prefs.edit().putBoolean(HookConfig.KEY_DEV_OPTIONS_MENU, it).apply()
                     },
                     title = developerMenuTitle,
                     summary = developerMenuSummary,
@@ -378,7 +347,7 @@ internal fun HookPage(
             }
         }
         AnimatedVisibility(
-            visible = entry.key == HookConfig.KEY_KEEP_BACKGROUND && available && checked,
+            visible = entry.key == HookConfig.KEY_KEEP_BACKGROUND && checked,
             enter = expandVertically(
                 animationSpec = tween(250, easing = FastOutSlowInEasing),
                 expandFrom = Alignment.Top,
@@ -472,7 +441,10 @@ internal fun HookPage(
                     if (visibleGroups.isEmpty()) item { EmptyState("没有匹配的 Hook 功能") }
                     visibleGroups.forEach { (name, entries) ->
                         item(key = name) {
-                            Group(name, "${entries.size} 项") {
+                            val checkedEntries = entries.filter(::isChecked)
+                            val developerMenuCount = if (injectDeveloperMenu &&
+                                checkedEntries.any { it.key == HookConfig.KEY_DEV_OPTIONS }) 1 else 0
+                            Group(name, "已启用 ${checkedEntries.size + developerMenuCount} 项") {
                                 entries.forEach { entry ->
                                     key(entry.key) { renderEntry(entry) }
                                 }
