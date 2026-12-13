@@ -187,19 +187,19 @@ internal fun EmptyState(message: String, icon: ImageVector = Icons.Rounded.Searc
 }
 
 @Composable
-internal fun PreferenceIcon(icon: ImageVector) {
-    val primary = MiuixTheme.colorScheme.primary
-    Icon(icon, contentDescription = null, tint = primary,
-        modifier = Modifier.padding(end = 14.dp).background(primary.copy(alpha = 0.10f), CircleShape)
+internal fun PreferenceIcon(icon: ImageVector, tint: Color = MiuixTheme.colorScheme.primary) {
+    Icon(icon, contentDescription = null, tint = tint,
+        modifier = Modifier.padding(end = 14.dp).background(tint.copy(alpha = 0.10f), CircleShape)
             .padding(9.dp).size(22.dp))
 }
 
 @Composable
 internal fun Link(title: String, summary: String? = null, icon: ImageVector? = null, action: () -> Unit) {
+    val iconTint = if (MiuixTheme.colorScheme.background.luminance() < 0.4f) Color.White else Color.Black
     ArrowPreference(
         title = title,
         summary = summary,
-        startAction = if (icon == null) null else { { PreferenceIcon(icon) } },
+        startAction = if (icon == null) null else { { PreferenceIcon(icon, tint = iconTint) } },
         onClick = action,
     )
 }
