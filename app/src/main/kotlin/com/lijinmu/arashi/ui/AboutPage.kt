@@ -52,8 +52,6 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
     var versionTapCount by remember { mutableIntStateOf(0) }
     var lastVersionTapAt by remember { mutableLongStateOf(0L) }
     val prefs = remember(a) { a.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE) }
-    val uiPrefs = remember(a) { a.getSharedPreferences("ui", Context.MODE_PRIVATE) }
-    var showConsole by remember { mutableStateOf(false) }
     var showUnpublishedHooks by remember { mutableStateOf(false) }
     var disableSnPackageFilter by remember { mutableStateOf(false) }
     var allowZybSystemApi by remember { mutableStateOf(false) }
@@ -73,11 +71,6 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
                 checked = allowZybSystemApi,
                 onCheckedChange = { allowZybSystemApi = it },
             )
-            SwitchPreference(
-                title = "显示控制台",
-                checked = showConsole,
-                onCheckedChange = { showConsole = it },
-            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton("取消", { showUnpublishedHooks = false }, Modifier.weight(1f))
                 TextButton(
@@ -87,7 +80,6 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
                             .putBoolean(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER, disableSnPackageFilter)
                             .putBoolean(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API, allowZybSystemApi)
                             .apply()
-                        uiPrefs.edit().putBoolean(SHOW_CONSOLE_TAB, showConsole).apply()
                         showUnpublishedHooks = false
                     },
                     Modifier.weight(1f),
@@ -106,7 +98,6 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
                 lastVersionTapAt = 0L
                 disableSnPackageFilter = prefs.getBoolean(HookConfig.KEY_DISABLE_SN_PACKAGE_FILTER, false)
                 allowZybSystemApi = prefs.getBoolean(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API, false)
-                showConsole = uiPrefs.getBoolean(SHOW_CONSOLE_TAB, false)
                 showUnpublishedHooks = true
             }
         })
