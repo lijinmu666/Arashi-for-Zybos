@@ -49,8 +49,6 @@ import com.lijinmu.arashi.ui.installerx.library.FloatingBottomBar
 import com.lijinmu.arashi.ui.installerx.library.FloatingBottomBarMode
 import androidx.compose.ui.unit.sp
 
-internal const val SHOW_CONSOLE_TAB = "show_console_tab"
-
 internal val LocalNavigationContentPadding = compositionLocalOf { 28.dp }
 
 internal enum class ArashiTab(
@@ -59,9 +57,9 @@ internal enum class ArashiTab(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
 ) {
     Home(0, "主页", Icons.Rounded.Cottage),
-    Jailbreak(1, "越狱", Icons.Rounded.Security),
-    Console(2, "控制台", Icons.Rounded.Terminal),
     Toolbox(4, "工具箱", Icons.Rounded.Handyman),
+    Console(2, "控制台", Icons.Rounded.Terminal),
+    Jailbreak(1, "越狱", Icons.Rounded.Security),
     Settings(3, "设置", Icons.Rounded.Settings),
 }
 
@@ -70,16 +68,14 @@ internal enum class ArashiTab(
 internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (ArashiTab) -> Unit) {
     val prefs = remember(a) { a.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE) }
     var style by remember { mutableIntStateOf(prefs.getInt("navigation_style", 0)) }
-    var showConsole by remember(prefs) { mutableStateOf(prefs.getBoolean(SHOW_CONSOLE_TAB, false)) }
     DisposableEffect(prefs) {
         val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "navigation_style") style = prefs.getInt(key, 0)
-            if (key == SHOW_CONSOLE_TAB) showConsole = prefs.getBoolean(SHOW_CONSOLE_TAB, false)
         }
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
-    val pages = ArashiTab.entries.filter { showConsole || it != ArashiTab.Console }
+    val pages = ArashiTab.entries
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
     val states = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
