@@ -7,19 +7,11 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -28,15 +20,10 @@ import com.lijinmu.arashi.BuildConfig
 import com.lijinmu.arashi.tools.DeviceFreezeMode
 import com.lijinmu.arashi.tools.QuickCommandController
 import com.lijinmu.arashi.tools.WorkMode
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -192,29 +179,11 @@ internal fun SettingsPage(
     onFreezeMode: () -> Unit,
     onNotifications: () -> Unit,
     onAbout: () -> Unit,
-    onLogs: () -> Unit,
 ) = Page(a, "设置") {
     val updatePackagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) com.lijinmu.arashi.tools.UpdatePackageInstaller.install(a, uri)
     }
     val prefs = a.getSharedPreferences("ui", Context.MODE_PRIVATE)
-    val logPrefs = remember(a) {
-        a.getSharedPreferences(com.lijinmu.arashi.logs.RuntimeLogStore.PREFS, Context.MODE_PRIVATE)
-    }
-    var loggingEnabled by remember(logPrefs) {
-        mutableStateOf(com.lijinmu.arashi.logs.RuntimeLogStore.isEnabled(a))
-    }
-    var togglingLogs by remember { mutableStateOf(false) }
-    val logsScope = rememberCoroutineScope()
-    DisposableEffect(logPrefs) {
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { changed, key ->
-            if (key == com.lijinmu.arashi.logs.RuntimeLogStore.KEY_ENABLED) {
-                loggingEnabled = changed.getBoolean(key, false)
-            }
-        }
-        logPrefs.registerOnSharedPreferenceChangeListener(listener)
-        onDispose { logPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
     val themeNames = listOf("跟随系统", "开启", "关闭")
     val themeModes = listOf(0, 2, 1)
     var selectedTheme by remember {
@@ -312,50 +281,6 @@ internal fun SettingsPage(
                 },
             )
             SwitchPreference(
-                checked = loggingEnabled,
-                onCheckedChange = { requested ->
-                    if (!togglingLogs) {
-                        togglingLogs = true
-                        loggingEnabled = requested
-                        logsScope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
-                            try {
-                                withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
-                                    com.lijinmu.arashi.logs.RuntimeLogger.setEnabled(a, requested)
-                                }
-                            } catch (cancelled: CancellationException) {
-                                throw cancelled
-                            } catch (failure: Exception) {
-                                MiuixPages.showMessage(a, "切换日志失败", failure.message ?: "无法更新运行日志状态")
-                            } finally {
-                                loggingEnabled = com.lijinmu.arashi.logs.RuntimeLogStore.isEnabled(a)
-                                togglingLogs = false
-                            }
-                        }
-                    }
-                },
-                title = "运行日志",
-                summary = "仅保留最近 12 小时的运行信息与异常",
-                enabled = !togglingLogs,
-            )
-            AnimatedVisibility(
-                visible = loggingEnabled,
-                enter = expandVertically(
-                    animationSpec = tween(250, easing = FastOutSlowInEasing),
-                    expandFrom = Alignment.Top,
-                ) + fadeIn(animationSpec = tween(200)),
-                exit = shrinkVertically(
-                    animationSpec = tween(250, easing = FastOutSlowInEasing),
-                    shrinkTowards = Alignment.Top,
-                ) + fadeOut(animationSpec = tween(150)),
-            ) {
-                ArrowPreference(
-                    title = "查看日志",
-                    summary = "查看、复制、导出或清除运行日志",
-                    enabled = !togglingLogs,
-                    onClick = { if (!togglingLogs && loggingEnabled) onLogs() },
-                )
-            }
-            SwitchPreference(
                 checked = hidden,
                 onCheckedChange = { requested ->
                     if (!isLsposedActive(a)) {
@@ -369,7 +294,7 @@ internal fun SettingsPage(
                                 android.content.pm.PackageManager.DONT_KILL_APP,
                             )
                             hidden = requested
-                            com.lijinmu.arashi.logs.RuntimeLogger.info("Settings", "隐藏桌面图标 = $requested")
+
                         } catch (error: RuntimeException) {
                             MiuixPages.showMessage(a, "切换失败", "无法更改桌面图标状态：${error.message}")
                         }

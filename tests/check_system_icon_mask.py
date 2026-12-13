@@ -16,7 +16,6 @@ STUBS = {
 'android/util/Log.java': 'package android.util;public class Log {public static int w(String a,String b,Throwable t){return 0;}}',
 'com/lijinmu/arashi/xposed/ConfigManager.java': 'package com.lijinmu.arashi.xposed;public class ConfigManager {public static boolean hasSettingsSnapshot(){return false;}public static boolean isEnabledCached(String k){return false;}}',
 'com/lijinmu/arashi/xposed/HookConfig.java': 'package com.lijinmu.arashi.xposed;public class HookConfig {public static final String KEY_IOS_SYSTEM_ICON_MASK="mask";}',
-'com/lijinmu/arashi/logs/HookLogBridge.java': 'package com.lijinmu.arashi.logs;public class HookLogBridge {public static void info(String m){}public static void error(String m,Throwable t){}}',
 'com/lijinmu/arashi/xposed/hooks/IosIconDrawable.java': 'package com.lijinmu.arashi.xposed.hooks;public class IosIconDrawable {public static android.graphics.Path maskFor(android.graphics.RectF r){return new android.graphics.Path();}}',
 'android/content/om/OverlayIdentifier.java': '''package android.content.om;public class OverlayIdentifier {
 public final String owner,name;public OverlayIdentifier(String p,String n){owner=p;name=n;}

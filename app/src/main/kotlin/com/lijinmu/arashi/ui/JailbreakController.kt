@@ -2,7 +2,6 @@ package com.lijinmu.arashi.ui
 
 import android.content.Context
 import com.lijinmu.arashi.jailbreak.DirtyFragVrRunner
-import com.lijinmu.arashi.logs.RuntimeLogger
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +25,6 @@ internal object JailbreakController {
             fun append(line: String) {
                 output.append(line)
                 if (output.length > 16000) output.delete(0, output.length - 16000)
-                RuntimeLogger.info("Jailbreak", line.trim())
             }
             try {
                 check(android.os.Process.myUid() / 100000 == 0) { "请在设备主用户中运行越狱" }

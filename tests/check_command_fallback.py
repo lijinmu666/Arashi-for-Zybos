@@ -14,7 +14,6 @@ public static class Editor {public Editor putString(String k,String v){return th
 'android/os/Handler.java':'package android.os;public class Handler {public Handler(Looper l){}public void post(Runnable r){r.run();}}',
 'androidx/activity/ComponentActivity.java':'package androidx.activity;public class ComponentActivity extends android.content.Context {public boolean isFinishing(){return false;}public boolean isDestroyed(){return false;}}',
 'rikka/shizuku/Shizuku.java':'package rikka.shizuku;public class Shizuku {public static boolean pingBinder(){return true;}public static boolean isPreV11(){return false;}public static int checkSelfPermission(){return 0;}}',
-'com/lijinmu/arashi/logs/RuntimeLogger.java':'package com.lijinmu.arashi.logs;public class RuntimeLogger {public static void info(String t,String s){}}',
 'android/provider/Settings.java':'''package android.provider;public class Settings {
 public static boolean secure,system,write=true;public static int value;
 public static class System {public static boolean canWrite(Object c){return system;}public static boolean putInt(Object r,String k,int v){com.lijinmu.arashi.tools.Check.calls.add("permission");value=v;return write;}public static String getString(Object r,String k){return ""+value;}}

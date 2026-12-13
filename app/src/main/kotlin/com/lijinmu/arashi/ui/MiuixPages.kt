@@ -69,10 +69,6 @@ object MiuixPages {
 
     @JvmStatic fun renderUnsupportedDevice(a: Main) = render(a) { UnsupportedDevicePage(a) }
     @JvmStatic fun showMessage(a: Activity, title: String, body: String) {
-        com.lijinmu.arashi.logs.RuntimeLogger.record(
-            if (title.contains("失败") || title.contains("错误")) "WARN" else "INFO",
-            "Operation", (title + "\n" + body).trim(), null,
-        )
         a.runOnUiThread { messageState(a).value = Message(title, body, feedback = true) }
     }
 

@@ -52,7 +52,7 @@ public final class QuickCommandController {
         String table = system ? "system" : "global";
         String command = "settings put " + table + " " + key + " " + value
                 + " && [ \"$(settings get " + table + " " + key + ")\" = '" + value + "' ]";
-        executeAsync(title, () -> {
+        executeAsync(() -> {
             RootShell.Result commandResult = mode.execute(activity, command);
             if (commandResult.ok) return commandResult;
             RootShell.Result permissionResult = writeSettingsWithPermission(key, system, value);
@@ -95,14 +95,12 @@ public final class QuickCommandController {
 
     public void run(String title, String command, Completion completion) {
         WorkMode mode = WorkMode.get(activity);
-        executeAsync(title, () -> mode.execute(activity, command), completion);
+        executeAsync(() -> mode.execute(activity, command), completion);
     }
 
-    private void executeAsync(String title, Supplier<RootShell.Result> operation, Completion completion) {
-        com.lijinmu.arashi.logs.RuntimeLogger.info("QuickCommands", "执行：" + title);
+    private void executeAsync(Supplier<RootShell.Result> operation, Completion completion) {
         new Thread(() -> {
             RootShell.Result result = operation.get();
-            com.lijinmu.arashi.logs.RuntimeLogger.info("QuickCommands", title + (result.ok ? "：成功" : "：失败"));
             ui.post(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 completion.onComplete(result.ok, result.output);

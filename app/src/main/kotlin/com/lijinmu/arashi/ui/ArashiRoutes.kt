@@ -22,7 +22,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal enum class ArashiRoute : NavKey {
     Main, HookSettings, BackgroundWhitelist, TcpHistory, UninstallSettings,
     UninstallWhitelist, UninstallBlacklist, UninstallBlockedTargets, UninstallUnmanagedTargets,
-    UninstallHistory, Notifications, About, Logs, ZybosEnv, DeviceControl, FreezeApps,
+    UninstallHistory, Notifications, About, ZybosEnv, DeviceControl, FreezeApps,
     SettingsEditor, WorkModeSettings, FreezeModeSettings,
 }
 
@@ -78,7 +78,6 @@ internal fun MainNavigationPage(a: Main) {
                 ArashiRoute.FreezeModeSettings -> FreezeModePage(a, back)
                 ArashiRoute.Notifications -> NotificationSettingsPage(a, back)
                 ArashiRoute.About -> AboutPage(a, back)
-                ArashiRoute.Logs -> RuntimeLogPage(a, back)
                 ArashiRoute.Main -> ArashiNavigation(a) { tab ->
                     when (tab) {
                         ArashiTab.Home -> HomePage(a)
@@ -94,8 +93,7 @@ internal fun MainNavigationPage(a: Main) {
                             onWorkMode = { open(ArashiRoute.WorkModeSettings) },
                             onFreezeMode = { open(ArashiRoute.FreezeModeSettings) },
                             onNotifications = { open(ArashiRoute.Notifications) },
-                            onAbout = { open(ArashiRoute.About) },
-                            onLogs = { open(ArashiRoute.Logs) })
+                            onAbout = { open(ArashiRoute.About) })
                     }
                 }
             }

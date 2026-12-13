@@ -95,8 +95,6 @@ public final class GlobalIconMaskHooks {
                         applied = enabled;
                         appliedUsers = users;
                         lastError = null;
-                        com.lijinmu.arashi.logs.HookLogBridge.info(
-                                enabled ? "已启用系统全局 iOS 图标遮罩" : "已恢复系统默认图标遮罩");
                     }
                 }
             } catch (Throwable error) {
@@ -205,6 +203,5 @@ public final class GlobalIconMaskHooks {
 
     private static void report(String message, Throwable error) {
         Log.w(TAG, message, error);
-        com.lijinmu.arashi.logs.HookLogBridge.error(message, error);
     }
 }

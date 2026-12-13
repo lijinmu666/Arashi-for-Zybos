@@ -13,7 +13,6 @@ public abstract class BasePage extends ComponentActivity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        com.lijinmu.arashi.logs.RuntimeLogger.info("Activity", "打开 " + getClass().getSimpleName());
         // Android 14+ owns cross-Activity predictive transitions. XML/legacy overrides
         // are retained only for older Android releases below.
         if (Build.VERSION.SDK_INT >= 34) {
