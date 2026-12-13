@@ -145,14 +145,14 @@ internal fun JailbreakPage(a: Main) = Page(a, "越狱") {
                     }
                     val summary = when (visibleStage) {
                         1 -> problem
-                        2 -> "确认设备信息后继续"
+                        2 -> "确认设备信息后继续。"
                         3 -> "Arashi 即将开始提权操作。"
-                        4 -> "正在处理，请稍候…"
+                        4 -> "正在处理，请稍候。"
                         5 -> "提权完毕，请前往 KernelSU 继续。"
                         6 -> "提权未完成，可查看详情了解原因。"
                         7 -> "未安装 KernelSU（me.weishu.kernelsu），请先安装。"
-                        8 -> "Arashi 已获得超级用户权限，不建议继续提权"
-                        9 -> "Arashi 已获得 KernelSU 的超级用户权限，无需提权"
+                        8 -> "Arashi 已获得超级用户权限，不建议继续提权。"
+                        9 -> "Arashi 已获得 KernelSU 的超级用户权限，无需提权。"
                         else -> "在不修改系统的情况下使用 KernelSU 的越狱模式。Arashi 将会执行提权操作，以此越狱获得超级用户权限。"
                     }
                     Text(summary, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
@@ -276,7 +276,7 @@ internal fun JailbreakPage(a: Main) = Page(a, "越狱") {
                     6 -> {
                         TextButton("查看详情", {
                             MiuixPages.showDetails(a, "提权详情",
-                                operation.detail.ifBlank { "提权进程已中断，请重启设备后重试" })
+                                operation.detail.ifBlank { "提权进程已中断，请重启设备后重试。" })
                         }, colors = ButtonDefaults.textButtonColors(
                             color = Color.Transparent,
                             textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary,
@@ -352,14 +352,14 @@ internal fun JailbreakPage(a: Main) = Page(a, "越狱") {
                 checked = disableModules,
                 onCheckedChange = { disableModules = it },
                 title = "禁用所有模块",
-                summary = "在 KernelSU 接管前禁用所有已安装模块",
+                summary = "在 KernelSU 接管前禁用所有已安装模块。",
                 checkboxLocation = CheckboxLocation.End,
             )
             CheckboxPreference(
                 checked = softReboot,
                 onCheckedChange = { softReboot = it },
                 title = "越狱后软重启",
-                summary = "越狱成功后重启系统进程而不重启内核",
+                summary = "越狱成功后重启系统进程而不重启内核。",
                 checkboxLocation = CheckboxLocation.End,
             )
         }

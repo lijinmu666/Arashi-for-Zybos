@@ -27,14 +27,10 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun HomePage(a: Main, onHookSettings: () -> Unit, onUninstallSettings: () -> Unit) =
+internal fun HomePage(a: Main) =
     Page(a, "Arashi") {
         val active by rememberSystemServerActivation(a)
         ModuleStatus(active)
-        Destinations(
-            Destination("Hook 设置", "管理模块功能和开关", Icons.Rounded.Extension, onHookSettings),
-            Destination("包管理服务管控", "管理卸载、冻结等请求", Icons.Rounded.Apps, onUninstallSettings),
-        )
         Group("当前设备") {
             DeviceRow("设备型号", Build.MODEL)
             DeviceRow("系统版本", "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
@@ -93,8 +89,17 @@ private fun ModuleStatus(active: Boolean) {
 }
 
 @Composable
-internal fun ToolboxPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit) =
-    Page(a, "工具箱") {
+internal fun FeaturesPage(a: Main, onHookSettings: () -> Unit, onUninstallSettings: () -> Unit) =
+    Page(a, "功能") {
+        Destinations(
+            Destination("Hook 设置", "管理模块功能和开关", Icons.Rounded.Extension, onHookSettings),
+            Destination("包管理服务管控", "管理卸载、冻结等请求", Icons.Rounded.Apps, onUninstallSettings),
+        )
+    }
+
+@Composable
+internal fun ToolsPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit) =
+    Page(a, "工具") {
         Destinations(
             Destination("管控和云控", DEVICE_CONTROL_DESCRIPTION, Icons.Rounded.Block, onDeviceControl),
             Destination("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, Icons.Rounded.Edit, onSettingsEditor),

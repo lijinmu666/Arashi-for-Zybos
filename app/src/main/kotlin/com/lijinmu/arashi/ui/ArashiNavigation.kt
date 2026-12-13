@@ -17,6 +17,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cottage
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
@@ -56,7 +57,8 @@ internal enum class ArashiTab(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
 ) {
     Home(0, "主页", Icons.Rounded.Cottage),
-    Toolbox(4, "工具箱", Icons.Rounded.Handyman),
+    Features(5, "功能", Icons.Rounded.Extension),
+    Tools(4, "工具", Icons.Rounded.Handyman),
     Console(2, "控制台", Icons.Rounded.Terminal),
     Jailbreak(1, "越狱", Icons.Rounded.Security),
     Settings(3, "设置", Icons.Rounded.Settings),

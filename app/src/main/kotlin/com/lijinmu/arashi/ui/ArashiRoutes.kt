@@ -81,14 +81,15 @@ internal fun MainNavigationPage(a: Main) {
                 ArashiRoute.Logs -> RuntimeLogPage(a, back)
                 ArashiRoute.Main -> ArashiNavigation(a) { tab ->
                     when (tab) {
-                        ArashiTab.Home -> HomePage(a,
+                        ArashiTab.Home -> HomePage(a)
+                        ArashiTab.Features -> FeaturesPage(a,
                             onHookSettings = { open(ArashiRoute.HookSettings) },
                             onUninstallSettings = { open(ArashiRoute.UninstallSettings) })
-                        ArashiTab.Jailbreak -> JailbreakPage(a)
-                        ArashiTab.Console -> ZybosConsolePage(a)
-                        ArashiTab.Toolbox -> ToolboxPage(a,
+                        ArashiTab.Tools -> ToolsPage(a,
                             onDeviceControl = { open(ArashiRoute.DeviceControl) },
                             onSettingsEditor = { open(ArashiRoute.SettingsEditor) })
+                        ArashiTab.Console -> ZybosConsolePage(a)
+                        ArashiTab.Jailbreak -> JailbreakPage(a)
                         ArashiTab.Settings -> SettingsPage(a,
                             onWorkMode = { open(ArashiRoute.WorkModeSettings) },
                             onFreezeMode = { open(ArashiRoute.FreezeModeSettings) },
