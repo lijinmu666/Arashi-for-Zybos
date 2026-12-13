@@ -196,12 +196,17 @@ internal fun PreferenceIcon(icon: ImageVector, tint: Color = MiuixTheme.colorSch
 }
 
 @Composable
-internal fun Link(title: String, summary: String? = null, icon: ImageVector? = null, action: () -> Unit) {
+internal fun MonochromePreferenceIcon(icon: ImageVector) {
     val iconTint = if (MiuixTheme.colorScheme.background.luminance() < 0.4f) Color.White else Color.Black
+    PreferenceIcon(icon, tint = iconTint)
+}
+
+@Composable
+internal fun Link(title: String, summary: String? = null, icon: ImageVector? = null, action: () -> Unit) {
     ArrowPreference(
         title = title,
         summary = summary,
-        startAction = if (icon == null) null else { { PreferenceIcon(icon, tint = iconTint) } },
+        startAction = if (icon == null) null else { { MonochromePreferenceIcon(icon) } },
         onClick = action,
     )
 }

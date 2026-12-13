@@ -58,22 +58,23 @@ internal fun HomePage(a: Main) =
         }
         ModuleStatus(active)
         Group("当前设备") {
-            DeviceRow("型号名称", modelName.ifBlank { "未知" })
-            DeviceRow("设备型号", Build.MODEL)
-            DeviceRow("AIbangOS", osVersion.ifBlank { "未知" })
-            DeviceRow("安卓版本", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")
-            DeviceRow("内核版本", kernelVersion)
+            DeviceRow(Icons.Rounded.Badge, "型号名称", modelName.ifBlank { "未知" })
+            DeviceRow(Icons.Rounded.TabletAndroid, "设备型号", Build.MODEL)
+            DeviceRow(Icons.Rounded.Layers, "AIbangOS", osVersion.ifBlank { "未知" })
+            DeviceRow(Icons.Rounded.Android, "安卓版本", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")
+            DeviceRow(Icons.Rounded.Memory, "内核版本", kernelVersion)
             if (showSerial) {
-                DeviceRow("设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
+                DeviceRow(Icons.Rounded.Fingerprint, "设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
                     copyable = !serialNumber.isNullOrBlank(), sensitive = true)
             } else {
-                DeviceRow("设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
+                DeviceRow(Icons.Rounded.Fingerprint, "设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
             }
         }
     }
 
 @Composable
 private fun DeviceRow(
+    icon: ImageVector,
     label: String,
     value: String,
     copyable: Boolean = value.isNotBlank() && value != "未知",
@@ -101,10 +102,11 @@ private fun DeviceRow(
     }
     Row(Modifier.fillMaxWidth().then(interaction).semantics(mergeDescendants = true) {}
         .padding(horizontal = 20.dp, vertical = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body1)
-        Text(value, modifier = Modifier.weight(2f), textAlign = TextAlign.End, style = MiuixTheme.textStyles.body2,
+        MonochromePreferenceIcon(icon)
+        Text(label, style = MiuixTheme.textStyles.body1)
+        Spacer(Modifier.width(12.dp))
+        Text(value, modifier = Modifier.weight(1f), textAlign = TextAlign.End, style = MiuixTheme.textStyles.body2,
             color = if (onClick != null) MiuixTheme.colorScheme.primary
                 else MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
