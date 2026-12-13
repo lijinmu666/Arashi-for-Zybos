@@ -13,6 +13,8 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -28,6 +30,7 @@ import top.yukonga.miuix.kmp.preference.CheckboxLocation
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun WorkModePage(a: ComponentActivity, back: () -> Unit) {
@@ -222,6 +225,7 @@ internal fun SettingsPage(
         workPrefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { workPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+    val iconTint = if (MiuixTheme.colorScheme.background.luminance() < 0.4f) Color.White else Color.Black
     var useInter by remember(prefs) { mutableStateOf(prefs.getBoolean("use_inter", true)) }
     AdaptiveSections(first = {
         Group("外观") {
@@ -229,6 +233,7 @@ internal fun SettingsPage(
                 items = listOf("蓝色", "紫色", "Monet"),
                 selectedIndex = selectedColorScheme,
                 title = "主题色",
+                startAction = { PreferenceIcon(Icons.Rounded.Palette, tint = iconTint) },
                 onSelectedIndexChange = { index ->
                     selectedColorScheme = index
                     prefs.edit().putInt("color_scheme", colorSchemeValues[index]).apply()
@@ -238,6 +243,7 @@ internal fun SettingsPage(
                 items = themeNames,
                 selectedIndex = selectedTheme,
                 title = "深色模式",
+                startAction = { PreferenceIcon(Icons.Rounded.DarkMode, tint = iconTint) },
                 onSelectedIndexChange = { index ->
                     selectedTheme = index
                     prefs.edit().putInt("mode", themeModes[index]).apply()
@@ -247,6 +253,7 @@ internal fun SettingsPage(
                 items = listOf("默认", "悬浮"),
                 selectedIndex = navigationStyle,
                 title = "导航栏样式",
+                startAction = { PreferenceIcon(Icons.Rounded.BottomNavigation, tint = iconTint) },
                 onSelectedIndexChange = { index ->
                     navigationStyle = index
                     prefs.edit().putInt("navigation_style", index).apply()
@@ -254,6 +261,7 @@ internal fun SettingsPage(
             )
             SwitchPreference(
                 title = "使用 Inter 字体",
+                startAction = { PreferenceIcon(Icons.Rounded.TextFields, tint = iconTint) },
                 summary = "中文沿用系统字体",
                 checked = useInter,
                 onCheckedChange = { enabled ->
@@ -274,6 +282,7 @@ internal fun SettingsPage(
             var ignoreHookRestrictions by rememberIgnoreHookRestrictions(a)
             SwitchPreference(
                 title = "关闭 Hook 版本限制",
+                startAction = { PreferenceIcon(Icons.Rounded.LockOpen, tint = iconTint) },
                 checked = ignoreHookRestrictions,
                 onCheckedChange = { enabled ->
                     ignoreHookRestrictions = enabled
@@ -301,6 +310,7 @@ internal fun SettingsPage(
                     }
                 },
                 title = "隐藏桌面图标",
+                startAction = { PreferenceIcon(Icons.Rounded.VisibilityOff, tint = iconTint) },
                 summary = if (moduleActive) "隐藏后仍可从 LSPosed 管理器打开" else "需要先激活 LSPosed 才能隐藏桌面图标",
                 enabled = moduleActive,
             )
