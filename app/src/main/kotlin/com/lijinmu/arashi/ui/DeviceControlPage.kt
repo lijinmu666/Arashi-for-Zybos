@@ -257,6 +257,12 @@ internal fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
                 Row(Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
+                        "清空",
+                        { checkedComponents = emptySet() },
+                        modifier = Modifier.weight(1f),
+                        enabled = canExecute,
+                    )
+                    TextButton(
                         if (hasSelectionInScope) "反选" else "全选",
                         {
                             val scopeTitles = selectionScope.mapTo(mutableSetOf()) { it.title }
@@ -264,12 +270,6 @@ internal fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
                         },
                         modifier = Modifier.weight(1f),
                         enabled = ready && selectionScope.isNotEmpty(),
-                    )
-                    TextButton(
-                        "取消",
-                        { checkedComponents = emptySet() },
-                        modifier = Modifier.weight(1f),
-                        enabled = canExecute,
                     )
                     TextButton(
                         "完成",
