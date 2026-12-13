@@ -277,10 +277,10 @@ internal fun ZybosConsolePage(a: ComponentActivity) {
         AdaptiveSections(first = {
             display()
             status()
+            packageControl()
         }, second = {
             appControl()
             pageControl()
-            packageControl()
         })
     }
     OverlayDialog(show = showApps, title = "选择应用", onDismissRequest = { showApps = false }) {
