@@ -3638,6 +3638,7 @@ private fun ZybosConsolePage(a: ComponentActivity) {
                             ) {
                                 display()
                                 status()
+                                packageControl()
                             }
                             Column(
                                 modifier = Modifier.weight(1f),
@@ -3645,7 +3646,6 @@ private fun ZybosConsolePage(a: ComponentActivity) {
                             ) {
                                 appControl()
                                 pageControl()
-                                packageControl()
                             }
                         }
                     } else {
