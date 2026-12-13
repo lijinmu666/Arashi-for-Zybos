@@ -1,9 +1,15 @@
 package com.lijinmu.arashi.ui
 
+import android.content.ClipData
+import android.content.ClipDescription
+import android.content.ClipboardManager
 import android.os.Build
+import android.os.PersistableBundle
 import android.system.Os
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -14,8 +20,11 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -41,8 +50,11 @@ internal fun HomePage(a: Main) =
             value = withContext(Dispatchers.IO) { DeviceOverview.osVersion() }
         }
         val kernelVersion = remember { runCatching { Os.uname().release }.getOrDefault("未知") }
-        val serialNumber by produceState(initialValue = "", key1 = a) {
-            value = withContext(Dispatchers.IO) { DeviceOverview.serialNumber(a) }
+        var showSerial by remember(a) { mutableStateOf(false) }
+        val serialNumber by produceState<String?>(null, a, showSerial) {
+            if (showSerial) {
+                value = withContext(Dispatchers.IO) { DeviceOverview.serialNumber(a) }
+            }
         }
         ModuleStatus(active)
         Group("当前设备") {
@@ -51,19 +63,50 @@ internal fun HomePage(a: Main) =
             DeviceRow("AIbangOS", osVersion.ifBlank { "未知" })
             DeviceRow("安卓版本", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")
             DeviceRow("内核版本", kernelVersion)
-            DeviceRow("设备 SN", serialNumber.ifBlank { "未知" })
+            if (showSerial) {
+                DeviceRow("设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
+                    copyable = !serialNumber.isNullOrBlank(), sensitive = true)
+            } else {
+                DeviceRow("设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
+            }
         }
     }
 
 @Composable
-private fun DeviceRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}
+private fun DeviceRow(
+    label: String,
+    value: String,
+    copyable: Boolean = value.isNotBlank() && value != "未知",
+    sensitive: Boolean = false,
+    onClick: (() -> Unit)? = null,
+) {
+    val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
+    val copy: () -> Unit = {
+        val clip = ClipData.newPlainText(label, value)
+        if (sensitive) {
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
+            }
+        }
+        clipboard?.setPrimaryClip(clip)
+    }
+    val interaction = when {
+        onClick != null -> Modifier.clickable(onClick = onClick)
+        copyable -> Modifier
+            .pointerInput(clipboard, label, value, sensitive) {
+                detectTapGestures(onLongPress = { copy() })
+            }
+            .semantics { onLongClick(label = "复制${label}") { copy(); true } }
+        else -> Modifier
+    }
+    Row(Modifier.fillMaxWidth().then(interaction).semantics(mergeDescendants = true) {}
         .padding(horizontal = 20.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body1)
         Text(value, modifier = Modifier.weight(2f), textAlign = TextAlign.End, style = MiuixTheme.textStyles.body2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            color = if (onClick != null) MiuixTheme.colorScheme.primary
+                else MiuixTheme.colorScheme.onSurfaceVariantSummary)
     }
 }
 
