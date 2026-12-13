@@ -1,6 +1,7 @@
 package com.lijinmu.arashi.ui
 
 import android.os.Build
+import android.system.Os
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.lijinmu.arashi.BuildConfig
 import com.lijinmu.arashi.Main
+import com.lijinmu.arashi.tools.DeviceOverview
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
@@ -30,10 +34,24 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun HomePage(a: Main) =
     Page(a, "Arashi") {
         val active by rememberSystemServerActivation(a)
+        val modelName by produceState(initialValue = "") {
+            value = withContext(Dispatchers.IO) { DeviceOverview.modelName() }
+        }
+        val osVersion by produceState(initialValue = "") {
+            value = withContext(Dispatchers.IO) { DeviceOverview.osVersion() }
+        }
+        val kernelVersion = remember { runCatching { Os.uname().release }.getOrDefault("未知") }
+        val serialNumber by produceState(initialValue = "", key1 = a) {
+            value = withContext(Dispatchers.IO) { DeviceOverview.serialNumber(a) }
+        }
         ModuleStatus(active)
         Group("当前设备") {
+            DeviceRow("型号名称", modelName.ifBlank { "未知" })
             DeviceRow("设备型号", Build.MODEL)
-            DeviceRow("系统版本", "Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
+            DeviceRow("AIbangOS", osVersion.ifBlank { "未知" })
+            DeviceRow("安卓版本", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")
+            DeviceRow("内核版本", kernelVersion)
+            DeviceRow("设备 SN", serialNumber.ifBlank { "未知" })
         }
     }
 
