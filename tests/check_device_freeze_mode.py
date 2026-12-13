@@ -86,7 +86,7 @@ pm() {
         assert trace.read_text().splitlines() == expected, initial
         if success:
             assert state.read_text().strip() == 'default'
-ui=(ROOT/'app/src/main/kotlin/com/lijinmu/arashi/ui/MiuixPages.kt').read_text()
+ui=(ROOT/'app/src/main/kotlin/com/lijinmu/arashi/ui/PreferencePages.kt').read_text()
 assert 'device_freeze_automatic' not in ui and 'title = "自动选择"' not in ui
 assert 'enabled = option.available(rootAvailable)' in ui
 print('PASS: default disable, saved choice restoration, Root gating, hide/unhide, user uninstall/install-existing and Shell recovery')

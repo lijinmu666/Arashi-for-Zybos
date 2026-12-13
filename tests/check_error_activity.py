@@ -28,7 +28,7 @@ pm() {{
             result = subprocess.run(['sh', '-c', shell + command], capture_output=True, text=True)
             assert (result.returncode == 0) == success, result.stdout + result.stderr
 
-ui = (root / 'app/src/main/kotlin/com/lijinmu/arashi/ui/MiuixPages.kt').read_text()
+ui = (root / 'app/src/main/kotlin/com/lijinmu/arashi/ui/DeviceControlPage.kt').read_text()
 targets = ui.split('private val deviceControlComponents = mapOf(', 1)[1].split('@Suppress', 1)[0]
 assert 'ErrorActivity' not in targets
 print('PASS: dedicated ErrorActivity entry, component disable/enable, launcher variants and Root gating')
