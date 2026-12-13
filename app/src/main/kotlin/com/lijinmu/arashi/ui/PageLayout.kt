@@ -3,8 +3,6 @@ package com.lijinmu.arashi.ui
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -122,14 +120,18 @@ internal fun ListPage(
 }
 
 @Composable
-internal fun PageList(content: LazyListScope.() -> Unit) {
-    ReadingPane {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = PageGutter, end = PageGutter, top = 10.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            content = content,
-        )
+internal fun SearchListPane(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    ReadingPane(modifier.imePadding()) {
+        Column(Modifier.fillMaxSize().padding(horizontal = PageGutter)) {
+            AppSearchBar(query, onQueryChange, label)
+            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+        }
     }
 }
 

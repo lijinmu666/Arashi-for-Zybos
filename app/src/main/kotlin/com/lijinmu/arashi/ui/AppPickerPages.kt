@@ -119,18 +119,14 @@ internal fun BackgroundWhitelistPage(a: ComponentActivity, back: () -> Unit = a:
             })
         AppPickerRefreshList(
             data = apps,
+            query = query,
+            onQueryChange = { query = it },
+            filter = filter,
             modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
-            item {
+            if (query.isBlank()) item {
                 IntroCard(
                     "选中的应用划卡后不会被强杀，不选择任何应用时默认全不杀，系统原有豁免的应用（微信、QQ等）不显示。选择后立即保存")
-            }
-            item {
-                AppSearchBar(
-                    query = query,
-                    onQueryChange = { query = it },
-                    label = "搜索应用名或包名",
-                )
             }
             item { AppPickerFilterTags(filter, { filter = it }) }
             item {
@@ -257,9 +253,13 @@ internal fun UninstallListPage(
             })
         AppPickerRefreshList(
             data = apps,
+            query = query,
+            onQueryChange = { query = it },
+            filter = filter,
+            searchLabel = if (targetList) "搜索应用名或包名" else "搜索应用名、包名或 UID",
             modifier = Modifier.fillMaxSize().padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
-            item {
+            if (query.isBlank()) item {
                 IntroCard(
                     when {
                         blockedTargets -> "始终拒绝目标为选中应用的请求，优先于发起方策略"
@@ -267,13 +267,6 @@ internal fun UninstallListPage(
                         blacklist -> "直接拒绝选中发起方的操作请求"
                         else -> "直接允许选中发起方的操作请求，黑名单优先"
                     },
-                )
-            }
-            item {
-                AppSearchBar(
-                    query = query,
-                    onQueryChange = { query = it },
-                    label = if (targetList) "搜索应用名或包名" else "搜索应用名、包名或 UID",
                 )
             }
             item {

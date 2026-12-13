@@ -287,7 +287,10 @@ internal fun ZybosConsolePage(a: ComponentActivity, back: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppSearchBar(query = query, onQueryChange = { query = it }, label = "搜索应用名或包名")
             AppPickerFilterTags(filter, { filter = it })
-            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 360.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                state = rememberSearchListState(query, filter),
+            ) {
                 items(apps.choices.filter {
                     filter.matches(if (it.isSystem == true) 2 else 1, it.packageName == selected) &&
                         (query.isBlank() || it.label.contains(query, true) || it.packageName.contains(query, true))

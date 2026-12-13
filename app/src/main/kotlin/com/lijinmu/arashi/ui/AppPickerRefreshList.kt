@@ -1,8 +1,13 @@
 package com.lijinmu.arashi.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -53,23 +58,35 @@ internal fun <T> rememberAppPickerData(key: Any, load: () -> List<T>): AppPicker
 @Composable
 internal fun <T> AppPickerRefreshList(
     data: AppPickerData<T>,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    filter: Any,
+    searchLabel: String = "搜索应用名或包名",
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
-    PullToRefresh(
-        isRefreshing = data.loading && data.initialized,
-        onRefresh = data::refresh,
-        modifier = modifier,
-        refreshTexts = listOf("下拉刷新", "松开刷新", "正在刷新", "刷新完成"),
-    ) {
-        PageList {
-            if (data.loading && !data.initialized) {
-                item(key = "picker-loading") { LoadingCard("加载应用") }
+    val listState = rememberSearchListState(query, filter)
+    SearchListPane(query, onQueryChange, searchLabel, modifier) {
+        PullToRefresh(
+            isRefreshing = data.loading && data.initialized,
+            onRefresh = data::refresh,
+            modifier = Modifier.fillMaxSize(),
+            refreshTexts = listOf("下拉刷新", "松开刷新", "正在刷新", "刷新完成"),
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (data.loading && !data.initialized) {
+                    item(key = "picker-loading") { LoadingCard("加载应用") }
+                }
+                data.error?.let { error ->
+                    item(key = "picker-error") { IntroCard("加载失败：$error，下拉可重试", warning = true) }
+                }
+                content()
             }
-            data.error?.let { error ->
-                item(key = "picker-error") { IntroCard("加载失败：$error，下拉可重试", warning = true) }
-            }
-            content()
         }
     }
 }

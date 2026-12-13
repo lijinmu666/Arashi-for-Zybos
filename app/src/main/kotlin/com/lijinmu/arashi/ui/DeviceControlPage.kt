@@ -190,6 +190,7 @@ internal fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
     val rootAvailable = rememberRootAvailable(a)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }
     var showOperation by remember { mutableStateOf(false) }
     var componentAction by remember { mutableStateOf<QuickAction?>(null) }
@@ -202,6 +203,17 @@ internal fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
     var checkedComponents by remember(apps.generation) {
         mutableStateOf(apps.choices.filter { it.frozen }.map { it.title }.toSet())
     }
+    val visible = apps.choices.filter { app ->
+        val matchesFilter = when (filter) {
+            1 -> app.frozen
+            2 -> !app.frozen
+            else -> true
+        }
+        matchesFilter && (query.isBlank() || app.title.contains(query, true) ||
+            app.targets.any { it.substringBefore('/').contains(query, true) })
+    }
+    val selectionScope = if (query.isBlank()) apps.choices else visible
+    val hasSelectionInScope = selectionScope.any { it.title in checkedComponents }
     val ready = !apps.loading && componentAction == null
     val canExecute = ready && checkedComponents.isNotEmpty()
 
@@ -245,12 +257,13 @@ internal fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
                 Row(Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(
-                        if (checkedComponents.isEmpty()) "全选" else "反选",
+                        if (hasSelectionInScope) "反选" else "全选",
                         {
-                            checkedComponents = apps.choices.map { it.title }.toSet() - checkedComponents
+                            val scopeTitles = selectionScope.mapTo(mutableSetOf()) { it.title }
+                            checkedComponents = (checkedComponents - scopeTitles) + (scopeTitles - checkedComponents)
                         },
                         modifier = Modifier.weight(1f),
-                        enabled = ready && apps.choices.isNotEmpty(),
+                        enabled = ready && selectionScope.isNotEmpty(),
                     )
                     TextButton(
                         "取消",
@@ -271,21 +284,21 @@ internal fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
     ) { padding ->
         AppPickerRefreshList(
             data = apps,
+            query = query,
+            onQueryChange = { query = it },
+            filter = filter,
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
         ) {
-            item {
+            if (query.isBlank()) item {
                 IntroCard("这里包括了作业帮的系统组件，你可以选择冻结或解冻它们。请选择要操作的应用")
             }
             item {
                 AppPickerFilterTags(listOf("全部", "已冻结", "未冻结"), filter) { filter = it }
             }
-            item { AppPickerStatus("已选择 ${checkedComponents.size} 项") }
-            val visible = apps.choices.filter {
-                when (filter) {
-                    1 -> it.frozen
-                    2 -> !it.frozen
-                    else -> true
-                }
+            item {
+                val hiddenCount = checkedComponents.size - visible.count { it.title in checkedComponents }
+                val extra = if (query.isNotBlank() && hiddenCount > 0) " · 含未显示的 ${hiddenCount} 项" else ""
+                AppPickerStatus("已选择 ${checkedComponents.size} 项$extra")
             }
             items(visible, key = { it.title }) { app ->
                 val packageName = app.targets.first().substringBefore('/')

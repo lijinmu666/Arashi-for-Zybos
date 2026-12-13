@@ -15,7 +15,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.runtime.*
@@ -367,12 +366,7 @@ internal fun HookPage(
         }
     }
 
-    val listState = rememberLazyListState()
-    var lastSearch by rememberSaveable { mutableStateOf(searchQuery) }
-    LaunchedEffect(searchQuery) {
-        if (lastSearch != searchQuery) listState.scrollToItem(0)
-        lastSearch = searchQuery
-    }
+    val listState = rememberSearchListState(searchQuery)
     ListPage("Hook 设置", back,
         snackbarHost = { SnackbarHost(snackbar) },
         overlay = {
@@ -424,30 +418,30 @@ internal fun HookPage(
             }
         },
     ) { padding ->
-        ReadingPane(Modifier.padding(padding).consumeWindowInsets(padding).imePadding()) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                AppSearchBar(query, { query = it }, "搜索名称、说明或分类")
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(SectionGap),
-                    contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
-                ) {
-                    if (searchQuery.isEmpty()) {
-                        item(key = "intro") {
-                            IntroCard("首次使用请启用模块、勾选推荐作用域并重启系统。修改作用域后，请重启对应应用。部分修改需要重启系统。")
-                        }
+        SearchListPane(
+            query, { query = it }, "搜索名称、说明或分类",
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(SectionGap),
+                contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+            ) {
+                if (searchQuery.isEmpty()) {
+                    item(key = "intro") {
+                        IntroCard("首次使用请启用模块、勾选推荐作用域并重启系统。修改作用域后，请重启对应应用。部分修改需要重启系统。")
                     }
-                    if (visibleGroups.isEmpty()) item { EmptyState("没有匹配的 Hook 功能") }
-                    visibleGroups.forEach { (name, entries) ->
-                        item(key = name) {
-                            val checkedEntries = entries.filter(::isChecked)
-                            val developerMenuCount = if (injectDeveloperMenu &&
-                                checkedEntries.any { it.key == HookConfig.KEY_DEV_OPTIONS }) 1 else 0
-                            Group(name, "已启用 ${checkedEntries.size + developerMenuCount} 项") {
-                                entries.forEach { entry ->
-                                    key(entry.key) { renderEntry(entry) }
-                                }
+                }
+                if (visibleGroups.isEmpty()) item { EmptyState("没有匹配的 Hook 功能") }
+                visibleGroups.forEach { (name, entries) ->
+                    item(key = name) {
+                        val checkedEntries = entries.filter(::isChecked)
+                        val developerMenuCount = if (injectDeveloperMenu &&
+                            checkedEntries.any { it.key == HookConfig.KEY_DEV_OPTIONS }) 1 else 0
+                        Group(name, "已启用 ${checkedEntries.size + developerMenuCount} 项") {
+                            entries.forEach { entry ->
+                                key(entry.key) { renderEntry(entry) }
                             }
                         }
                     }
