@@ -23,7 +23,7 @@ internal enum class ArashiRoute : NavKey {
     Main, HookSettings, BackgroundWhitelist, TcpHistory, UninstallSettings,
     UninstallWhitelist, UninstallBlacklist, UninstallBlockedTargets, UninstallUnmanagedTargets,
     UninstallHistory, Notifications, About, ZybosEnv, DeviceControl, FreezeApps,
-    SettingsEditor, WorkModeSettings, FreezeModeSettings,
+    SettingsEditor, WorkModeSettings, FreezeModeSettings, Console,
 }
 
 private val ArashiBackStackSaver = Saver<NavBackStack, ArrayList<String>>(
@@ -78,6 +78,7 @@ internal fun MainNavigationPage(a: Main) {
                 ArashiRoute.FreezeModeSettings -> FreezeModePage(a, back)
                 ArashiRoute.Notifications -> NotificationSettingsPage(a, back)
                 ArashiRoute.About -> AboutPage(a, back)
+                ArashiRoute.Console -> ZybosConsolePage(a, back)
                 ArashiRoute.Main -> ArashiNavigation(a) { tab ->
                     when (tab) {
                         ArashiTab.Home -> HomePage(a)
@@ -86,8 +87,8 @@ internal fun MainNavigationPage(a: Main) {
                             onUninstallSettings = { open(ArashiRoute.UninstallSettings) })
                         ArashiTab.Tools -> ToolsPage(a,
                             onDeviceControl = { open(ArashiRoute.DeviceControl) },
-                            onSettingsEditor = { open(ArashiRoute.SettingsEditor) })
-                        ArashiTab.Console -> ZybosConsolePage(a)
+                            onSettingsEditor = { open(ArashiRoute.SettingsEditor) },
+                            onConsole = { open(ArashiRoute.Console) })
                         ArashiTab.Jailbreak -> JailbreakPage(a)
                         ArashiTab.Settings -> SettingsPage(a,
                             onWorkMode = { open(ArashiRoute.WorkModeSettings) },

@@ -21,7 +21,6 @@ import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Handyman
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +58,6 @@ internal enum class ArashiTab(
     Home(0, "主页", Icons.Rounded.Cottage),
     Features(5, "功能", Icons.Rounded.Extension),
     Tools(4, "工具", Icons.Rounded.Handyman),
-    Console(2, "控制台", Icons.Rounded.Terminal),
     Jailbreak(1, "越狱", Icons.Rounded.Security),
     Settings(3, "设置", Icons.Rounded.Settings),
 }

@@ -159,11 +159,12 @@ internal fun FeaturesPage(a: Main, onHookSettings: () -> Unit, onUninstallSettin
     }
 
 @Composable
-internal fun ToolsPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit) =
+internal fun ToolsPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit, onConsole: () -> Unit) =
     Page(a, "工具") {
         Destinations(
             Destination("管控和云控", DEVICE_CONTROL_DESCRIPTION, Icons.Rounded.Block, onDeviceControl),
             Destination("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, Icons.Rounded.Edit, onSettingsEditor),
+            Destination("控制台", "查询与调用系统接口", Icons.Rounded.Terminal, onConsole),
         )
     }
 
@@ -172,18 +173,21 @@ private data class Destination(
 )
 
 @Composable
-private fun Destinations(first: Destination, second: Destination) {
+private fun Destinations(vararg items: Destination) {
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         if (maxWidth >= 600.dp && LocalDensity.current.fontScale <= 1.3f) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                DestinationTile(first, Modifier.weight(1f).fillMaxHeight())
-                DestinationTile(second, Modifier.weight(1f).fillMaxHeight())
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                items.toList().chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        row.forEach { item -> DestinationTile(item, Modifier.weight(1f).fillMaxHeight()) }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         } else {
             Card(Modifier.fillMaxWidth()) {
                 Column {
-                    Link(first.title, first.summary, first.icon, first.open)
-                    Link(second.title, second.summary, second.icon, second.open)
+                    items.forEach { item -> Link(item.title, item.summary, item.icon, item.open) }
                 }
             }
         }

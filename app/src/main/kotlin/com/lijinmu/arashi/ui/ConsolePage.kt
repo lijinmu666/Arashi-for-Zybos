@@ -49,7 +49,7 @@ private fun ConsoleResult(running: Boolean, output: String) {
 }
 
 @Composable
-internal fun ZybosConsolePage(a: ComponentActivity) {
+internal fun ZybosConsolePage(a: ComponentActivity, back: () -> Unit) {
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
     var output by rememberSaveable { mutableStateOf("") }
@@ -267,7 +267,7 @@ internal fun ZybosConsolePage(a: ComponentActivity) {
         }
     }
 
-    Page(a, "控制台") {
+    Page(a, "控制台", back) {
         Text(
             "需要 Root · 适配 AIbangOS 9.1.2。系统 Hook 可能影响查询和执行结果。",
             modifier = Modifier.padding(horizontal = 12.dp),
