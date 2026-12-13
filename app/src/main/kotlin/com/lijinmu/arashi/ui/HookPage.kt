@@ -451,7 +451,6 @@ internal fun HookPage(
                             }
                         }
                     }
-                    if (visibleGroups.isNotEmpty()) item { InfoCard("修改后自动保存") }
                 }
             }
         }
