@@ -3,6 +3,7 @@ package com.lijinmu.arashi.ui
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.PersistableBundle
 import android.system.Os
@@ -16,8 +17,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
@@ -53,31 +57,68 @@ internal fun HomePage(a: Main) =
                 value = withContext(Dispatchers.IO) { DeviceOverview.serialNumber(a) }
             }
         }
-        ModuleStatus(active)
-        Group("当前设备") {
-            DeviceRow(Icons.Rounded.Badge, "型号名称", modelName.ifBlank { "未知" })
-            DeviceRow(Icons.Rounded.TabletAndroid, "设备型号", Build.MODEL)
-            DeviceRow(Icons.Rounded.Layers, "AIbangOS", osVersion.ifBlank { "未知" })
-            DeviceRow(Icons.Rounded.Android, "安卓版本", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})")
-            DeviceRow(Icons.Rounded.Memory, "内核版本", kernelVersion)
+        val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val entries = listOf(
+            DeviceOverviewItem(Icons.Rounded.Badge, "型号名称", modelName.ifBlank { "未知" }),
+            DeviceOverviewItem(Icons.Rounded.TabletAndroid, "设备型号", Build.MODEL),
+            DeviceOverviewItem(Icons.Rounded.Layers, "AIbangOS", osVersion.ifBlank { "未知" }),
+            DeviceOverviewItem(Icons.Rounded.Android, "安卓版本", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})"),
+            DeviceOverviewItem(Icons.Rounded.Memory, "内核版本", kernelVersion),
             if (showSerial) {
-                DeviceRow(Icons.Rounded.Fingerprint, "设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
+                DeviceOverviewItem(Icons.Rounded.Fingerprint, "设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
                     copyable = !serialNumber.isNullOrBlank(), sensitive = true)
             } else {
-                DeviceRow(Icons.Rounded.Fingerprint, "设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
+                DeviceOverviewItem(Icons.Rounded.Fingerprint, "设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
+            },
+        )
+        ModuleStatus(active, compact = landscape)
+        Group("当前设备") {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val twoColumns = landscape && maxWidth >= 600.dp && LocalDensity.current.fontScale <= 1.3f
+                if (twoColumns) {
+                    DeviceGrid(entries)
+                } else {
+                    Column {
+                        entries.forEach { DeviceRow(it) }
+                    }
+                }
             }
         }
     }
 
+private data class DeviceOverviewItem(
+    val icon: ImageVector,
+    val label: String,
+    val value: String,
+    val copyable: Boolean = value.isNotBlank() && value != "未知",
+    val sensitive: Boolean = false,
+    val onClick: (() -> Unit)? = null,
+)
+
 @Composable
-private fun DeviceRow(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    copyable: Boolean = value.isNotBlank() && value != "未知",
-    sensitive: Boolean = false,
-    onClick: (() -> Unit)? = null,
-) {
+private fun DeviceGrid(entries: List<DeviceOverviewItem>) {
+    val divider = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+    val rows = (entries.size + 1) / 2
+    Column(Modifier.fillMaxWidth().drawBehind {
+        val x = size.width / 2f
+        val inset = 12.dp.toPx()
+        drawLine(divider, Offset(x, inset), Offset(x, size.height - inset), strokeWidth = 1.dp.toPx())
+    }) {
+        // Keep each pair aligned even when a long kernel version or serial wraps.
+        repeat(rows) { index ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                DeviceRow(entries[index], Modifier.weight(1f), compact = true)
+                val right = entries.getOrNull(index + rows)
+                if (right != null) DeviceRow(right, Modifier.weight(1f), compact = true)
+                else Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceRow(info: DeviceOverviewItem, modifier: Modifier = Modifier, compact: Boolean = false) {
+    val (icon, label, value, copyable, sensitive, onClick) = info
     val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
     val copy: () -> Unit = {
         val clip = ClipData.newPlainText(label, value)
@@ -97,8 +138,8 @@ private fun DeviceRow(
             .semantics { onLongClick(label = "复制${label}") { copy(); true } }
         else -> Modifier
     }
-    Row(Modifier.fillMaxWidth().then(interaction).semantics(mergeDescendants = true) {}
-        .padding(horizontal = 20.dp, vertical = 14.dp),
+    Row(modifier.fillMaxWidth().then(interaction).semantics(mergeDescendants = true) {}
+        .padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 8.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         MonochromePreferenceIcon(icon)
         Text(label, style = MiuixTheme.textStyles.body1)
@@ -110,22 +151,22 @@ private fun DeviceRow(
 }
 
 @Composable
-private fun ModuleStatus(active: Boolean) {
+private fun ModuleStatus(active: Boolean, compact: Boolean) {
     val colors = MiuixTheme.colorScheme
     val accent by animateColorAsState(if (active) colors.primary else warningColor(), label = "activation")
     Card(Modifier.fillMaxWidth(), cornerRadius = 24.dp, colors = CardDefaults.defaultColors(
         color = accent.copy(alpha = 0.10f), contentColor = colors.onSurface,
     )) {
         Box(Modifier.fillMaxWidth().clipToBounds().semantics(mergeDescendants = true) {}) {
-            Column(Modifier.padding(horizontal = 22.dp, vertical = 22.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.padding(horizontal = 22.dp, vertical = if (compact) 12.dp else 22.dp),
+                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     Icon(if (active) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
                         contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
                     Text("LSPosed", style = MiuixTheme.textStyles.body2, color = colors.onSurface)
                 }
-                Text(if (active) "已激活" else "未激活", color = colors.onSurface,
+                Text(if (active) "已激活" else "未激活", color = if (compact) accent else colors.onSurface,
                     style = MiuixTheme.textStyles.title1.copy(fontWeight = FontWeight.SemiBold))
                 Text("Arashi ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     color = colors.onSurfaceVariantSummary, style = MiuixTheme.textStyles.footnote1)
