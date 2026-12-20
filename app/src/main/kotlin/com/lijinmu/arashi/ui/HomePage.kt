@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.system.Os
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -17,8 +16,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -120,20 +117,6 @@ private fun ModuleStatus(active: Boolean) {
         color = accent.copy(alpha = 0.10f), contentColor = colors.onSurface,
     )) {
         Box(Modifier.fillMaxWidth().clipToBounds().semantics(mergeDescendants = true) {}) {
-            // The wind lines occupy the trailing edge and scale with the status card.
-            Canvas(Modifier.matchParentSize()) {
-                val w = size.width
-                val h = size.height
-                repeat(10) { index ->
-                    val rise = index * h * 0.048f
-                    val wave = Path().apply {
-                        moveTo(w * 0.38f, h * 1.12f + rise)
-                        cubicTo(w * 0.61f, h * 0.48f + rise, w * 0.73f, h * 0.99f - rise,
-                            w * 1.05f, h * 0.08f + rise)
-                    }
-                    drawPath(wave, accent.copy(alpha = 0.14f), style = Stroke(1.5.dp.toPx()))
-                }
-            }
             Column(Modifier.padding(horizontal = 22.dp, vertical = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,
