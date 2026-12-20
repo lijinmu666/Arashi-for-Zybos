@@ -89,7 +89,6 @@ internal fun MainNavigationPage(a: Main) {
                             onDeviceControl = { open(ArashiRoute.DeviceControl) },
                             onSettingsEditor = { open(ArashiRoute.SettingsEditor) },
                             onConsole = { open(ArashiRoute.Console) })
-                        ArashiTab.Jailbreak -> JailbreakPage(a)
                         ArashiTab.Settings -> SettingsPage(a,
                             onWorkMode = { open(ArashiRoute.WorkModeSettings) },
                             onFreezeMode = { open(ArashiRoute.FreezeModeSettings) },

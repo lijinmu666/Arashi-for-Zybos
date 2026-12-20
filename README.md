@@ -1,11 +1,11 @@
 # Arashi
 
-面向作业帮 AIbangOS 用户的系统工具箱，包含 Xposed、厂商自定义设置等功能。推荐在 Root 环境下使用，以获得完整功能。
+面向作业帮 AIbangOS 用户的系统工具箱，提供 Xposed 模块、厂商自定义设置和应用管理功能。需要特权的操作使用设备上已有的 Root 或 Shell 权限。
 
 - 仓库：https://github.com/lijinmu666/Arashi-for-Zybos
 - 许可证：GPL-3.0
 - 应用名：Arashi（包名 `com.lijinmu.arashi`）
-- 当前版本：最新公开 release 为 v1.5.0（2026-12-01 发布）；`main` 分支为 1.5.1（versionCode 90），包含 v1.5.0 之后的新功能与适配，尚未确认已发布新的 release（发布前待复核）
+- 公开版本见 [GitHub Releases](https://github.com/lijinmu666/Arashi-for-Zybos/releases)。`main` 分支的构建版本为 1.6.0（versionCode 421）。
 
 ## 适用人群
 
@@ -49,17 +49,15 @@
 
 ## 安装与使用
 
-> 从 Releases 下载哪个 APK、是否需要校验签名或哈希：待确认。
-
 - **Xposed 环境**：推荐使用最新版 LSPosed。Arashi 基于 LibXposed API 102，所用框架必须支持 LibXposed 102。
 - **作用域**：Arashi 已声明推荐作用域，按推荐作用域启用即可。
 - **重启范围**：涉及 `system_server` 的功能需要重启系统，软重启也可以；不涉及系统框架的功能，只需杀死对应作用域应用的进程。Arashi 内置了通过 Root 权限快速杀死作用域应用进程的功能。
-- **Root 与 Shell**：没有 Root 或 Shell 权限不影响核心 Hook 功能，但冻结应用、执行指令等功能无法使用。推荐使用 Root；大部分操作通过 Shell 执行时能力有限，只有在实在不想授予 Root 或有其他原因时，才建议使用 Shell。
-- **系统要求**：`minSdk = 31`，仅 `arm64-v8a`。
+- **Root 与 Shell**：Arashi 仅使用设备已有的 Root 或经 Shizuku 授权的 Shell。冻结应用、执行指令等功能需要相应权限。核心 Hook 功能依赖 Xposed 框架，可独立于 Arashi 的 Root／Shell 工作模式使用。
+- **系统要求**：Android 12（API 31）及以上的作业帮 AIbangOS。
 
 ## 开发相关
 
-- 技术栈：Kotlin + Jetpack Compose、LibXposed、JNI（`dfroot` 内核提权相关代码在 `app/src/main/jni/dfroot`）。
+- 技术栈：Java、Kotlin、Jetpack Compose、LibXposed。
 - 构建：Gradle，`compileSdk = 37`，`targetSdk = 34`，AGP 9.3.0，Kotlin 2.4.20。
 - 文档：`docs/` 下有代码审查清理、图标遮罩、桌面移除、system_server 兼容性、厂商框架边界、壁纸兼容等核对记录；`tests/` 下有可在主机运行的 Python 回归脚本。
 - 贡献与反馈：只通过 GitHub Issue / PR 反馈和贡献，接受功能请求与适配样本提交。
@@ -70,6 +68,5 @@ GPL-3.0，见仓库根目录 `LICENSE`。
 
 第三方组件保留各自的许可证与版权声明，不随本项目重新授权：
 
-- DirtyFrag / DFRoot 相关代码（`app/src/main/jni/dfroot/`）：来源为 Yuehong 的集成（MPL-2.0），上游为 DirtyFrag VR，谱系可追溯至 DFRoot（GPL-2.0）；`include.inc` 保留 Odzhan 的 BSD 风格许可证声明。DirtyFrag VR 没有覆盖全部文件的明确仓库级许可证，其余文件保留上游声明。具体来源、固定版本与修改说明见 `third_party/dirtyfrag/NOTICE.md`。
 - Inter 字体：SIL Open Font License 1.1，见 `app/src/main/assets/licenses/Inter-OFL.txt`。
 - 部分 AOSP 派生代码保留 Apache License 2.0 声明，见对应源文件头。

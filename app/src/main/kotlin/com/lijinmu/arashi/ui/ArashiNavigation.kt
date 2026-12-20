@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cottage
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Handyman
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -58,7 +57,6 @@ internal enum class ArashiTab(
     Home(0, "主页", Icons.Rounded.Cottage),
     Features(5, "功能", Icons.Rounded.Extension),
     Tools(4, "工具", Icons.Rounded.Handyman),
-    Jailbreak(1, "越狱", Icons.Rounded.Security),
     Settings(3, "设置", Icons.Rounded.Settings),
 }
 
@@ -86,7 +84,7 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
     val select: (Int) -> Unit = { index ->
         scope.launch { pager.animateScrollToPage(index, animationSpec = spring(dampingRatio = 0.9f, stiffness = 400f)) }
     }
-    // Use the entry-scoped dispatcher, as KernelSU does, so a covered tab cannot
+    // Use the entry-scoped dispatcher so a covered tab cannot
     // intercept the detail page's predictive gesture or an open overlay's back.
     val backState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(

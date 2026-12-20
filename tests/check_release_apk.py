@@ -1,4 +1,4 @@
-"""Check runtime reflection/LSPosed entry points in the actual optimized DEX."""
+"""Check LSPosed entry points and packaged files in the release APK."""
 import struct
 import sys
 import zipfile
@@ -59,11 +59,17 @@ def definitions(data):
 
 
 with zipfile.ZipFile(sys.argv[1]) as apk:
+    paths = apk.namelist()
+    removed_libraries = {'libdfroot.so', 'libbootstrap.so'}
+    for path in paths:
+        if path.startswith('lib/') and path.rsplit('/', 1)[-1] in removed_libraries:
+            raise AssertionError('Removed jailbreak library is still packaged: ' + path)
+
     entry = apk.read('META-INF/xposed/java_init.list').decode().strip()
     if entry != 'com.lijinmu.arashi.xposed.HookEntry':
         raise AssertionError('Unexpected LSPosed entry: ' + entry)
     found = set()
-    for path in apk.namelist():
+    for path in paths:
         if path.startswith('classes') and path.endswith('.dex'):
             found.update(definitions(apk.read(path)))
     required = {
