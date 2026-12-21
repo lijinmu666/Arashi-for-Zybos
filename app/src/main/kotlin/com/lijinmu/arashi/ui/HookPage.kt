@@ -112,8 +112,8 @@ private val hookGroups = listOf(
         HookItem("修复安装错误提示", "恢复解析失败和 APK 无效时的错误文案", HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT),
     )),
     HookCategory("设置", Icons.Rounded.Settings, listOf(
-        HookItem("允许打开开发者选项", "允许打开开发者选项及其子页面，解除开发者磁贴和 WebView 实现选择限制", HookConfig.KEY_DEV_OPTIONS),
-        HookItem("注入开发者选项入口", "在系统设置左侧添加「开发者选项」入口，需同时开启「允许打开开发者选项」", HookConfig.KEY_DEV_OPTIONS_MENU),
+        HookItem("允许打开受限页面", "允许直接打开无障碍、开发者选项及 WebView 实现选择等受限页面", HookConfig.KEY_DEV_OPTIONS),
+        HookItem("注入开发者选项入口", "在系统设置左侧添加「开发者选项」入口，需同时开启「允许打开受限页面」", HookConfig.KEY_DEV_OPTIONS_MENU),
         HookItem("原版应用详情页设置", "恢复完整的 AOSP 原版应用信息页及应用通知设置，沿用系统控制器", HookConfig.KEY_AOSP_APP_DETAILS),
     )),
     HookCategory("系统界面", Icons.Rounded.Dashboard, listOf(
@@ -148,6 +148,7 @@ private val hookGroups = listOf(
 
 // Show a subtitle only where the title leaves out scope, compatibility or behavior.
 private fun hookSummary(key: String): String? = when (key) {
+    HookConfig.KEY_DEV_OPTIONS -> "可直接打开无障碍、开发者选项等受限页面"
     HookConfig.KEY_PACKAGE_UPDATE -> "解除厂商对更新发起方的限制"
     HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT -> "恢复解析失败和 APK 无效时的错误文案"
     HookConfig.KEY_KEEP_NAVIGATION -> "需要系统框架、系统界面和桌面作用域"
