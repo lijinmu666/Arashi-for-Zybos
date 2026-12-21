@@ -72,12 +72,14 @@ public class Check {
      "com.android.settings.development.WirelessDebuggingFragment",
      "com.android.settings.development.graphicsdriver.GraphicsDriverDashboard",
      "com.android.settings.webview.WebViewAppPicker",
-     "com.android.settings.accessibilityOther.FakeFragment",
-     "com.android.settings.accessibility.AccessibilityDetailsSettings"})
+     "com.android.settings.accessibility.AccessibilitySettings",
+     "com.android.settings.accessibility.AccessibilityDetailsSettings",
+     "com.android.settings.vpn2.VpnSettings",
+     "com.android.settings.security.InstallCertificateFromStorage",
+     "com.android.settings.ProxySelector"})
     for(String caller:new String[]{"com.lijinmu.arashi","com.android.shell",null})
      check((Boolean)mod.call(guard,null,new Object[]{page,caller},()->true)==!enabled);
-   for(String page:new String[]{"com.android.settings.vpn2.VpnSettings",
-     "com.android.settings.accessibility.AccessibilitySettings",
+   for(String page:new String[]{"com.android.settings.accessibilityOther.FakeFragment",
      "com.android.settings.network.NetworkDashboardFragment",
      "com.android.settings.developmentOther.FakeFragment",
      "com.android.settings.webview.UnrelatedFragment",
