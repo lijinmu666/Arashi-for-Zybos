@@ -94,7 +94,7 @@ private data class HookCategory(val title: String, val icon: ImageVector, val en
 // Each switch appears once, under its primary application. Shared scopes are described below.
 private val hookGroups = listOf(
     HookCategory("系统框架", Icons.Rounded.Layers, listOf(
-        HookItem("允许 Shell 安装", "绕过系统的 Shell 安装限制，允许 ADB 和 pm install 安装应用", HookConfig.KEY_SHELL_INSTALL),
+        HookItem("允许命令行安装应用", "绕过系统的 Shell 安装限制，允许 ADB 和 pm install 安装应用", HookConfig.KEY_SHELL_INSTALL),
         HookItem("禁用安装器验证", "允许非特权安装器安装和更新其它应用", HookConfig.KEY_DISABLE_INSTALLER_AUTH),
         HookItem("禁用安装黑名单", "允许安装被硬编码 mZybBlacklistApp 中的包名", HookConfig.KEY_CLEAR_BLACKLIST),
         HookItem("允许使用无线调试", "阻止系统强制禁用无线调试", HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING),
