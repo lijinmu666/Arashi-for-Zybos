@@ -130,6 +130,7 @@ private val hookGroups = listOf(
         HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
         HookItem("恢复桌面长按菜单", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
         HookItem("恢复桌面移除小组件", "允许将桌面快捷方式和小组件拖至移除区域删除", HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL),
+        HookItem("恢复系统图标遮罩", "移除桌面自定义图标裁剪，使普通应用图标跟随系统遮罩。与 iOS 桌面图标样式同时开启时优先使用 iOS 样式，重启桌面后生效", HookConfig.KEY_RESTORE_SYSTEM_ICON_MASK),
         HookItem("隐藏应用快捷方式角标", "隐藏桌面快捷方式右下角的来源应用图标", HookConfig.KEY_HIDE_SHORTCUT_BADGE),
         HookItem("恢复原版最近任务页面", "恢复 Quickstep 平板网格任务卡片、截图操作及原生全部清除，移除厂商标题和底部清理按钮。重启桌面后生效", HookConfig.KEY_RESTORE_OVERVIEW),
         HookItem("恢复最近任务菜单", "恢复最近任务图标菜单，并解除分屏菜单的卡片位置限制", HookConfig.KEY_RECENTS_TASK_MENU),
@@ -285,6 +286,7 @@ internal fun HookPage(
                 HookConfig.KEY_FIX_FREEFORM -> "重启系统后生效"
                 HookConfig.KEY_LAUNCHER_DRAWER,
                 HookConfig.KEY_RESTORE_OVERVIEW, HookConfig.KEY_RECENTS_TASK_MENU -> "重启桌面后生效"
+                HookConfig.KEY_RESTORE_SYSTEM_ICON_MASK,
                 HookConfig.KEY_IOS_ICONS -> "设置已保存，请重启桌面刷新图标"
                 HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "系统遮罩已请求更新，部分系统图标需重启设备"
                 else -> null
