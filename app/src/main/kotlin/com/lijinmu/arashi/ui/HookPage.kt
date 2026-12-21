@@ -113,6 +113,7 @@ private val hookGroups = listOf(
     )),
     HookCategory("设置", Icons.Rounded.Settings, listOf(
         HookItem("允许打开开发者选项", "允许打开开发者选项及其子页面，解除开发者磁贴和 WebView 实现选择限制", HookConfig.KEY_DEV_OPTIONS),
+        HookItem("注入开发者选项入口", "在系统设置左侧添加「开发者选项」入口，需同时开启「允许打开开发者选项」", HookConfig.KEY_DEV_OPTIONS_MENU),
         HookItem("原版应用详情页设置", "恢复完整的 AOSP 原版应用信息页及应用通知设置，沿用系统控制器", HookConfig.KEY_AOSP_APP_DETAILS),
     )),
     HookCategory("系统界面", Icons.Rounded.Dashboard, listOf(
@@ -229,8 +230,6 @@ internal fun HookPage(
             delay(1000)
         }
     }
-    val developerMenuTitle = "注入开发者选项入口"
-    val developerMenuSummary = "在系统设置的左侧菜单中添加 “开发者选项” 入口"
     val tcpHistoryTitle = "TCP 拦截记录"
     val tcpHistorySummary = "查看触发时间、错误码、响应状态和调用详情"
     val backgroundListTitle = "后台保留白名单"
@@ -248,7 +247,6 @@ internal fun HookPage(
         .mapNotNull { group ->
             val matching = group.entries.filter { entry ->
                 val relatedText = when (entry.key) {
-                    HookConfig.KEY_DEV_OPTIONS -> developerMenuTitle + " " + developerMenuSummary
                     HookConfig.KEY_KEEP_BACKGROUND -> backgroundListTitle + " " + backgroundListSummary
                     HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL -> tcpHistoryTitle + " " + tcpHistorySummary
                     else -> ""
@@ -264,8 +262,6 @@ internal fun HookPage(
     fun isAvailable(entry: HookItem) = ignoreHookRestrictions || scopes.isAvailable(entry.key)
     fun isChecked(entry: HookItem) =
         isAvailable(entry) && HookConfig.isEnabled(hookValues, entry.key, ignoreHookRestrictions)
-    val injectDeveloperMenu = hookValues[HookConfig.KEY_DEV_OPTIONS_MENU] as? Boolean
-        ?: HookConfig.defaultEnabled(HookConfig.KEY_DEV_OPTIONS_MENU)
 
     val renderEntry: @Composable ColumnScope.(HookItem) -> Unit = { entry ->
         val available = isAvailable(entry)
@@ -350,29 +346,6 @@ internal fun HookPage(
                 summary = null,
                 onClick = onTcpHistory,
             )
-        }
-        if (entry.key == HookConfig.KEY_DEV_OPTIONS) {
-            AnimatedVisibility(
-                visible = checked,
-                enter = expandVertically(
-                    animationSpec = tween(250, easing = FastOutSlowInEasing),
-                    expandFrom = Alignment.Top,
-                ) + fadeIn(animationSpec = tween(200)),
-                exit = shrinkVertically(
-                    animationSpec = tween(250, easing = FastOutSlowInEasing),
-                    shrinkTowards = Alignment.Top,
-                ) + fadeOut(animationSpec = tween(150)),
-            ) {
-                SwitchPreference(
-                    checked = available && injectDeveloperMenu,
-                    onCheckedChange = {
-                        if (available) prefs.edit().putBoolean(HookConfig.KEY_DEV_OPTIONS_MENU, it).apply()
-                    },
-                    title = developerMenuTitle,
-                    summary = null,
-                    enabled = available,
-                )
-            }
         }
         AnimatedVisibility(
             visible = entry.key == HookConfig.KEY_KEEP_BACKGROUND && checked,
