@@ -75,7 +75,10 @@ public final class DevOptionsAccessHooks {
         return fragment instanceof String
                 && (((String) fragment).startsWith("com.android.settings.development.")
                     || ((String) fragment).startsWith("com.android.settings.accessibility.")
-                    || "com.android.settings.webview.WebViewAppPicker".equals(fragment));
+                    || "com.android.settings.webview.WebViewAppPicker".equals(fragment)
+                    || "com.android.settings.vpn2.VpnSettings".equals(fragment)
+                    || "com.android.settings.security.InstallCertificateFromStorage".equals(fragment)
+                    || "com.android.settings.ProxySelector".equals(fragment));
     }
 
     private static void hookDeveloperTileRestrictions(XposedModule mod, ClassLoader cl) {
