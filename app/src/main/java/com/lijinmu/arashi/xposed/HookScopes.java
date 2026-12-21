@@ -129,7 +129,8 @@ public final class HookScopes {
     private static boolean usesPackageInstaller(String key) {
         return HookConfig.KEY_EXTERNAL_INSTALL.equals(key)
                 || HookConfig.KEY_PACKAGE_INSTALL.equals(key)
-                || HookConfig.KEY_PACKAGE_UPDATE.equals(key);
+                || HookConfig.KEY_PACKAGE_UPDATE.equals(key)
+                || HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT.equals(key);
     }
 
     private static String[] applicationScopes(String key) {

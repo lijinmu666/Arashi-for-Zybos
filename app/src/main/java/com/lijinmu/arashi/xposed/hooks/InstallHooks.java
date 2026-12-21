@@ -368,8 +368,7 @@ hookLegacyPackageManagerBlacklist(mod, cl);
         try {
             Method getText = android.content.res.Resources.class.getDeclaredMethod("getText", int.class);
             mod.hook(getText).intercept(chain -> {
-                if (!ConfigManager.isEnabled(HookConfig.KEY_PACKAGE_INSTALL)
-                        && !ConfigManager.isEnabled(HookConfig.KEY_PACKAGE_UPDATE)) {
+                if (!ConfigManager.isEnabled(HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT)) {
                     return chain.proceed();
                 }
                 android.content.res.Resources resources =

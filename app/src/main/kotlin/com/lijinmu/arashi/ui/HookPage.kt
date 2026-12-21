@@ -109,6 +109,7 @@ private val hookGroups = listOf(
     HookCategory("软件包安装程序", Icons.Rounded.Apps, listOf(
         HookItem("允许安装应用", "解除全新安装的厂商限制", HookConfig.KEY_PACKAGE_INSTALL),
         HookItem("允许更新应用", "解除已安装应用的厂商更新来源限制", HookConfig.KEY_PACKAGE_UPDATE),
+        HookItem("修复安装错误提示", "恢复解析失败和 APK 无效时的错误文案", HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT),
     )),
     HookCategory("设置", Icons.Rounded.Settings, listOf(
         HookItem("允许打开开发者选项", "允许打开开发者选项及其子页面，解除开发者磁贴和 WebView 实现选择限制", HookConfig.KEY_DEV_OPTIONS),
@@ -147,6 +148,7 @@ private val hookGroups = listOf(
 // Show a subtitle only where the title leaves out scope, compatibility or behavior.
 private fun hookSummary(key: String): String? = when (key) {
     HookConfig.KEY_PACKAGE_UPDATE -> "解除厂商对更新发起方的限制"
+    HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT -> "恢复解析失败和 APK 无效时的错误文案"
     HookConfig.KEY_KEEP_NAVIGATION -> "需要系统框架、系统界面和桌面作用域"
     HookConfig.KEY_LEGACY_POWER_MENU -> "需要系统框架和系统界面作用域"
     HookConfig.KEY_ALLOW_WALLPAPER -> "涉及系统框架和桌面，锁屏动态壁纸需要系统提供选择器"
