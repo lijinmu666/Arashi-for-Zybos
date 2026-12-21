@@ -71,7 +71,9 @@ public class Check {
      "com.android.settings.development.qstile.DevelopmentTileConfigFragment",
      "com.android.settings.development.WirelessDebuggingFragment",
      "com.android.settings.development.graphicsdriver.GraphicsDriverDashboard",
-     "com.android.settings.webview.WebViewAppPicker"})
+     "com.android.settings.webview.WebViewAppPicker",
+     "com.android.settings.accessibilityOther.FakeFragment",
+     "com.android.settings.accessibility.AccessibilityDetailsSettings"})
     for(String caller:new String[]{"com.lijinmu.arashi","com.android.shell",null})
      check((Boolean)mod.call(guard,null,new Object[]{page,caller},()->true)==!enabled);
    for(String page:new String[]{"com.android.settings.vpn2.VpnSettings",
