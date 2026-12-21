@@ -80,7 +80,7 @@ private fun Modifier.hookHelpLongPress(onShow: () -> Unit): Modifier =
         }
 
 private fun hookDescription(key: String): String? = when (key) {
-    HookConfig.KEY_DEV_OPTIONS -> "解除系统设置对指定页面的外部打开限制。开启后可直接打开：\n\n• 开发者选项及其子页面\n• 无障碍设置及其子页面\n• WebView 实现选择\n• VPN 设置\n• 从存储安装 CA 证书\n• 代理设置\n\n仅放行上述页面，不会解除其它系统设置页面的访问限制。"
+    HookConfig.KEY_DEV_OPTIONS -> "解除系统设置的特殊页面限制。开启后会放行所有被 ZybSecurityPolicy 拦截的外部设置页面，并同时解除其关联的功能限制。\n\n包括但不限于：\n\n• 开发者选项及其子页面\n• 无障碍设置及其子页面\n• WebView 实现选择\n• VPN 设置\n• 从存储安装 CA 证书\n• 代理设置\n\n系统新增同类受限页面时，也会自动包含在内。"
     HookConfig.KEY_DISABLE_PADMS_WATCHDOG -> "禁止系统重新拉起、恢复 PadMs (com.zuoyebang.padms)，该看门狗机制最早于 V7.14.0 出现，用于解决杀 PadMs 后复活诈尸。该 Hook 与拦截 PadMs 行为无关，仅阻止系统强制干预 PadMs，所以你仍然需要自行处理 PadMs"
     HookConfig.KEY_DISABLE_INSTALLER_AUTH -> "特权安装者的定义是安装方为系统应用，或UID1000、UID0，UID2000 需要构建类型为非 user 的系统才能判定为特权安装者；无特权的安装者仅允许更新自身。(终止安装: Non-privileged caller can only self-update)；即便被判定为特权安装者，系统还会再查一遍安装者包名。安装者包名为null时 (空字符串\"\"与\"null\"有区别)，或安装者是系统应用会通过检查。如果根据安装来源包名找不到对应应用或不为系统应用，则该检查系统不予通过。(终止安装: Installer package not authorized)\n\n如果遇到上述错误，可尝试打开该 Hook 以禁用验证"
     HookConfig.KEY_DISABLE_FORCED_FREEZE -> "禁止系统框架 (system_server) 强制冻结应用。系统框架会尝试冻结黑名单应用，并且拒绝解冻它们，冻结状态不会随卸载后解除。该冻结与 PadMs 是有区别的，PadMs 在新版本中也会冻结应用，两者不能混为一谈。该 Hook 不会干预其它冻结"
