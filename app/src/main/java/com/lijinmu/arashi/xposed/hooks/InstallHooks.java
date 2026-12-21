@@ -4,11 +4,14 @@ import android.app.Activity;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Resources;
+import android.content.res.TypedArray;
 import android.util.ArraySet;
 import android.util.Log;
 
 import io.github.libxposed.api.XposedModule;
 
+import com.lijinmu.arashi.xposed.BehaviorCompatibility;
 import com.lijinmu.arashi.xposed.ConfigManager;
 import com.lijinmu.arashi.xposed.HookConfig;
 import com.lijinmu.arashi.xposed.Reflect;
@@ -293,7 +296,11 @@ hookLegacyPackageManagerBlacklist(mod, cl);
 
     public static void hookPackageInstaller(XposedModule mod, ClassLoader cl) {
         hookInstallerPolicy(mod, cl);
+        if (BehaviorCompatibility.isPackageInstallerFreshInstallSupported()) {
+            hookFreshInstallPolicy(mod, cl);
+        }
         hookInstallerErrorText(mod);
+        hookInstallerLayoutErrorText(mod);
         Log.i(TAG, "PackageInstaller hooks initialized");
     }
 
@@ -310,7 +317,8 @@ hookLegacyPackageManagerBlacklist(mod, cl);
             mod.hook(resume).intercept(chain -> {
                 String previous = operation.get();
                 if (chain.getThisObject() instanceof Activity) {
-                    operation.set(installerOperation((Activity) chain.getThisObject()));
+                    Activity installer = (Activity) chain.getThisObject();
+                    operation.set(installerOperation(installer, installerTarget(installer)));
                 } else {
                     operation.remove();
                 }
@@ -337,13 +345,14 @@ hookLegacyPackageManagerBlacklist(mod, cl);
         }
     }
 
-    private static String installerOperation(Activity activity) {
-        try {
-            Object parsed = Reflect.getObjectField(activity, "mPkgInfo");
-            if (!(parsed instanceof PackageInfo)) return null;
-            String packageName = ((PackageInfo) parsed).packageName;
-            if (packageName == null || packageName.isEmpty()) return null;
+    private static String installerTarget(Activity activity) {
+        Object parsed = Reflect.getObjectField(activity, "mPkgInfo");
+        return parsed instanceof PackageInfo ? ((PackageInfo) parsed).packageName : null;
+    }
 
+    private static String installerOperation(Activity activity, String packageName) {
+        if (packageName == null || packageName.isEmpty()) return null;
+        try {
             // Use the parsed target and the same user as the installer activity.
             PackageManager pm = activity.getPackageManager();
             String[] currentNames = pm.canonicalToCurrentPackageNames(new String[] { packageName });
@@ -364,30 +373,126 @@ hookLegacyPackageManagerBlacklist(mod, cl);
         }
     }
 
+    private static final class FreshInstall {
+        final Activity installer;
+        final String target;
+        boolean checkedForConflict;
+
+        FreshInstall(Activity installer, String target) {
+            this.installer = installer;
+            this.target = target;
+        }
+    }
+
+    private static void hookFreshInstallPolicy(XposedModule mod, ClassLoader cl) {
+        try {
+            Class<?> activity = Class.forName(
+                    "com.android.packageinstaller.PackageInstallerActivity", false, cl);
+            Method initiate = Reflect.findMethodExact(activity, "initiateInstall");
+            Method conflict = Reflect.findMethodExact(activity, "isConflictedOverlayInstallApk",
+                    String.class, String.class);
+            Method hasApplication = Reflect.findMethodExact(activity, "hasInstallApplication",
+                    String.class);
+            if (initiate == null || conflict == null || hasApplication == null
+                    || initiate.getReturnType() != void.class
+                    || conflict.getReturnType() != boolean.class
+                    || hasApplication.getReturnType() != boolean.class) return;
+
+            // Keep the vendor's ordered calls visible even if this path had already been compiled.
+            mod.deoptimize(initiate);
+            ThreadLocal<FreshInstall> current = new ThreadLocal<>();
+            mod.hook(hasApplication).intercept(chain -> {
+                FreshInstall request = current.get();
+                if (request != null && request.checkedForConflict
+                        && request.installer == chain.getThisObject()
+                        && request.target.equals(chain.getArg(0))) {
+                    request.checkedForConflict = false;
+                    return true;
+                }
+                return chain.proceed();
+            });
+            mod.hook(conflict).intercept(chain -> {
+                Object result = chain.proceed();
+                FreshInstall request = current.get();
+                // The earlier package lookup inside this check must see the real installed state.
+                if (request != null && request.installer == chain.getThisObject()
+                        && request.target.equals(chain.getArg(1))) {
+                    request.checkedForConflict = Boolean.FALSE.equals(result);
+                }
+                return result;
+            });
+            mod.hook(initiate).intercept(chain -> {
+                FreshInstall previous = current.get();
+                current.remove();
+                try {
+                    if (chain.getThisObject() instanceof Activity
+                            && ConfigManager.isEnabled(HookConfig.KEY_PACKAGE_INSTALL)) {
+                        Activity installer = (Activity) chain.getThisObject();
+                        String target = installerTarget(installer);
+                        if (HookConfig.KEY_PACKAGE_INSTALL.equals(installerOperation(installer, target))) {
+                            current.set(new FreshInstall(installer, target));
+                        }
+                    }
+                    return chain.proceed();
+                } finally {
+                    if (previous == null) current.remove();
+                    else current.set(previous);
+                }
+            });
+        } catch (Throwable error) {
+            Log.w(TAG, "Fresh install policy compatibility unavailable", error);
+        }
+    }
+
     private static void hookInstallerErrorText(XposedModule mod) {
         try {
-            Method getText = android.content.res.Resources.class.getDeclaredMethod("getText", int.class);
+            Method getText = Resources.class.getDeclaredMethod("getText", int.class);
             mod.hook(getText).intercept(chain -> {
                 if (!ConfigManager.isEnabled(HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT)) {
                     return chain.proceed();
                 }
-                android.content.res.Resources resources =
-                        (android.content.res.Resources) chain.getThisObject();
-                int id = (Integer) chain.getArg(0);
-                String replacement = null;
-                try {
-                    if ("com.android.packageinstaller".equals(resources.getResourcePackageName(id))) {
-                        String name = resources.getResourceEntryName(id);
-                        if ("Parse_error_dlg_text".equals(name))
-                            replacement = "解析软件包时出现问题。";
-                        else if ("install_failed_invalid_apk".equals(name))
-                            replacement = "应用未安装：软件包似乎无效。";
-                    }
-                } catch (android.content.res.Resources.NotFoundException ignored) {}
+                String replacement = installerErrorText((Resources) chain.getThisObject(),
+                        (Integer) chain.getArg(0));
                 return replacement != null ? replacement : chain.proceed();
             });
         } catch (Throwable error) {
             Log.w(TAG, "Installer error text restoration unavailable", error);
+        }
+    }
+
+    private static void hookInstallerLayoutErrorText(XposedModule mod) {
+        try {
+            Method getText = TypedArray.class.getDeclaredMethod("getText", int.class);
+            mod.hook(getText).intercept(chain -> {
+                Object original = chain.proceed();
+                if (original == null
+                        || !ConfigManager.isEnabled(HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT)) {
+                    return original;
+                }
+                TypedArray values = (TypedArray) chain.getThisObject();
+                int resourceId = values.getResourceId((Integer) chain.getArg(0), 0);
+                String replacement = installerErrorText(values.getResources(), resourceId);
+                return replacement != null ? replacement : original;
+            });
+        } catch (Throwable error) {
+            Log.w(TAG, "Installer layout error text restoration unavailable", error);
+        }
+    }
+
+    private static String installerErrorText(Resources resources, int id) {
+        if (id == 0) return null;
+        try {
+            if (!"com.android.packageinstaller".equals(resources.getResourcePackageName(id))) return null;
+            switch (resources.getResourceEntryName(id)) {
+                case "Parse_error_dlg_text":
+                    return "解析软件包时出现问题。";
+                case "install_failed_invalid_apk":
+                    return "应用未安装：软件包似乎无效。";
+                default:
+                    return null;
+            }
+        } catch (Resources.NotFoundException ignored) {
+            return null;
         }
     }
 
