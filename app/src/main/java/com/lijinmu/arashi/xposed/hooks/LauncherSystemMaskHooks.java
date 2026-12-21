@@ -1,6 +1,5 @@
 package com.lijinmu.arashi.xposed.hooks;
 
-import android.content.pm.ApplicationInfo;
 import android.graphics.Canvas;
 import android.graphics.Path;
 import android.graphics.RectF;
@@ -15,8 +14,6 @@ import io.github.libxposed.api.XposedModule;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.List;
 
 public final class LauncherSystemMaskHooks {
     private static final String TAG = "[Arashi-SystemMask]";
@@ -28,14 +25,12 @@ public final class LauncherSystemMaskHooks {
                 && !ConfigManager.isEnabledCached(HookConfig.KEY_IOS_ICONS);
     }
 
-    public static void hookLauncher(XposedModule module, ClassLoader loader, ApplicationInfo info) {
+    public static void hookLauncher(XposedModule module, ClassLoader loader, Object info) {
         if (info == null || (ConfigManager.hasSettingsSnapshot() && !enabled())) return;
         // If settings are not yet available, install safely and evaluate them at draw time.
         try {
-            List<String> apks = new ArrayList<>();
-            apks.add(info.sourceDir);
-            if (info.splitSourceDirs != null) java.util.Collections.addAll(apks, info.splitSourceDirs);
-            LauncherMaskLocator.Target target = LauncherMaskLocator.find(apks.toArray(new String[0]));
+            LauncherMaskLocator.Features features = LauncherDexFeatures.find(info);
+            LauncherMaskLocator.Target target = features == null ? null : features.mask();
             if (target == null) {
                 Log.w(TAG, "Unknown or ambiguous icon pipeline; keeping OEM rendering");
                 return;

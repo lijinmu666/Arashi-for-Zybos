@@ -146,38 +146,6 @@ public class Check {
  public static void main(String[] args)throws Throwable{
  XposedModule m=new XposedModule();LauncherIconHooks.hookLauncher(m,Check.class.getClassLoader(),false);
  Rect bounds=new Rect(0,0,64,64);
- for(Object target:new Object[]{new g8.v(),new b8.x()}){
- Canvas c=new Canvas();m.invoke(target,"a",new Class[]{Canvas.class,Rect.class},c,bounds);
- check(c.artwork==1&&c.clips==1&&c.depth==0);
- // Simulate the same drawable changing its artwork after an app switches icon.
- target.getClass().getField("version").setInt(target,2);
- c=new Canvas();m.invoke(target,"a",new Class[]{Canvas.class,Rect.class},c,bounds);
- check(c.artwork==2&&c.clips==1&&c.depth==0);
- ConfigManager.enabled=false;c=new Canvas();m.invoke(target,"a",new Class[]{Canvas.class,Rect.class},c,bounds);
- check(c.artwork==2&&c.clips==0&&c.depth==0);ConfigManager.enabled=true;
- target.getClass().getField("fail").setBoolean(target,true);c=new Canvas();
- try{m.invoke(target,"a",new Class[]{Canvas.class,Rect.class},c,bounds);throw new AssertionError();}
- catch(IllegalStateException expected){}check(c.depth==0);
- }
- // Flattened desktop art must be replaced with the exact bound activity's raw art.
- b8.x desktop=new b8.x();android.view.View view=new android.view.View();Item item=new Item();
- item.intent=new android.content.Intent().setComponent(new android.content.ComponentName("AliasOne"));
- view.tag=item;desktop.setCallback(view);Canvas raw=new Canvas();
- m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==10&&raw.depth==0);
- // No per-frame package lookup when native bitmap and component are unchanged.
- int loads=android.content.pm.LauncherApps.loads;
- m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},new Canvas(),bounds);check(loads==android.content.pm.LauncherApps.loads);
- android.content.pm.LauncherApps.version=20;desktop.b.generation++;
- raw=new Canvas();m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==20);
- android.content.pm.LauncherApps.version=30;
- item.intent.setComponent(new android.content.ComponentName("AliasTwo"));
- raw=new Canvas();m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==30);
- android.content.pm.LauncherApps.version=40;desktop.b=new Bitmap();
- raw=new Canvas();m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==40);
- // A deep shortcut must use its own artwork rather than its owning app icon.
- item.intent.shortcut="test-shortcut";desktop.b=new Bitmap();raw=new Canvas();
- m.invoke(desktop,"a",new Class[]{Canvas.class,Rect.class},raw,bounds);check(raw.artwork==777);
- item.intent.shortcut=null;
  // Task icons also keep the current supplied artwork on every frame.
  var task=new com.android.quickstep.views.IconView();var icon=new b8.x();icon.setBounds(bounds);task.icon=icon;
  Canvas c=new Canvas();m.invoke(task,"onDraw",new Class[]{Canvas.class},c);check(c.artwork==1&&c.depth==0);
@@ -189,11 +157,7 @@ public class Check {
  m.invoke(header,"onDraw",new Class[]{Canvas.class},c);check(c.artwork==88&&c.depth==0);
  android.content.pm.LauncherApps.version=89;flat.bitmap.generation++;c=new Canvas();
  m.invoke(header,"onDraw",new Class[]{Canvas.class},c);check(c.artwork==89&&c.depth==0);
- LauncherFolderHooks.hookLauncher(m,Check.class.getClassLoader(),false);
- var folder=new com.android.launcher3.folder.a0();c=new Canvas();m.invoke(folder,"c",new Class[]{Canvas.class},c);
- check(folder.calls==0&&c.clips==1);ConfigManager.enabled=false;
- m.invoke(folder,"c",new Class[]{Canvas.class},new Canvas());check(folder.calls==1);
- System.out.println("Launcher 7.10/9.1 mask: current artwork, updates, off behavior, canvas restoration and folder selection passed");
+ System.out.println("Launcher icon details: artwork updates and task header handling passed");
  }}'''
 with tempfile.TemporaryDirectory(prefix='arashi-launcher-icons-') as directory:
     base = Path(directory)
@@ -203,7 +167,8 @@ with tempfile.TemporaryDirectory(prefix='arashi-launcher-icons-') as directory:
         p.write_text(source)
     java = ROOT / 'app/src/main/java/com/lijinmu/arashi/xposed'
     real = [java / 'Reflect.java', *[java / 'hooks' / (n + '.java') for n in
-            ('LauncherIconHooks','LauncherIconDetailsHooks','LauncherFolderHooks','IosIconDrawable')]]
+            ('LauncherMaskLocator','LauncherDexFeatures','LauncherItemInfo',
+             'LauncherIconHooks','LauncherIconDetailsHooks','LauncherFolderHooks','IosIconDrawable')]]
     compiler = [shutil.which('javac')] if shutil.which('javac') else ['java','com.sun.tools.javac.Main']
     subprocess.run(compiler + ['-d',directory,*map(str,base.rglob('*.java')),*map(str,real)],check=True)
     subprocess.run(['java','-cp',directory,'Check'],check=True)

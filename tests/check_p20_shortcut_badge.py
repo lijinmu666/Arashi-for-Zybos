@@ -36,3 +36,7 @@ public class CheckP20 {
  System.out.println("P20 raw shortcut replacement, missing-artwork/native fallback, off switch and policy overlays passed");
  }}'''
 fixture['run'](sources,'CheckP20')
+source = (Path(__file__).resolve().parents[1] /
+        'app/src/main/java/com/lijinmu/arashi/xposed/hooks/LauncherShortcutBadgeHooks.java').read_text()
+assert '"d8.q"' not in source
+print("P20 badge hook compiles without a P20 renderer name")

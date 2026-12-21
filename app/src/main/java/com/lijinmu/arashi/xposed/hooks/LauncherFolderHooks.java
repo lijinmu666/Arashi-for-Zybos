@@ -19,19 +19,21 @@ public final class LauncherFolderHooks {
     private LauncherFolderHooks() {}
 
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
-        hookLauncher(module, loader, false);
+        hookLauncher(module, loader, null);
     }
 
-    public static void hookLauncher(XposedModule module, ClassLoader loader, boolean launcher3) {
+    public static void hookLauncher(XposedModule module, ClassLoader loader, Object info) {
         try {
-            Class<?> background = findBackground(loader);
-            Method draw = Reflect.findMethodExact(background, "c", Canvas.class);
-            Field size = declared(background, "l");
-            Field left = declared(background, "m");
-            Field top = declared(background, "n");
-            Field scale = declared(background, "e");
-            Field owner = declared(background, "k");
-            if (draw == null) return;
+            LauncherMaskLocator.Features features = LauncherDexFeatures.find(info);
+            LauncherMaskLocator.Folder found = features == null ? null : features.folder();
+            if (found == null) return;
+            Class<?> background = Class.forName(found.owner(), false, loader);
+            Method draw = background.getDeclaredMethod(found.drawMethod(), Canvas.class);
+            Field size = declared(background, found.sizeField());
+            Field left = declared(background, found.leftField());
+            Field top = declared(background, found.topField());
+            Field owner = declared(background, found.viewField());
+            Field scale = declared(background, found.scaleField());
             module.hook(draw).intercept(chain -> {
                 if (!ConfigManager.isEnabledCached(HookConfig.KEY_IOS_ICONS)) return chain.proceed();
                 Object target = chain.getThisObject();
@@ -39,10 +41,10 @@ public final class LauncherFolderHooks {
                 float side = size.getInt(target);
                 float factor = scale.getFloat(target);
                 if (side <= 0 || factor <= 0 || !Float.isFinite(factor)) return chain.proceed();
-                float extent = side * factor;
-                float x = left.getInt(target) + (side - extent) / 2;
-                float y = top.getInt(target) + (side - extent) / 2;
-                Path mask = IosIconDrawable.maskFor(new RectF(x, y, x + extent, y + extent));
+                float value = side * factor;
+                float x = left.getInt(target) + (side - value) / 2;
+                float y = top.getInt(target) + (side - value) / 2;
+                Path mask = IosIconDrawable.maskFor(new RectF(x, y, x + value, y + value));
                 View view = (View) owner.get(target);
                 boolean dark = view != null && (view.getResources().getConfiguration().uiMode
                         & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
@@ -58,20 +60,6 @@ public final class LauncherFolderHooks {
         } catch (Throwable error) {
             Log.w("[Arashi-Icons]", "Folder preview background hook unavailable", error);
         }
-    }
-
-    private static Class<?> findBackground(ClassLoader loader) throws ClassNotFoundException {
-        for (String name : new String[] { "com.android.launcher3.folder.a0",
-                "com.android.launcher3.folder.b0", "com.android.launcher3.folder.c0" }) {
-            try {
-                Class<?> type = Class.forName(name, false, loader);
-                if (type.getDeclaredField("l").getType() == int.class
-                        && type.getDeclaredField("k").getType() == View.class
-                        && type.getDeclaredField("e").getType() == float.class
-                        && Reflect.findMethodExact(type, "c", Canvas.class) != null) return type;
-            } catch (ClassNotFoundException | NoSuchFieldException ignored) {}
-        }
-        throw new ClassNotFoundException("No compatible folder preview background");
     }
 
     private static Field declared(Class<?> type, String name) throws NoSuchFieldException {

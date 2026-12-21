@@ -67,10 +67,22 @@ public final class LauncherIconHooks {
     private LauncherIconHooks() {}
 
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
-        hookLauncher(module, loader, false);
+        hookLauncher(module, loader, null, false);
     }
 
     public static void hookLauncher(XposedModule module, ClassLoader loader, boolean launcher3) {
+        hookLauncher(module, loader, null, launcher3);
+    }
+
+    public static void hookLauncher(XposedModule module, ClassLoader loader,
+                                    Object info, boolean launcher3) {
+        LauncherMaskLocator.Features features = null;
+        try {
+            features = LauncherDexFeatures.find(info);
+            LauncherItemInfo.configure(features, loader);
+        } catch (Throwable error) {
+            Log.w("[Arashi-Icons]", "Launcher icon pipeline lookup unavailable", error);
+        }
         for (String name : new String[]{"setImageDrawable", "setImageBitmap", "setImageResource"}) {
             try {
                 Class<?> arg = name.equals("setImageDrawable") ? Drawable.class
@@ -114,14 +126,10 @@ public final class LauncherIconHooks {
         } catch (Throwable error) { Log.w("[Arashi-Icons]", "Image refresh hook unavailable", error); }
         // Use the launcher's current renderer. Re-fetching ApplicationInfo icons
         // here discards activity aliases, live clocks, themed icons and updates.
-        for (String renderer : new String[] {
-                "g8.v", "g8.p0", "g8.o", "g8.m0", // launcher14 7.10.2
-                "b8.x", "b8.a1", "b8.p", "b8.x0", // launcher14 9.1.2
-                "d8.q", "d8.j0", "d8.j", "d8.d0" // P20 7.13.2 Launcher3
-        }) try {
-            Class<?> fastIcon = Class.forName(renderer, false, loader);
+        if (features != null) for (LauncherMaskLocator.Renderer renderer : features.renderers()) try {
+            Class<?> fastIcon = Class.forName(renderer.owner(), false, loader);
             if (!Drawable.class.isAssignableFrom(fastIcon)) continue;
-            Method draw = Reflect.findMethodExact(fastIcon, "a", Canvas.class, Rect.class);
+            Method draw = Reflect.findMethodExact(fastIcon, renderer.drawMethod(), Canvas.class, Rect.class);
             if (draw == null) continue;
             module.hook(draw).intercept(chain -> {
                 if (!ConfigManager.isEnabledCached(HookConfig.KEY_IOS_ICONS)) return chain.proceed();
@@ -132,13 +140,12 @@ public final class LauncherIconHooks {
                 // outer clip cannot recover those pixels. Resolve ONLY the exact
                 // currently bound activity, and expire with the native artwork.
                 Drawable target = (Drawable) chain.getThisObject();
-                String type = target.getClass().getName();
-                if (type.equals("g8.v") || type.equals("b8.x") || type.equals("d8.q")) {
+                if (renderer.primary()) {
                     try {
                         Artwork artwork = currentArtwork(target);
                         if (artwork != null) {
                             artwork.icon.setBounds(bounds);
-                            android.graphics.Paint paint = (android.graphics.Paint) field(target, "a");
+                            android.graphics.Paint paint = (android.graphics.Paint) field(target, renderer.paintField());
                             int layer = canvas.saveLayer(new android.graphics.RectF(bounds), paint);
                             try { artwork.icon.draw(canvas); }
                             finally { canvas.restoreToCount(layer); }
@@ -155,12 +162,11 @@ public final class LauncherIconHooks {
                 } finally { canvas.restoreToCount(save); }
             });
         } catch (ClassNotFoundException ignored) {
-            // Other sampled launcher versions use a different class name.
         } catch (Throwable error) { Log.w("[Arashi-Icons]", "Launcher icon renderer unavailable: " + renderer, error); }
         LauncherIconDetailsHooks.hookLauncher(module, loader, launcher3);
         hookUninstallIcons(module, loader);
         hookDragIcons(module, loader);
-        hookArtworkFactory(module, loader);
+        hookArtworkFactory(module, loader, features);
         Log.i("[Arashi-Icons]", "Launcher icon hooks registered");
     }
 
@@ -210,7 +216,7 @@ public final class LauncherIconHooks {
             base = ((android.graphics.drawable.DrawableWrapper) base).getDrawable();
         }
         Bitmap bitmap = base instanceof android.graphics.drawable.BitmapDrawable
-                ? ((android.graphics.drawable.BitmapDrawable) base).getBitmap() : (Bitmap) field(base, "b");
+                ? ((android.graphics.drawable.BitmapDrawable) base).getBitmap() : (Bitmap) bitmapField(base);
         if (bitmap == null) return null;
         synchronized (ARTWORK) {
             Artwork previous = ARTWORK.get(target);
@@ -250,17 +256,24 @@ public final class LauncherIconHooks {
         }
     }
 
-    private static int itemType(Object item) {
-        try { return ((Number) field(item, "b")).intValue(); }
-        catch (Exception ignored) { return 0; }
-    }
+    private static int itemType(Object item) { return LauncherItemInfo.type(item); }
 
-    private static void hookArtworkFactory(XposedModule module, ClassLoader loader) {
-        for (String name : new String[] { "g8.d", "b8.d" }) try {
-            Class<?> type = Class.forName(name, false, loader);
+    private static void hookArtworkFactory(XposedModule module, ClassLoader loader,
+                                           LauncherMaskLocator.Features features) {
+        if (features == null || features.iconFactory() == null) return;
+        try {
+            Class<?> type = Class.forName(features.iconFactory(), false, loader);
+            Method selected = null;
             for (Method method : type.getDeclaredMethods()) {
                 Class<?>[] args = method.getParameterTypes();
-                if (!method.getName().equals("a") || args.length != 2 || args[0] != Drawable.class) continue;
+                if (java.lang.reflect.Modifier.isStatic(method.getModifiers())
+                        || args.length != 2 || args[0] != Drawable.class
+                        || method.getReturnType() == void.class) continue;
+                if (selected != null) return;
+                selected = method;
+            }
+            if (selected != null) {
+                Method method = selected;
                 module.hook(method).intercept(chain -> {
                     Bitmap raw = null;
                     if (ConfigManager.isEnabledCached(HookConfig.KEY_IOS_ICONS)) {
@@ -280,7 +293,7 @@ public final class LauncherIconHooks {
                     }
                     Object result = chain.proceed();
                     if (raw != null && result != null) {
-                        Object bitmap = field(result, "a");
+                        Object bitmap = bitmapField(result);
                         if (bitmap instanceof Bitmap) synchronized (RAW_SHORTCUTS) { RAW_SHORTCUTS.put((Bitmap) bitmap, raw); }
                     }
                     return result;
@@ -288,6 +301,20 @@ public final class LauncherIconHooks {
             }
         } catch (ClassNotFoundException ignored) {
         } catch (Exception error) { Log.w("[Arashi-Icons]", "Raw shortcut artwork capture unavailable", error); }
+    }
+
+    private static Object bitmapField(Object result) throws IllegalAccessException {
+        Field candidate = null;
+        for (Class<?> type = result.getClass(); type != null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (java.lang.reflect.Modifier.isStatic(field.getModifiers())
+                        || field.getType() != Bitmap.class) continue;
+                field.setAccessible(true);
+                if (candidate != null) return null;
+                candidate = field;
+            }
+        }
+        return candidate == null ? null : candidate.get(result);
     }
 
     private static void hookDragIcons(XposedModule module, ClassLoader loader) {
@@ -339,13 +366,27 @@ public final class LauncherIconHooks {
     private static void bindUninstall(View view, android.content.Context context, android.content.Intent launch) {
         if (view instanceof ImageView) {
             Drawable icon = ((ImageView) view).getDrawable();
-            // Only the app preview uses this rounded wrapper in the sampled layouts.
-            if (icon != null && (icon.getClass().getName().equals("b8.s0")
-                    || icon.getClass().getName().equals("g8.h0"))) bind(icon, context, launch);
+            if (icon != null && isRoundedWrapper(icon)) bind(icon, context, launch);
         }
         if (view instanceof android.view.ViewGroup) {
             android.view.ViewGroup group = (android.view.ViewGroup) view;
             for (int i = 0; i < group.getChildCount(); i++) bindUninstall(group.getChildAt(i), context, launch);
+        }
+    }
+
+    private static boolean isRoundedWrapper(Drawable icon) {
+        Class<?> type = icon.getClass();
+        if (type.getSuperclass() != android.graphics.drawable.DrawableWrapper.class) return false;
+        try {
+            type.getDeclaredConstructor(Drawable.class, float.class);
+            boolean path = false, rect = false;
+            for (Field field : type.getDeclaredFields()) {
+                path |= field.getType() == android.graphics.Path.class;
+                rect |= field.getType() == android.graphics.RectF.class;
+            }
+            return path && rect;
+        } catch (ReflectiveOperationException ignored) {
+            return false;
         }
     }
 

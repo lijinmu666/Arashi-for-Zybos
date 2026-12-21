@@ -8,6 +8,7 @@ import java.util.zip.*;
 
 /** Dependency-free, read-only DEX fingerprinting. Never loads candidate classes while scanning. */
 final class LauncherMaskLocator {
+    private static final Map<List<String>, Features> CACHE = new HashMap<>();
     private static final String WRAPPER = "Landroid/graphics/drawable/DrawableWrapper;";
     private static final String DRAWABLE = "Landroid/graphics/drawable/Drawable;";
     private static final String CANVAS = "Landroid/graphics/Canvas;";
@@ -16,16 +17,56 @@ final class LauncherMaskLocator {
     private static final String ADAPTIVE = "Landroid/graphics/drawable/AdaptiveIconDrawable;";
     private static final String RESOURCES = "Landroid/content/res/Resources;";
     private static final String STRING = "Ljava/lang/String;";
+    private static final String BITMAP = "Landroid/graphics/Bitmap;";
+    private static final String PAINT = "Landroid/graphics/Paint;";
+    private static final String VIEW = "Landroid/view/View;";
+    private static final String USER = "Landroid/os/UserHandle;";
+    private static final String COMPONENT = "Landroid/content/ComponentName;";
+    private static final String LAUNCHER_ACTIVITY =
+            "Lcom/zuoyebang/iot/pad/launcher/LauncherActivity;";
+    private static final String BUBBLE = "Lcom/android/launcher3/BubbleTextView;";
+    private static final String FOLDER_ICON = "Lcom/android/launcher3/folder/FolderIcon;";
 
     record Target(String wrapper, String cacheOwner, String cacheMethod) {}
     record Method(String owner, String name, String args, String result) {}
     record Body(Method method, int code) {}
-    record Definition(String owner, String parent, List<Body> bodies) {}
+    record DexField(String owner, String name, String type) {}
+    record Token(int offset, String string, DexField field) {}
+    record Definition(String owner, String parent, List<DexField> fields, List<Body> bodies) {}
     record Cache(String owner, String name) {}
+    record Renderer(String owner, String drawMethod, String paintField, boolean primary) {}
+    record Folder(String owner, String drawMethod, String sizeField, String leftField,
+                  String topField, String viewField, String scaleField) {}
+    record Features(Target mask, List<Renderer> renderers, String iconFactory,
+                    Folder folder, String wallpaperSnapshot, String wallpaperCaller,
+                    String itemTypeOwner, String itemTypeField) {}
+
+    private static final class Accumulator {
+        final List<String> wrappers = new ArrayList<>();
+        final List<Cache> caches = new ArrayList<>();
+        final List<Renderer> renderers = new ArrayList<>();
+        final List<String> iconFactories = new ArrayList<>();
+        final List<Folder> folders = new ArrayList<>();
+        final List<String> wallpaperSnapshots = new ArrayList<>();
+        final List<String> wallpaperCallers = new ArrayList<>();
+        final List<DexField> itemTypes = new ArrayList<>();
+    }
 
     static Target find(String... apks) throws IOException {
-        List<String> wrappers = new ArrayList<>();
-        List<Cache> caches = new ArrayList<>();
+        return findFeatures(apks).mask();
+    }
+
+    static synchronized Features findFeatures(String... apks) throws IOException {
+        List<String> key = List.copyOf(Arrays.asList(Arrays.copyOf(apks, apks.length)));
+        Features cached = CACHE.get(key);
+        if (cached != null) return cached;
+        Features found = scanFeatures(apks);
+        CACHE.put(key, found);
+        return found;
+    }
+
+    private static Features scanFeatures(String... apks) throws IOException {
+        Accumulator out = new Accumulator();
         for (String apk : apks) {
             if (apk == null) continue;
             try (ZipFile zip = new ZipFile(apk)) {
@@ -35,14 +76,37 @@ final class LauncherMaskLocator {
                     if (e.getSize() < 112 || e.getSize() > 64L * 1024 * 1024)
                         throw new IOException("Unexpected DEX size");
                     try (InputStream input = zip.getInputStream(e)) {
-                        new Dex(input.readAllBytes()).collect(wrappers, caches);
+                        new Dex(input.readAllBytes()).collect(out);
                     }
                 }
             }
         }
-        if (wrappers.size() != 1 || caches.size() != 1) return null;
-        Cache cache = caches.get(0);
-        return new Target(binary(wrappers.get(0)), binary(cache.owner()), cache.name());
+        Target mask = null;
+        if (unique(out.wrappers) != null && unique(out.caches) != null) {
+            Cache cache = unique(out.caches);
+            mask = new Target(binary(unique(out.wrappers)), binary(cache.owner()), cache.name());
+        }
+        List<Renderer> renderers = dedupe(out.renderers);
+        Folder folder = unique(out.folders);
+        String factory = unique(out.iconFactories);
+        String snapshot = unique(out.wallpaperSnapshots);
+        String caller = unique(out.wallpaperCallers);
+        DexField item = unique(out.itemTypes);
+        return new Features(mask, renderers,
+                factory == null ? null : binary(factory), folder,
+                snapshot == null ? null : binary(snapshot),
+                caller == null ? null : binary(caller),
+                item == null ? null : binary(item.owner()),
+                item == null ? null : item.name());
+    }
+
+    private static <T> T unique(Collection<T> values) {
+        LinkedHashSet<T> unique = new LinkedHashSet<>(values);
+        return unique.size() == 1 ? unique.iterator().next() : null;
+    }
+
+    private static <T> List<T> dedupe(Collection<T> values) {
+        return List.copyOf(new LinkedHashSet<>(values));
     }
 
     private static String binary(String descriptor) {
@@ -52,6 +116,7 @@ final class LauncherMaskLocator {
     private static final class Dex {
         final ByteBuffer b;
         final String[] strings, types;
+        final DexField[] fields;
         final Method[] methods;
         final List<Definition> definitions = new ArrayList<>();
 
@@ -71,6 +136,11 @@ final class LauncherMaskLocator {
             }
             types = new String[u(64)];
             for (int i = 0; i < types.length; i++) types[i] = strings[u(u(68) + i * 4)];
+            fields = new DexField[u(80)];
+            for (int i = 0; i < fields.length; i++) {
+                int p = u(84) + i * 8;
+                fields[i] = new DexField(types[h(p)], strings[u(p + 4)], types[h(p + 2)]);
+            }
             int protoOffset = u(76);
             methods = new Method[u(88)];
             for (int i = 0; i < methods.length; i++) {
@@ -89,7 +159,15 @@ final class LauncherMaskLocator {
                 if (data == 0) continue;
                 int[] cursor = {data};
                 int sf = leb(cursor), inf = leb(cursor), direct = leb(cursor), virtual = leb(cursor);
-                for (int j = 0; j < sf + inf; j++) { leb(cursor); leb(cursor); }
+                List<DexField> declared = new ArrayList<>(sf + inf);
+                for (int count : new int[]{sf, inf}) {
+                    int index = 0;
+                    for (int j = 0; j < count; j++) {
+                        index += leb(cursor);
+                        leb(cursor);
+                        declared.add(fields[index]);
+                    }
+                }
                 List<Body> bodies = new ArrayList<>(direct + virtual);
                 for (int count : new int[]{direct, virtual}) {
                     int index = 0;
@@ -99,7 +177,8 @@ final class LauncherMaskLocator {
                         bodies.add(new Body(methods[index], leb(cursor)));
                     }
                 }
-                definitions.add(new Definition(types[u(p)], superIndex < 0 ? "" : types[superIndex], bodies));
+                definitions.add(new Definition(types[u(p)], superIndex < 0 ? "" : types[superIndex],
+                        declared, bodies));
             }
         }
 
@@ -115,7 +194,9 @@ final class LauncherMaskLocator {
             throw new IllegalArgumentException("Bad ULEB128");
         }
 
-        void collect(List<String> wrappers, List<Cache> caches) {
+        void collect(Accumulator out) {
+            Map<String, Definition> byName = new HashMap<>();
+            for (Definition def : definitions) byName.put(def.owner(), def);
             Set<String> candidates = new HashSet<>();
             for (Definition def : definitions) {
                 if (WRAPPER.equals(def.parent())) {
@@ -141,7 +222,8 @@ final class LauncherMaskLocator {
                     for (Body body : def.bodies()) {
                         Method m = body.method();
                         if (m.args().isEmpty() && STRING.equals(m.result())
-                                && has(calls(body), RESOURCES, "getString")) caches.add(new Cache(def.owner(), m.name()));
+                                && has(calls(body), RESOURCES, "getString"))
+                            out.caches.add(new Cache(def.owner(), m.name()));
                     }
                 }
             }
@@ -163,8 +245,163 @@ final class LauncherMaskLocator {
                         if (has(calls, c, "<init>") && has(calls, c, "draw")) createdAndDrawn.add(c);
                     }
                 }
-                if (normalizes) wrappers.addAll(createdAndDrawn);
+                if (normalizes) {
+                    out.wrappers.addAll(createdAndDrawn);
+                    out.iconFactories.add(def.owner());
+                }
             }
+
+            collectRenderers(out, byName);
+            collectFolder(out, byName);
+            collectWallpaper(out);
+            collectItemType(out, byName);
+        }
+
+        private void collectRenderers(Accumulator out, Map<String, Definition> byName) {
+            Definition bubble = byName.get(BUBBLE);
+            if (bubble == null) return;
+            String primary = null;
+            for (Body body : bubble.bodies()) {
+                Method m = body.method();
+                if ("getIcon".equals(m.name()) && m.args().isEmpty()
+                        && m.result().startsWith("L")) {
+                    if (primary != null && !primary.equals(m.result())) return;
+                    primary = m.result();
+                }
+            }
+            if (primary == null || !byName.containsKey(primary)) return;
+            String paint = uniqueField(byName.get(primary), PAINT);
+            for (Definition def : definitions) {
+                if (!inherits(def.owner(), primary, byName)) continue;
+                for (Body body : def.bodies()) {
+                    Method m = body.method();
+                    if ((CANVAS + RECT).equals(m.args()) && "V".equals(m.result())) {
+                        out.renderers.add(new Renderer(binary(def.owner()), m.name(),
+                                def.owner().equals(primary) ? paint : null,
+                                def.owner().equals(primary)));
+                    }
+                }
+            }
+        }
+
+        private void collectFolder(Accumulator out, Map<String, Definition> byName) {
+            Definition icon = byName.get(FOLDER_ICON);
+            if (icon == null) return;
+            String background = null;
+            for (Body body : icon.bodies()) {
+                Method m = body.method();
+                if ("getFolderBackground".equals(m.name()) && m.args().isEmpty()
+                        && m.result().startsWith("L")) background = m.result();
+            }
+            Definition def = byName.get(background);
+            if (def == null) return;
+            for (Body body : def.bodies()) {
+                Method m = body.method();
+                if (!CANVAS.equals(m.args()) || !"V".equals(m.result())) continue;
+                Set<Method> methodCalls = calls(body);
+                if (!has(methodCalls, PATH, "cubicTo") || !has(methodCalls, CANVAS, "clipPath")) continue;
+                List<DexField> ints = new ArrayList<>();
+                for (DexField field : fieldRefs(body)) {
+                    if (def.owner().equals(field.owner()) && "I".equals(field.type())
+                            && !ints.contains(field)) ints.add(field);
+                }
+                List<Method> extents = new ArrayList<>();
+                for (Method call : methodCalls) {
+                    if (def.owner().equals(call.owner()) && call.args().isEmpty()
+                            && "I".equals(call.result())) extents.add(call);
+                }
+                String view = uniqueField(def, VIEW);
+                Method extent = unique(extents);
+                if (ints.size() < 3 || extent == null || view == null) continue;
+                Body extentBody = null;
+                for (Body candidate : def.bodies()) {
+                    if (candidate.method().equals(extent)) extentBody = candidate;
+                }
+                if (extentBody == null) continue;
+                List<DexField> scales = new ArrayList<>();
+                for (DexField field : fieldRefs(extentBody)) {
+                    if (def.owner().equals(field.owner()) && "F".equals(field.type())
+                            && !scales.contains(field)) scales.add(field);
+                }
+                DexField scale = unique(scales);
+                if (scale == null) continue;
+                // The native path is built from top, left and the unscaled side in that order.
+                out.folders.add(new Folder(binary(def.owner()), m.name(),
+                        ints.get(2).name(), ints.get(1).name(), ints.get(0).name(),
+                        view, scale.name()));
+            }
+        }
+
+        private void collectWallpaper(Accumulator out) {
+            for (Definition def : definitions) {
+                boolean owner = false;
+                boolean root = false;
+                for (DexField field : def.fields()) {
+                    owner |= "$this_needLoadK12OrPreK12Period".equals(field.name())
+                            && LAUNCHER_ACTIVITY.equals(field.type());
+                    root |= "$rootView".equals(field.name()) && VIEW.equals(field.type());
+                }
+                if (!owner) continue;
+                boolean coroutine = false;
+                for (Body body : def.bodies()) {
+                    Method m = body.method();
+                    coroutine |= "invokeSuspend".equals(m.name())
+                            && "Ljava/lang/Object;".equals(m.args())
+                            && "Ljava/lang/Object;".equals(m.result());
+                }
+                if (!coroutine) continue;
+                if (root) out.wallpaperCallers.add(def.owner());
+                else out.wallpaperSnapshots.add(def.owner());
+            }
+        }
+
+        private void collectItemType(Accumulator out, Map<String, Definition> byName) {
+            List<DexField> matches = new ArrayList<>();
+            for (Definition def : definitions) {
+                for (Body body : def.bodies()) {
+                    List<Token> tokens = tokens(body);
+                    for (int i = 0; i < tokens.size(); i++) {
+                        if (!"itemType".equals(tokens.get(i).string())) continue;
+                        for (int j = i - 1; j >= 0 && tokens.get(i).offset() - tokens.get(j).offset() <= 12; j--) {
+                            DexField field = tokens.get(j).field();
+                            if (field == null || !"I".equals(field.type())) continue;
+                            Definition owner = byName.get(field.owner());
+                            if (owner != null && hasField(owner, COMPONENT) && hasField(owner, USER)) {
+                                matches.add(field);
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+            DexField item = unique(matches);
+            if (item != null) out.itemTypes.add(item);
+        }
+
+        private static boolean hasField(Definition def, String type) {
+            for (DexField field : def.fields()) if (type.equals(field.type())) return true;
+            return false;
+        }
+
+        private static String uniqueField(Definition def, String type) {
+            String result = null;
+            for (DexField field : def.fields()) {
+                if (!type.equals(field.type())) continue;
+                if (result != null) return null;
+                result = field.name();
+            }
+            return result;
+        }
+
+        private static boolean inherits(String owner, String parent, Map<String, Definition> byName) {
+            String current = owner;
+            for (int depth = 0; depth < 32; depth++) {
+                if (parent.equals(current)) return true;
+                Definition def = byName.get(current);
+                if (def == null || def.parent().isEmpty() || def.parent().equals(current)) return false;
+                current = def.parent();
+            }
+            return false;
         }
 
         static boolean has(Set<Method> calls, String owner, String name) {
@@ -174,12 +411,23 @@ final class LauncherMaskLocator {
 
         Set<Method> calls(Body body) {
             Set<Method> out = new HashSet<>();
-            scan(body, out, null);
+            scan(body, out, null, null, null);
             return out;
         }
-        boolean usesString(Body body, String s) { return scan(body, null, s); }
+        List<DexField> fieldRefs(Body body) {
+            List<DexField> out = new ArrayList<>();
+            scan(body, null, out, null, null);
+            return out;
+        }
+        List<Token> tokens(Body body) {
+            List<Token> out = new ArrayList<>();
+            scan(body, null, null, null, out);
+            return out;
+        }
+        boolean usesString(Body body, String s) { return scan(body, null, null, s, null); }
 
-        boolean scan(Body body, Set<Method> calls, String needle) {
+        boolean scan(Body body, Set<Method> calls, List<DexField> fieldRefs,
+                     String needle, List<Token> tokens) {
             if (body.code() == 0) return false;
             int start = body.code() + 16, size = u(body.code() + 12);
             for (int i = 0; i < size;) {
@@ -197,8 +445,17 @@ final class LauncherMaskLocator {
                 if (w <= 0 || w > size - i) throw new IllegalArgumentException("DEX instruction width");
                 if (calls != null && ((op >= 0x6e && op <= 0x72) || (op >= 0x74 && op <= 0x78)))
                     calls.add(methods[h(p + 2)]);
-                if (needle != null && (op == 0x1a || op == 0x1b)
-                        && needle.equals(strings[op == 0x1a ? h(p + 2) : u(p + 2)])) return true;
+                DexField field = null;
+                if (op >= 0x52 && op <= 0x6d) {
+                    field = fields[h(p + 2)];
+                    if (fieldRefs != null) fieldRefs.add(field);
+                }
+                String value = null;
+                if (op == 0x1a || op == 0x1b)
+                    value = strings[op == 0x1a ? h(p + 2) : u(p + 2)];
+                if (tokens != null && (field != null || value != null))
+                    tokens.add(new Token(i, value, field));
+                if (needle != null && needle.equals(value)) return true;
                 i += w;
             }
             return false;

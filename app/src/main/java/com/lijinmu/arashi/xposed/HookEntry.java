@@ -101,11 +101,12 @@ public final class HookEntry extends XposedModule {
         } else if ("com.zuoyebang.iot.pad.launcher14".equals(pkg)
                 || "com.android.launcher3".equals(pkg)) {
             ConfigManager.init(pkg);
-            LauncherWallpaperHooks.hookLauncher(this, param.getClassLoader(), "com.android.launcher3".equals(pkg));
+            LauncherWallpaperHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherSystemMaskHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
-            LauncherIconHooks.hookLauncher(this, param.getClassLoader(), "com.android.launcher3".equals(pkg));
-            LauncherShortcutBadgeHooks.hookLauncher(this, param.getClassLoader());
-            LauncherFolderHooks.hookLauncher(this, param.getClassLoader(), "com.android.launcher3".equals(pkg));
+            LauncherIconHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo(),
+                    "com.android.launcher3".equals(pkg));
+            LauncherShortcutBadgeHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
+            LauncherFolderHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherUninstallHooks.hookLauncher(this, param.getClassLoader());
             com.lijinmu.arashi.xposed.hooks.QuickstepOverviewHooks.hookLauncher(this, param.getClassLoader());
             RecentsTaskMenuHooks.hookLauncher(this, param.getClassLoader());

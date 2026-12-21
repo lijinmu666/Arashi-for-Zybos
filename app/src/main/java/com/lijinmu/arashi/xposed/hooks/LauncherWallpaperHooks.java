@@ -19,18 +19,22 @@ public final class LauncherWallpaperHooks {
     private LauncherWallpaperHooks() {}
 
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
-        hookLauncher(module, loader, false);
+        hookLauncher(module, loader, null);
     }
 
-    public static void hookLauncher(XposedModule module, ClassLoader loader, boolean launcher3) {
-        // APK version and OS version are independent. 7.10.2 uses c1/d1;
-        // 9.1.2 uses l1/m1, both with the launcher14 package name.
-        // Retain the older a1 candidate only when its captured fields match.
-        for (String name : new String[] { "c1", "l1", "a1" }) {
-            hookSnapshot(module, loader, "com.zuoyebang.iot.pad.launcher." + name);
-        }
-        for (String name : new String[] { "d1", "m1", "b1" }) {
-            deoptimizeSnapshotCaller(module, loader, "com.zuoyebang.iot.pad.launcher." + name);
+    public static void hookLauncher(XposedModule module, ClassLoader loader, Object info) {
+        try {
+            LauncherMaskLocator.Features features = LauncherDexFeatures.find(info);
+            if (features != null) {
+                if (features.wallpaperSnapshot() != null) {
+                    hookSnapshot(module, loader, features.wallpaperSnapshot());
+                }
+                if (features.wallpaperCaller() != null) {
+                    deoptimizeSnapshotCaller(module, loader, features.wallpaperCaller());
+                }
+            }
+        } catch (Throwable error) {
+            Log.w(TAG, "Cannot locate wallpaper pipeline", error);
         }
         // Optional snapshot classes must not prevent the window hooks registering.
         try {

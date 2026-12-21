@@ -25,7 +25,18 @@ public final class LauncherShortcutBadgeHooks {
     private LauncherShortcutBadgeHooks() {}
 
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
-        hookLegacyShortcutArtwork(module, loader);
+        hookLauncher(module, loader, null);
+    }
+
+    public static void hookLauncher(XposedModule module, ClassLoader loader, Object info) {
+        LauncherMaskLocator.Features features = null;
+        try {
+            features = LauncherDexFeatures.find(info);
+            LauncherItemInfo.configure(features, loader);
+        } catch (Throwable error) {
+            Log.w(TAG, "Launcher badge pipeline lookup unavailable", error);
+        }
+        hookLegacyShortcutArtwork(module, loader, features);
         Set<Class<?>> renderers = new LinkedHashSet<>();
         try {
             Class<?> bubble = loader.loadClass("com.android.launcher3.BubbleTextView");
@@ -50,11 +61,12 @@ public final class LauncherShortcutBadgeHooks {
         } catch (ReflectiveOperationException | RuntimeException error) {
             Log.w(TAG, "Shortcut view lookup unavailable", error);
         }
-        for (String name : new String[] {
-                "com.android.launcher3.icons.FastBitmapDrawable", "g8.v", "b8.x", "d8.q"
-        }) {
+        try {
+            renderers.add(Class.forName("com.android.launcher3.icons.FastBitmapDrawable", false, loader));
+        } catch (ClassNotFoundException ignored) {}
+        if (features != null) for (LauncherMaskLocator.Renderer found : features.renderers()) {
             try {
-                renderers.add(Class.forName(name, false, loader));
+                renderers.add(Class.forName(found.owner(), false, loader));
             } catch (ClassNotFoundException ignored) {}
         }
         Set<Method> hooked = new HashSet<>();
@@ -110,16 +122,27 @@ public final class LauncherShortcutBadgeHooks {
         }
     }
 
-    private static void hookLegacyShortcutArtwork(XposedModule module, ClassLoader loader) {
+    private static void hookLegacyShortcutArtwork(XposedModule module, ClassLoader loader,
+                                                  LauncherMaskLocator.Features features) {
         try {
             // P20 bakes the shortcut's app badge into the bitmap. Its o/p
             // Drawable fields are supervision/download overlays, not the badge.
-            Class<?> renderer = loader.loadClass("d8.q");
+            LauncherMaskLocator.Renderer primaryCandidate = null;
+            if (features != null) for (LauncherMaskLocator.Renderer found : features.renderers()) {
+                if (found.primary()) {
+                    if (primaryCandidate != null) return;
+                    primaryCandidate = found;
+                }
+            }
+            final LauncherMaskLocator.Renderer primary = primaryCandidate;
+            if (primary == null || primary.paintField() == null) return;
+            Class<?> renderer = loader.loadClass(primary.owner());
             Class<?> bubble = loader.loadClass("com.android.launcher3.BubbleTextView");
             if (bubble.getMethod("getIcon").getReturnType() != renderer) return;
-            Method body = Reflect.findMethodExact(renderer, "a", Canvas.class, android.graphics.Rect.class);
+            Method body = Reflect.findMethodExact(renderer, primary.drawMethod(),
+                    Canvas.class, android.graphics.Rect.class);
             if (body == null || body.getReturnType() != void.class) return;
-            java.lang.reflect.Field paint = renderer.getDeclaredField("a");
+            java.lang.reflect.Field paint = renderer.getDeclaredField(primary.paintField());
             if (paint.getType() != android.graphics.Paint.class) return;
             paint.setAccessible(true);
             module.hook(body).intercept(chain -> {
@@ -173,8 +196,7 @@ public final class LauncherShortcutBadgeHooks {
             if (field.getType() != Drawable.class || Modifier.isStatic(field.getModifiers())
                     || Modifier.isFinal(field.getModifiers())) continue;
             field.setAccessible(true);
-            if (field.getName().equals("mBadge")
-                    || (owner.getName().equals("b8.x") && field.getName().equals("p"))) return field;
+            if (field.getName().equals("mBadge")) return field;
             sole = field;
             count++;
         }
@@ -219,18 +241,6 @@ public final class LauncherShortcutBadgeHooks {
     }
 
     private static boolean isShortcut(Object item) {
-        if (item == null) return false;
-        for (Class<?> type = item.getClass(); type != null; type = type.getSuperclass()) {
-            for (String name : new String[] { "itemType", "b" }) {
-                try {
-                    Field field = type.getDeclaredField(name);
-                    if (field.getType() != int.class || Modifier.isStatic(field.getModifiers())) continue;
-                    field.setAccessible(true);
-                    int value = field.getInt(item);
-                    return value == 1 || value == 6;
-                } catch (ReflectiveOperationException | RuntimeException ignored) {}
-            }
-        }
-        return false;
+        return LauncherItemInfo.isShortcut(item);
     }
 }
