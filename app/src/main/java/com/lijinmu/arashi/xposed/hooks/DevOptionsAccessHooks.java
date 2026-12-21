@@ -19,7 +19,8 @@ public final class DevOptionsAccessHooks {
 
     public static void hookSettings(XposedModule mod, ClassLoader cl) {
         hookAdbVisibility(mod, cl);
-        hookExternalDeveloperPages(mod, cl);
+        hookExternalRestrictedPages(mod, cl);
+        hookRestrictedFeatureControls(mod, cl);
         hookDeveloperTileRestrictions(mod, cl);
     }
 
@@ -48,17 +49,16 @@ public final class DevOptionsAccessHooks {
         }
     }
 
-    private static void hookExternalDeveloperPages(XposedModule mod, ClassLoader cl) {
+    private static void hookExternalRestrictedPages(XposedModule mod, ClassLoader cl) {
         try {
             Class<?> policy = Class.forName("com.android.settings.ZybSecurityPolicy", false, cl);
             Method method = Reflect.findMethodExact(policy,
                     "shouldBlockExternalSettingsFragment", String.class, String.class);
             if (method == null) return;
             mod.hook(method).intercept(chain -> {
-                Object fragment = chain.getArg(0);
-                // This policy also guards certificates, VPN, proxy and other pages.
-                if (isAllowedRestrictedPage(fragment)
-                        && ConfigManager.isEnabled(HookConfig.KEY_DEV_OPTIONS)) {
+                // This method is exclusively the vendor's external Settings-page guard.
+                // Every page it rejects is a specially restricted page.
+                if (ConfigManager.isEnabled(HookConfig.KEY_DEV_OPTIONS)) {
                     return false;
                 }
                 return chain.proceed();
@@ -71,14 +71,25 @@ public final class DevOptionsAccessHooks {
         }
     }
 
-    private static boolean isAllowedRestrictedPage(Object fragment) {
-        return fragment instanceof String
-                && (((String) fragment).startsWith("com.android.settings.development.")
-                    || ((String) fragment).startsWith("com.android.settings.accessibility.")
-                    || "com.android.settings.webview.WebViewAppPicker".equals(fragment)
-                    || "com.android.settings.vpn2.VpnSettings".equals(fragment)
-                    || "com.android.settings.security.InstallCertificateFromStorage".equals(fragment)
-                    || "com.android.settings.ProxySelector".equals(fragment));
+    private static void hookRestrictedFeatureControls(XposedModule mod, ClassLoader cl) {
+        try {
+            Class<?> policy = Class.forName("com.android.settings.ZybSecurityPolicy", false, cl);
+            for (String name : new String[] {
+                    "shouldDisableWifiProxy", "shouldDisableCaCertificateInstall"
+            }) {
+                Method method = Reflect.findMethodExact(policy, name);
+                if (method == null) continue;
+                mod.hook(method).intercept(chain -> {
+                    if (ConfigManager.isEnabled(HookConfig.KEY_DEV_OPTIONS)) return false;
+                    return chain.proceed();
+                });
+            }
+            Log.i(TAG, "restricted Settings feature controls hook registered");
+        } catch (ClassNotFoundException ignored) {
+            // Older Settings has no shared security policy.
+        } catch (Throwable error) {
+            Log.w(TAG, "restricted Settings feature controls hook failed: " + error);
+        }
     }
 
     private static void hookDeveloperTileRestrictions(XposedModule mod, ClassLoader cl) {
