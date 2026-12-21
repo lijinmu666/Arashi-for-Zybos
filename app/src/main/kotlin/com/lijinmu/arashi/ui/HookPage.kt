@@ -2,6 +2,7 @@ package com.lijinmu.arashi.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -16,9 +17,11 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -37,6 +40,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -85,58 +89,71 @@ private fun hookDescription(key: String): String? = when (key) {
 
 private data class HookItem(val title: String, val summary: String, val key: String)
 
+private data class HookCategory(val title: String, val icon: ImageVector, val entries: List<HookItem>)
+
+// Each switch appears once, under its primary application. Shared scopes are described below.
 private val hookGroups = listOf(
-    "安装" to listOf(
-        HookItem("允许外部应用安装", "绕过 PackageInstaller 限制，允许自由安装外部应用", HookConfig.KEY_EXTERNAL_INSTALL),
+    HookCategory("系统框架", Icons.Rounded.Layers, listOf(
         HookItem("允许 Shell 安装", "绕过系统的 Shell 安装限制，允许 ADB 和 pm install 安装应用", HookConfig.KEY_SHELL_INSTALL),
         HookItem("禁用安装器验证", "允许非特权安装器安装和更新其它应用", HookConfig.KEY_DISABLE_INSTALLER_AUTH),
         HookItem("禁用安装黑名单", "允许安装被硬编码 mZybBlacklistApp 中的包名", HookConfig.KEY_CLEAR_BLACKLIST),
-    ),
-    "限制" to listOf(
         HookItem("允许使用无线调试", "阻止系统强制禁用无线调试", HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING),
         HookItem("阻止卸载应用", "清空系统自动清理应用的硬编码黑名单并阻止清理卸载执行", HookConfig.KEY_BLOCK_APP_UNINSTALL),
         HookItem("阻止强制冻结应用", "解除系统强制禁用名单、禁止解冻及安装卸载时保留禁用状态的限制", HookConfig.KEY_DISABLE_FORCED_FREEZE),
         HookItem("禁用 PadMs 看门狗", "阻止系统恢复 PadMs", HookConfig.KEY_DISABLE_PADMS_WATCHDOG),
-        HookItem("允许 WiFi 网页登录", "允许连接到认证型 WiFi 并正常跳转到 “登录到网络” 登录验证网页", HookConfig.KEY_CAPTIVE_PORTAL),
         HookItem("允许 USB 文件传输", "允许挂载外部 USB 设备和使用数据传输", HookConfig.KEY_ALLOW_USB),
         HookItem("解除应用详情页限制", "允许打开 WebView、 ZpReport 和 PadMs 的应用设置详情页", HookConfig.KEY_CLEAR_DETAIL_BLACK),
-    ),
-    "桌面与壁纸" to listOf(
+        HookItem("修复自由窗口", "尝试修复从最近任务切换应用时，小窗变为全屏的问题", HookConfig.KEY_FIX_FREEFORM),
+        HookItem("iOS 样式图标遮罩", "修改系统全局自适应图标遮罩，需要 Android 14 及更新版本", HookConfig.KEY_IOS_SYSTEM_ICON_MASK),
+        HookItem("保留后台进程", "拦截划卡清理和厂商熄屏清理，按后台保留白名单保护应用", HookConfig.KEY_KEEP_BACKGROUND),
+        HookItem("解除开机动画等待", "系统准备好显示桌面后立即结束开机动画，取消对原桌面的等待。适用于 Android 14", HookConfig.KEY_BOOT_ANIMATION_NO_WAIT),
+    )),
+    HookCategory("软件包安装程序", Icons.Rounded.Apps, listOf(
+        HookItem("允许外部应用安装", "绕过 PackageInstaller 限制，允许自由安装外部应用", HookConfig.KEY_EXTERNAL_INSTALL),
+    )),
+    HookCategory("设置", Icons.Rounded.Settings, listOf(
+        HookItem("允许打开开发者选项", "允许打开开发者选项及其子页面，解除开发者磁贴和 WebView 实现选择限制", HookConfig.KEY_DEV_OPTIONS),
+        HookItem("原版应用详情页设置", "恢复完整的 AOSP 原版应用信息页及应用通知设置，沿用系统控制器", HookConfig.KEY_AOSP_APP_DETAILS),
+    )),
+    HookCategory("系统界面", Icons.Rounded.Dashboard, listOf(
+        HookItem("恢复通知长按操作", "允许使用通知卡片的长按菜单", HookConfig.KEY_NOTIFICATION_LONG_PRESS),
+        HookItem("恢复通知快捷回复", "修复 SystemUI 通知回复框出现后立即关闭的问题", HookConfig.KEY_NOTIFICATION_REPLY),
+        HookItem("原版状态栏图标", "将电池、WLAN、蓝牙图标恢复为 AOSP 原版样式", HookConfig.KEY_AOSP_STATUS_ICONS),
+        HookItem("解除通知图标数量限制", "取消普通状态栏通知图标的固定数量上限，按可用宽度显示", HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS),
+        HookItem("状态栏显示日期", "仿 iPadOS 在状态栏左侧时间后显示月日与星期，如 16:40  10月17日周六", HookConfig.KEY_STATUS_BAR_DATE),
+        HookItem("恢复 Monet 颜色", "修复基于壁纸的动态配色", HookConfig.KEY_SYSTEMUI_MONET),
+        HookItem("恢复录屏声音", "修复 SystemUI 录屏菜单的设备声音、麦克风及混合音源选择选项", HookConfig.KEY_RECORD_INTERNAL_AUDIO),
+        HookItem("始终使用传统电源菜单", "将长按电源键与下拉面板的电源菜单改为系统传统对话框。需要系统框架和系统界面作用域", HookConfig.KEY_LEGACY_POWER_MENU),
+        HookItem("阻止重设默认浏览器", "拦截 SystemUI 开机时将 “学习网站” 设为默认浏览器", HookConfig.KEY_BLOCK_DEFAULT_BROWSER),
+    )),
+    HookCategory("桌面", Icons.Rounded.Home, listOf(
         HookItem("壁纸设置支持", "解除应用设置壁纸的限制，让桌面显示系统壁纸，并启用 Android 14 锁屏动态壁纸支持。动态壁纸需系统提供壁纸选择器", HookConfig.KEY_ALLOW_WALLPAPER),
         HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
         HookItem("恢复桌面长按菜单", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
         HookItem("恢复桌面移除小组件", "允许将桌面快捷方式和小组件拖至移除区域删除", HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL),
         HookItem("iOS 桌面图标样式", "统一桌面、快捷方式、最近任务及卸载界面的图标样式", HookConfig.KEY_IOS_ICONS),
         HookItem("隐藏应用快捷方式角标", "隐藏桌面快捷方式右下角的来源应用图标", HookConfig.KEY_HIDE_SHORTCUT_BADGE),
-        HookItem("iOS 样式图标遮罩", "修改系统全局自适应图标遮罩，需要 Android 14 及更新版本", HookConfig.KEY_IOS_SYSTEM_ICON_MASK),
-    ),
-    "多任务" to listOf(
         HookItem("恢复原版最近任务页面", "恢复 Quickstep 平板网格任务卡片、截图操作及原生全部清除，移除厂商标题和底部清理按钮。重启桌面后生效", HookConfig.KEY_RESTORE_OVERVIEW),
         HookItem("恢复最近任务菜单", "恢复最近任务图标菜单，并解除分屏菜单的卡片位置限制", HookConfig.KEY_RECENTS_TASK_MENU),
-        HookItem("修复自由窗口", "尝试修复从最近任务切换应用时，小窗变为全屏的问题", HookConfig.KEY_FIX_FREEFORM),
-    ),
-    "通知与状态栏" to listOf(
-        HookItem("恢复通知长按操作", "允许使用通知卡片的长按菜单", HookConfig.KEY_NOTIFICATION_LONG_PRESS),
-        HookItem("恢复通知快捷回复", "修复 SystemUI 通知回复框出现后立即关闭的问题", HookConfig.KEY_NOTIFICATION_REPLY),
-        HookItem("原版状态栏图标", "将电池、WLAN、蓝牙图标恢复为 AOSP 原版样式", HookConfig.KEY_AOSP_STATUS_ICONS),
-        HookItem("解除通知图标数量限制", "取消普通状态栏通知图标的固定数量上限，按可用宽度显示", HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS),
-        HookItem("状态栏显示日期", "仿 iPadOS 在状态栏左侧时间后显示月日与星期，如 16:40  10月17日周六", HookConfig.KEY_STATUS_BAR_DATE),
-    ),
-    "系统界面" to listOf(
-        HookItem("恢复 Monet 颜色", "修复基于壁纸的动态配色", HookConfig.KEY_SYSTEMUI_MONET),
-        HookItem("恢复录屏声音", "修复 SystemUI 录屏菜单的设备声音、麦克风及混合音源选择选项", HookConfig.KEY_RECORD_INTERNAL_AUDIO),
-        HookItem("始终使用传统电源菜单", "将长按电源键与下拉面板的电源菜单改为系统传统对话框。需要系统框架和系统界面作用域", HookConfig.KEY_LEGACY_POWER_MENU),
-        HookItem("阻止禁用系统导航与下拉面板", "拦截返回、主页、最近任务及下拉面板的禁用限制。需要系统框架、系统界面和桌面的作用域", HookConfig.KEY_KEEP_NAVIGATION),
-    ),
-    "系统行为" to listOf(
-        HookItem("允许打开开发者选项", "允许打开开发者选项及其子页面，解除开发者磁贴和 WebView 实现选择限制", HookConfig.KEY_DEV_OPTIONS),
-        HookItem("保留后台进程", "拦截划卡清理和厂商熄屏清理，按后台保留白名单保护应用", HookConfig.KEY_KEEP_BACKGROUND),
-        HookItem("原版应用详情页设置", "恢复完整的 AOSP 原版应用信息页及应用通知设置，沿用系统控制器", HookConfig.KEY_AOSP_APP_DETAILS),
-        HookItem("阻止重设默认浏览器", "拦截 SystemUI 开机时将 “学习网站” 设为默认浏览器", HookConfig.KEY_BLOCK_DEFAULT_BROWSER),
-        HookItem("解除开机动画等待", "系统准备好显示桌面后立即结束开机动画，取消对原桌面的等待。适用于 Android 14", HookConfig.KEY_BOOT_ANIMATION_NO_WAIT),
-        HookItem("屏蔽锁机广播", "拦截 ZpTcpService 发出的所有 login.fail 广播，以此防止云控锁机", HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL),
-    ),
+    )),
+    HookCategory("其它", Icons.Rounded.MoreHoriz, listOf(
+        HookItem("TCP 拦截", "拦截 ZpTcpService 发出的所有 login.fail 广播，以此防止云控锁机", HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL),
+        HookItem("登录到网络", "允许连接到认证型 WiFi 并正常跳转到 “登录到网络” 登录验证网页", HookConfig.KEY_CAPTIVE_PORTAL),
+        HookItem("阻止禁用下拉面板和导航栏", "拦截返回、主页、最近任务及下拉面板的禁用限制。需要系统框架、系统界面和桌面的作用域", HookConfig.KEY_KEEP_NAVIGATION),
+    )),
 )
+
+// Show a subtitle only where the title leaves out scope, compatibility or behavior.
+private fun hookSummary(key: String): String? = when (key) {
+    HookConfig.KEY_KEEP_NAVIGATION -> "需要系统框架、系统界面和桌面作用域"
+    HookConfig.KEY_LEGACY_POWER_MENU -> "需要系统框架和系统界面作用域"
+    HookConfig.KEY_ALLOW_WALLPAPER -> "涉及系统框架和桌面，锁屏动态壁纸需要系统提供选择器"
+    HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "修改系统全局图标遮罩，需要 Android 14 及以上"
+    HookConfig.KEY_RESTORE_OVERVIEW -> "恢复 Quickstep 平板网格与原生清除操作，重启桌面后生效"
+    HookConfig.KEY_BOOT_ANIMATION_NO_WAIT -> "取消开机动画对原桌面的等待，适用于 Android 14"
+    HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL -> "拦截 ZpTcpService 的 login.fail 广播"
+    else -> null
+}
 
 @Composable
 internal fun HookPage(
@@ -215,22 +232,30 @@ internal fun HookPage(
     val backgroundListTitle = "后台保留白名单"
     val backgroundListSummary = if (backgroundSelected.isEmpty()) "划卡及厂商熄屏清理时保护所有应用"
         else "划卡及厂商熄屏清理时只保护已选择的 ${backgroundSelected.size} 个应用"
-    val searchQuery = query.trim()
-    val visibleGroups = hookGroups.mapNotNull { (name, entries) ->
-        val matching = entries.filter { entry ->
-            val relatedText = when (entry.key) {
-                HookConfig.KEY_DEV_OPTIONS -> developerMenuTitle + " " + developerMenuSummary
-                HookConfig.KEY_KEEP_BACKGROUND -> backgroundListTitle + " " + backgroundListSummary
-                HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL -> tcpHistoryTitle + " " + tcpHistorySummary
-                else -> ""
-            }
-            searchQuery.isEmpty() || name.contains(searchQuery, ignoreCase = true) ||
-                entry.title.contains(searchQuery, ignoreCase = true) ||
-                entry.summary.contains(searchQuery, ignoreCase = true) ||
-                relatedText.contains(searchQuery, ignoreCase = true)
-        }
-        if (matching.isEmpty()) null else name to matching
+    var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    fun closeCategory() {
+        selectedCategory = null
+        query = ""
     }
+    BackHandler(enabled = selectedCategory != null) { closeCategory() }
+    val searchQuery = query.trim()
+    val category = hookGroups.find { it.title == selectedCategory }
+    val visibleGroups = hookGroups.filter { category == null || it.title == category.title }
+        .mapNotNull { group ->
+            val matching = group.entries.filter { entry ->
+                val relatedText = when (entry.key) {
+                    HookConfig.KEY_DEV_OPTIONS -> developerMenuTitle + " " + developerMenuSummary
+                    HookConfig.KEY_KEEP_BACKGROUND -> backgroundListTitle + " " + backgroundListSummary
+                    HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL -> tcpHistoryTitle + " " + tcpHistorySummary
+                    else -> ""
+                }
+                searchQuery.isEmpty() || group.title.contains(searchQuery, ignoreCase = true) ||
+                    entry.title.contains(searchQuery, ignoreCase = true) ||
+                    entry.summary.contains(searchQuery, ignoreCase = true) ||
+                    relatedText.contains(searchQuery, ignoreCase = true)
+            }
+            if (matching.isEmpty()) null else group to matching
+        }
 
     fun isAvailable(entry: HookItem) = ignoreHookRestrictions || scopes.isAvailable(entry.key)
     fun isChecked(entry: HookItem) =
@@ -299,7 +324,7 @@ internal fun HookPage(
                     if (available) saveHook(enabled)
                 },
                 title = entry.title,
-                summary = entry.summary,
+                summary = hookSummary(entry.key),
                 enabled = available,
             )
             if (!available && !hasHelp) {
@@ -318,7 +343,7 @@ internal fun HookPage(
         if (entry.key == HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL) {
             ArrowPreference(
                 title = tcpHistoryTitle,
-                summary = tcpHistorySummary,
+                summary = null,
                 onClick = onTcpHistory,
             )
         }
@@ -340,7 +365,7 @@ internal fun HookPage(
                         if (available) prefs.edit().putBoolean(HookConfig.KEY_DEV_OPTIONS_MENU, it).apply()
                     },
                     title = developerMenuTitle,
-                    summary = developerMenuSummary,
+                    summary = null,
                     enabled = available,
                 )
             }
@@ -366,8 +391,8 @@ internal fun HookPage(
         }
     }
 
-    val listState = rememberSearchListState(searchQuery)
-    ListPage("Hook 设置", back,
+    val listState = rememberSearchListState((selectedCategory ?: "") + ":" + searchQuery)
+    ListPage(category?.title ?: "Hook 设置", { if (selectedCategory != null) closeCategory() else back() },
         snackbarHost = { SnackbarHost(snackbar) },
         overlay = {
             OverlayDialog(
@@ -428,20 +453,33 @@ internal fun HookPage(
                 verticalArrangement = Arrangement.spacedBy(SectionGap),
                 contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
             ) {
-                if (searchQuery.isEmpty()) {
-                    item(key = "intro") {
-                        IntroCard("首次使用请启用模块、勾选推荐作用域并重启系统。修改作用域后，请重启对应应用。部分修改需要重启系统。")
+                if (category == null && searchQuery.isEmpty()) {
+                    item(key = "categories") {
+                        Card(Modifier.fillMaxWidth()) {
+                            Column {
+                                hookGroups.forEach { group ->
+                                    Link(group.title, icon = group.icon) {
+                                        selectedCategory = group.title
+                                        query = ""
+                                    }
+                                }
+                            }
+                        }
                     }
-                }
-                if (visibleGroups.isEmpty()) item { EmptyState("没有匹配的 Hook 功能") }
-                visibleGroups.forEach { (name, entries) ->
-                    item(key = name) {
-                        val checkedEntries = entries.filter(::isChecked)
-                        val developerMenuCount = if (injectDeveloperMenu &&
-                            checkedEntries.any { it.key == HookConfig.KEY_DEV_OPTIONS }) 1 else 0
-                        Group(name, "已启用 ${checkedEntries.size + developerMenuCount} 项") {
-                            entries.forEach { entry ->
-                                key(entry.key) { renderEntry(entry) }
+                } else {
+                    if (visibleGroups.isEmpty()) item { EmptyState("没有匹配的 Hook 功能") }
+                    visibleGroups.forEach { (group, entries) ->
+                        item(key = group.title) {
+                            if (category == null) {
+                                Group(group.title) {
+                                    entries.forEach { entry -> key(entry.key) { renderEntry(entry) } }
+                                }
+                            } else {
+                                Card(Modifier.fillMaxWidth()) {
+                                    Column {
+                                        entries.forEach { entry -> key(entry.key) { renderEntry(entry) } }
+                                    }
+                                }
                             }
                         }
                     }
@@ -451,3 +489,4 @@ internal fun HookPage(
         MiuixPages.MessageDialog(a)
     }
 }
+
