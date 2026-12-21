@@ -76,15 +76,17 @@ public class Check {
      "com.android.settings.accessibility.AccessibilityDetailsSettings",
      "com.android.settings.vpn2.VpnSettings",
      "com.android.settings.security.InstallCertificateFromStorage",
-     "com.android.settings.ProxySelector"})
+     "com.android.settings.ProxySelector",
+     "com.android.settings.network.NetworkDashboardFragment",
+     "com.android.settings.accessibilityOther.FakeFragment",
+     "com.android.settings.developmentOther.FakeFragment",
+     "com.android.settings.webview.UnrelatedFragment", null})
     for(String caller:new String[]{"com.lijinmu.arashi","com.android.shell",null})
      check((Boolean)mod.call(guard,null,new Object[]{page,caller},()->true)==!enabled);
-   for(String page:new String[]{"com.android.settings.accessibilityOther.FakeFragment",
-     "com.android.settings.network.NetworkDashboardFragment",
-     "com.android.settings.developmentOther.FakeFragment",
-     "com.android.settings.webview.UnrelatedFragment",
-     "com.android.settings.security.InstallCertificateFromStorage","com.android.settings.ProxySelector",null})
-    check((Boolean)mod.call(guard,null,new Object[]{page,"com.lijinmu.arashi"},()->true));
+   for(String name:new String[]{"shouldDisableWifiProxy","shouldDisableCaCertificateInstall"}) {
+    var feature=policy.getMethod(name);
+    check((Boolean)mod.call(feature,null,new Object[]{},()->true)==!enabled);
+   }
    for(String key:new String[]{"special_enable_adb_debug","zpad_prop_special_settings","adb_enabled","adb_wifi_enabled",null}) {
     boolean override=enabled&&(key!=null)&&(key.equals("special_enable_adb_debug")||key.equals("zpad_prop_special_settings"));
     var defaulted=global.getMethod("getInt",android.content.ContentResolver.class,String.class,int.class);
@@ -99,8 +101,8 @@ public class Check {
   for(String name:new String[]{"onStartListening","onClick","onStopListening"})
    check(mod.deoptimized.contains(com.android.settings.development.qstile.DevelopmentTiles.WirelessDebugging.class.getMethod(name)));
   check(mod.deoptimized.size()==4);
-  check(!mod.hooks.containsKey(policy.getMethod("shouldDisableWifiProxy")));
-  check(!mod.hooks.containsKey(policy.getMethod("shouldDisableCaCertificateInstall")));
+  check(mod.hooks.containsKey(policy.getMethod("shouldDisableWifiProxy")));
+  check(mod.hooks.containsKey(policy.getMethod("shouldDisableCaCertificateInstall")));
   var legacy=new XposedModule();
   DevOptionsAccessHooks.hookSettings(legacy,new ClassLoader(loader){
    protected Class<?> loadClass(String name,boolean resolve)throws ClassNotFoundException {
