@@ -17,7 +17,10 @@ public final class HookConfig {
 
 public static final boolean DEFAULT_ENABLED = true;
 
-public static final String KEY_EXTERNAL_INSTALL = "hook_external_install";
+    // Kept for users upgrading from the single PackageInstaller switch.
+    public static final String KEY_EXTERNAL_INSTALL = "hook_external_install";
+    public static final String KEY_PACKAGE_INSTALL = "hook_package_install";
+    public static final String KEY_PACKAGE_UPDATE = "hook_package_update";
     public static final String KEY_SHELL_INSTALL = "hook_shell_install";
     public static final String KEY_CLEAR_BLACKLIST = "hook_clear_blacklist";
 
@@ -70,6 +73,12 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
     public static SwitchMode switchMode(java.util.Map<String, ?> values, String key) {
         Object saved = values.get(key);
         if (saved instanceof Boolean) return (Boolean) saved ? SwitchMode.ENABLED : SwitchMode.DISABLED;
+        if (KEY_PACKAGE_INSTALL.equals(key) || KEY_PACKAGE_UPDATE.equals(key)) {
+            Object legacy = values.get(KEY_EXTERNAL_INSTALL);
+            if (legacy instanceof Boolean) {
+                return (Boolean) legacy ? SwitchMode.ENABLED : SwitchMode.DISABLED;
+            }
+        }
         if (KEY_AOSP_STATUS_ICONS.equals(key)
                 && (values.containsKey(KEY_AOSP_BLUETOOTH)
                 || values.containsKey(KEY_AOSP_WIFI) || values.containsKey(KEY_AOSP_BATTERY))) {
@@ -100,6 +109,8 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
         if (!ignoreRestrictions && !isVersionSupported(key)) return false;
         // All items in the Installation and Restrictions categories default to enabled.
         if (KEY_EXTERNAL_INSTALL.equals(key)
+                || KEY_PACKAGE_INSTALL.equals(key)
+                || KEY_PACKAGE_UPDATE.equals(key)
                 || KEY_SHELL_INSTALL.equals(key)
                 || KEY_DISABLE_INSTALLER_AUTH.equals(key)
                 || KEY_CLEAR_BLACKLIST.equals(key)
@@ -141,7 +152,8 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
         return new String[] {
                 KEY_DISABLE_FORCED_FREEZE, KEY_DISABLE_PADMS_WATCHDOG, KEY_DISABLE_INSTALLER_AUTH, KEY_ALLOW_WIRELESS_DEBUGGING, KEY_BLOCK_APP_UNINSTALL,
                 KEY_ALLOW_ZYB_SYSTEM_API, KEY_DISABLE_SN_PACKAGE_FILTER,
-                KEY_BOOT_ANIMATION_NO_WAIT, KEY_AOSP_APP_DETAILS, KEY_BLOCK_TCP_LOGIN_FAIL, KEY_EXTERNAL_INSTALL, KEY_SHELL_INSTALL,
+                KEY_BOOT_ANIMATION_NO_WAIT, KEY_AOSP_APP_DETAILS, KEY_BLOCK_TCP_LOGIN_FAIL, KEY_EXTERNAL_INSTALL,
+                KEY_PACKAGE_INSTALL, KEY_PACKAGE_UPDATE, KEY_SHELL_INSTALL,
                 KEY_CLEAR_BLACKLIST, KEY_CAPTIVE_PORTAL, KEY_IOS_SYSTEM_ICON_MASK,
                 KEY_ALLOW_USB, KEY_LEGACY_POWER_MENU, KEY_UNLIMITED_NOTIFICATION_ICONS,
                 KEY_RECORD_INTERNAL_AUDIO, KEY_FIX_FREEFORM, KEY_RESTORE_OVERVIEW, KEY_RECENTS_TASK_MENU, KEY_NOTIFICATION_LONG_PRESS, KEY_NOTIFICATION_REPLY, KEY_KEEP_NAVIGATION, KEY_STATUS_BAR_DATE, KEY_AOSP_STATUS_ICONS, KEY_SYSTEMUI_MONET, KEY_IOS_ICONS, KEY_HIDE_SHORTCUT_BADGE, KEY_LAUNCHER_SHORTCUT_REMOVAL, KEY_LAUNCHER_LONG_PRESS, KEY_LAUNCHER_DRAWER, KEY_ALLOW_WALLPAPER, KEY_CLEAR_DETAIL_BLACK, KEY_DEV_OPTIONS, KEY_DEV_OPTIONS_MENU, KEY_KEEP_BACKGROUND, KEY_BLOCK_DEFAULT_BROWSER

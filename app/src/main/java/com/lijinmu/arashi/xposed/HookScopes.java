@@ -120,10 +120,16 @@ public final class HookScopes {
                 && !HookConfig.KEY_STATUS_BAR_DATE.equals(key)
                 && !HookConfig.KEY_IOS_ICONS.equals(key)
                 && !HookConfig.KEY_HIDE_SHORTCUT_BADGE.equals(key)
-                && !HookConfig.KEY_EXTERNAL_INSTALL.equals(key)
+                && !usesPackageInstaller(key)
                 && !HookConfig.KEY_CAPTIVE_PORTAL.equals(key)
                 && !HookConfig.KEY_DEV_OPTIONS.equals(key)
                 && !HookConfig.KEY_DEV_OPTIONS_MENU.equals(key);
+    }
+
+    private static boolean usesPackageInstaller(String key) {
+        return HookConfig.KEY_EXTERNAL_INSTALL.equals(key)
+                || HookConfig.KEY_PACKAGE_INSTALL.equals(key)
+                || HookConfig.KEY_PACKAGE_UPDATE.equals(key);
     }
 
     private static String[] applicationScopes(String key) {
@@ -139,7 +145,7 @@ public final class HookScopes {
         if (HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL.equals(key)) {
             return new String[] { "com.zuoyebang.iot.zptcpservice" };
         }
-        if (HookConfig.KEY_EXTERNAL_INSTALL.equals(key)) {
+        if (usesPackageInstaller(key)) {
             return new String[] { "com.android.packageinstaller" };
         }
         if (HookConfig.KEY_CAPTIVE_PORTAL.equals(key)) {

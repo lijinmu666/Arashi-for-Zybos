@@ -1,6 +1,9 @@
 package com.lijinmu.arashi.xposed.hooks;
 
-import android.content.Intent;
+import android.app.Activity;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.util.ArraySet;
 import android.util.Log;
 
@@ -288,65 +291,76 @@ hookLegacyPackageManagerBlacklist(mod, cl);
         } catch (Throwable error) { Log.w(TAG, owner + " blacklist hook failed", error); }
     }
 
-public static void hookPackageInstaller(XposedModule mod, ClassLoader cl) {
-        hookInstallerEnvironment(mod, cl);
+    public static void hookPackageInstaller(XposedModule mod, ClassLoader cl) {
+        hookInstallerPolicy(mod, cl);
         hookInstallerErrorText(mod);
-        hookInstallerBool(mod, cl, "isInstallRequestFromUnknownSource", false, Intent.class);
-        hookInstallerBool(mod, cl, "hasInstallApplication", true, String.class);
-        hookInstallerBool(mod, cl, "isConflictedOverlayInstallApk", false,
-                String.class, String.class);
         Log.i(TAG, "PackageInstaller hooks initialized");
     }
 
-
-    private static final ThreadLocal<Boolean> installerResume = new ThreadLocal<>();
-
-    private static void hookInstallerEnvironment(XposedModule mod, ClassLoader cl) {
+    private static void hookInstallerPolicy(XposedModule mod, ClassLoader cl) {
         try {
             Class<?> activity = Class.forName(
                     "com.android.packageinstaller.PackageInstallerActivity", false, cl);
             Method resume = Reflect.findMethodExact(activity, "onResume");
+            if (resume == null) return;
+
             Method setting = android.provider.Settings.Global.class.getDeclaredMethod(
                     "getInt", android.content.ContentResolver.class, String.class, int.class);
-            if (resume != null) {
-                mod.hook(resume).intercept(chain -> {
-                    Boolean previous = installerResume.get();
-                    installerResume.set(Boolean.TRUE);
-                    try { return chain.proceed(); }
-                    finally {
-                        if (previous == null) installerResume.remove();
-                        else installerResume.set(previous);
-                    }
-                });
-                mod.hook(setting).intercept(chain -> {
-                    if (Boolean.TRUE.equals(installerResume.get())
-                            // Installer 4.3 renamed the self-update-only gate. Keep both
-                            // variants scoped to onResume; do not change stored settings.
-                            && ("special_enable_adb_debug".equals(chain.getArg(1))
-                                || "zpad_prop_special_settings".equals(chain.getArg(1)))
-                            && ConfigManager.isEnabled(HookConfig.KEY_EXTERNAL_INSTALL)) return 1;
+            ThreadLocal<String> operation = new ThreadLocal<>();
+            mod.hook(resume).intercept(chain -> {
+                String previous = operation.get();
+                if (chain.getThisObject() instanceof Activity) {
+                    operation.set(installerOperation((Activity) chain.getThisObject()));
+                } else {
+                    operation.remove();
+                }
+                try {
                     return chain.proceed();
-                });
-            }
-        } catch (Throwable error) {
-            Log.w(TAG, "Installer settings compatibility unavailable", error);
-        }
-        try {
-            Class<?> properties = Class.forName("android.os.SystemProperties", false, cl);
-            Method get = Reflect.findMethodExact(properties, "get", String.class);
-            if (get != null) mod.hook(get).intercept(chain -> {
-                if ("ro.build.type".equals(chain.getArg(0))
-                        && ConfigManager.isEnabled(HookConfig.KEY_EXTERNAL_INSTALL)) {
-                    // Only the vendor installer's static debug gate, not other readers.
-                    for (StackTraceElement frame : Thread.currentThread().getStackTrace()) {
-                        if ("com.android.packageinstaller.PackageInstallerActivity".equals(frame.getClassName())
-                                && "<clinit>".equals(frame.getMethodName())) return "userdebug";
-                    }
+                } finally {
+                    if (previous == null) operation.remove();
+                    else operation.set(previous);
+                }
+            });
+            mod.hook(setting).intercept(chain -> {
+                String key = operation.get();
+                Object name = chain.getArg(1);
+                // Installer 4.3 renamed this vendor policy setting.
+                if (key != null && ("special_enable_adb_debug".equals(name)
+                        || "zpad_prop_special_settings".equals(name))
+                        && ConfigManager.isEnabled(key)) {
+                    return 1;
                 }
                 return chain.proceed();
             });
         } catch (Throwable error) {
-            Log.w(TAG, "Installer build-type compatibility unavailable", error);
+            Log.w(TAG, "Installer settings compatibility unavailable", error);
+        }
+    }
+
+    private static String installerOperation(Activity activity) {
+        try {
+            Object parsed = Reflect.getObjectField(activity, "mPkgInfo");
+            if (!(parsed instanceof PackageInfo)) return null;
+            String packageName = ((PackageInfo) parsed).packageName;
+            if (packageName == null || packageName.isEmpty()) return null;
+
+            // Use the parsed target and the same user as the installer activity.
+            PackageManager pm = activity.getPackageManager();
+            String[] currentNames = pm.canonicalToCurrentPackageNames(new String[] { packageName });
+            if (currentNames != null && currentNames.length > 0 && currentNames[0] != null) {
+                packageName = currentNames[0];
+            }
+            try {
+                ApplicationInfo installed = pm.getApplicationInfo(
+                        packageName, PackageManager.MATCH_UNINSTALLED_PACKAGES);
+                return (installed.flags & ApplicationInfo.FLAG_INSTALLED) != 0
+                        ? HookConfig.KEY_PACKAGE_UPDATE : HookConfig.KEY_PACKAGE_INSTALL;
+            } catch (PackageManager.NameNotFoundException absent) {
+                return HookConfig.KEY_PACKAGE_INSTALL;
+            }
+        } catch (RuntimeException error) {
+            Log.w(TAG, "Cannot determine PackageInstaller operation", error);
+            return null;
         }
     }
 
@@ -354,7 +368,10 @@ public static void hookPackageInstaller(XposedModule mod, ClassLoader cl) {
         try {
             Method getText = android.content.res.Resources.class.getDeclaredMethod("getText", int.class);
             mod.hook(getText).intercept(chain -> {
-                if (!ConfigManager.isEnabled(HookConfig.KEY_EXTERNAL_INSTALL)) return chain.proceed();
+                if (!ConfigManager.isEnabled(HookConfig.KEY_PACKAGE_INSTALL)
+                        && !ConfigManager.isEnabled(HookConfig.KEY_PACKAGE_UPDATE)) {
+                    return chain.proceed();
+                }
                 android.content.res.Resources resources =
                         (android.content.res.Resources) chain.getThisObject();
                 int id = (Integer) chain.getArg(0);
@@ -372,28 +389,6 @@ public static void hookPackageInstaller(XposedModule mod, ClassLoader cl) {
             });
         } catch (Throwable error) {
             Log.w(TAG, "Installer error text restoration unavailable", error);
-        }
-    }
-
-    private static void hookInstallerBool(XposedModule mod, ClassLoader cl, String method,
-            boolean result, Class<?>... params) {
-        try {
-            Class<?> clz = Class.forName(
-                    "com.android.packageinstaller.PackageInstallerActivity", false, cl);
-            Method m = Reflect.findMethodExact(clz, method, params);
-            if (m == null) {
-                Log.w(TAG, method + " not found");
-                return;
-            }
-            mod.hook(m).intercept(chain -> {
-                if (ConfigManager.isEnabled(HookConfig.KEY_EXTERNAL_INSTALL)) {
-                    Log.i(TAG, method + " -> " + result);
-                    return result;
-                }
-                return chain.proceed();
-            });
-        } catch (Throwable t) {
-            Log.w(TAG, method + " hook failed: " + t);
         }
     }
 
