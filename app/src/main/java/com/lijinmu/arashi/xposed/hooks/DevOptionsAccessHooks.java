@@ -57,23 +57,24 @@ public final class DevOptionsAccessHooks {
             mod.hook(method).intercept(chain -> {
                 Object fragment = chain.getArg(0);
                 // This policy also guards certificates, VPN, proxy and other pages.
-                if (isDeveloperPage(fragment)
+                if (isAllowedRestrictedPage(fragment)
                         && ConfigManager.isEnabled(HookConfig.KEY_DEV_OPTIONS)) {
                     return false;
                 }
                 return chain.proceed();
             });
-            Log.i(TAG, "external developer page access hook registered");
+            Log.i(TAG, "external restricted page access hook registered");
         } catch (ClassNotFoundException ignored) {
             // Older Settings has no external-fragment policy.
         } catch (Throwable error) {
-            Log.w(TAG, "external developer page access hook failed: " + error);
+            Log.w(TAG, "external restricted page access hook failed: " + error);
         }
     }
 
-    private static boolean isDeveloperPage(Object fragment) {
+    private static boolean isAllowedRestrictedPage(Object fragment) {
         return fragment instanceof String
                 && (((String) fragment).startsWith("com.android.settings.development.")
+                    || ((String) fragment).startsWith("com.android.settings.accessibility.")
                     || "com.android.settings.webview.WebViewAppPicker".equals(fragment));
     }
 
