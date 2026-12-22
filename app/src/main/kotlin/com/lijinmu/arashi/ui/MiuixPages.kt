@@ -44,7 +44,7 @@ object MiuixPages {
     )
     private val messages = WeakHashMap<Activity, MutableState<Message?>>()
 
-    @JvmStatic fun renderHome(a: Main) = render(a) { MainNavigationPage(a) }
+    @JvmStatic fun renderHome(a: Main) = render(a) { LaunchPage(a) }
     @JvmStatic fun renderHookSettings(a: HookSettings) = render(a) { HookPage(a) }
     @JvmStatic fun renderBackgroundWhitelist(a: BackgroundWhitelistActivity) =
         render(a) { BackgroundWhitelistPage(a) }
