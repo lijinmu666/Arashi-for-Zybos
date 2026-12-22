@@ -3,6 +3,12 @@ package com.lijinmu.arashi.ui
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
 import androidx.activity.compose.BackHandler
@@ -24,6 +30,7 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -138,12 +145,49 @@ private fun hookCategoryAppearance(
     return HookCategoryAppearance(displayLabel, icon)
 }
 
+// An adaptive icon uses the same device mask as the installed application icons.
+// The three dots stay inside the central safe area of the foreground layer.
+private fun otherCategoryIcon(dark: Boolean): Drawable {
+    val foreground = object : Drawable() {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (dark) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+        }
+
+        override fun draw(canvas: Canvas) {
+            val unit = minOf(bounds.width(), bounds.height()).toFloat()
+            val centerX = bounds.exactCenterX()
+            val centerY = bounds.exactCenterY()
+            for (index in -1..1) {
+                canvas.drawCircle(centerX + index * unit * 0.11f, centerY, unit * 0.031f, paint)
+            }
+        }
+
+        override fun setAlpha(alpha: Int) {
+            paint.alpha = alpha
+            invalidateSelf()
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            paint.colorFilter = colorFilter
+            invalidateSelf()
+        }
+
+        @Suppress("DEPRECATION")
+        override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+    val background = ColorDrawable(if (dark) 0xFF424242.toInt() else 0xFFE0E0E0.toInt())
+    return AdaptiveIconDrawable(background, foreground)
+}
+
 @Composable
 private fun HookCategoryLink(group: HookCategory, appearance: HookCategoryAppearance, onClick: () -> Unit) {
+    val dark = MiuixTheme.colorScheme.background.luminance() < 0.4f
+    val icon = appearance.icon ?: if (group.packages.isEmpty()) {
+        remember(dark) { otherCategoryIcon(dark) }
+    } else null
     ArrowPreference(
         title = appearance.label,
         startAction = {
-            val icon = appearance.icon
             if (icon != null) {
                 AndroidView(
                     factory = { context ->
