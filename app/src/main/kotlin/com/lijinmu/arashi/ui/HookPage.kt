@@ -2,6 +2,9 @@ package com.lijinmu.arashi.ui
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
+import android.widget.ImageView
 import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -26,10 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import com.lijinmu.arashi.settings.BackgroundWhitelistActivity
 import com.lijinmu.arashi.tcp.TcpHistoryActivity
@@ -90,7 +95,73 @@ private fun hookDescription(key: String): String? = when (key) {
 
 private data class HookItem(val title: String, val summary: String, val key: String)
 
-private data class HookCategory(val title: String, val icon: ImageVector, val entries: List<HookItem>)
+private data class HookCategory(
+    // Keep the existing title as a stable saved navigation key, not the displayed app label.
+    val title: String,
+    val icon: ImageVector,
+    val entries: List<HookItem>,
+    val packages: List<String> = emptyList(),
+)
+
+private data class HookCategoryAppearance(val label: String, val icon: Drawable?)
+
+private fun hookCategoryAppearance(
+    manager: PackageManager,
+    group: HookCategory,
+    locale: java.util.Locale,
+    homePackage: String?,
+): HookCategoryAppearance {
+    // Only pick a HOME package that is actually supported by the module.
+    val candidates = if (homePackage != null && homePackage in group.packages)
+        listOf(homePackage) + group.packages.filterNot { it == homePackage }
+    else group.packages
+    val app = candidates.firstNotNullOfOrNull { pkg ->
+        runCatching { manager.getApplicationInfo(pkg, 0) }.getOrNull()
+    }
+    val label = app?.let {
+        runCatching { it.loadLabel(manager).toString().trim() }.getOrNull()
+            ?.takeIf { value -> value.isNotBlank() && value != it.packageName }
+    }
+    val displayLabel = if (group.packages == listOf("com.android.settings")) {
+        // Disambiguate the system app from Arashi's own settings.
+        when (locale.language) {
+            "zh" -> if (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO"))
+                "系統設定" else "系统设置"
+            "en" -> "System Settings"
+            "ja" -> "システム設定"
+            else -> label?.let { "$it (Android)" } ?: "System Settings"
+        }
+    } else label ?: group.title
+    val icon = app?.let {
+        runCatching { it.loadIcon(manager) }.getOrNull()
+    }
+    return HookCategoryAppearance(displayLabel, icon)
+}
+
+@Composable
+private fun HookCategoryLink(group: HookCategory, appearance: HookCategoryAppearance, onClick: () -> Unit) {
+    ArrowPreference(
+        title = appearance.label,
+        startAction = {
+            val icon = appearance.icon
+            if (icon != null) {
+                AndroidView(
+                    factory = { context ->
+                        ImageView(context).apply {
+                            scaleType = ImageView.ScaleType.FIT_CENTER
+                            importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                        }
+                    },
+                    update = { it.setImageDrawable(icon) },
+                    modifier = Modifier.padding(end = 14.dp).size(40.dp),
+                )
+            } else {
+                MonochromePreferenceIcon(group.icon)
+            }
+        },
+        onClick = onClick,
+    )
+}
 
 // Each switch appears once, under its primary application. Shared scopes are described below.
 private val hookGroups = listOf(
@@ -106,17 +177,17 @@ private val hookGroups = listOf(
         HookItem("修复自由窗口", "尝试修复从最近任务切换应用时，小窗变为全屏的问题", HookConfig.KEY_FIX_FREEFORM),
         HookItem("保留后台进程", "拦截划卡清理和厂商熄屏清理，按后台保留白名单保护应用", HookConfig.KEY_KEEP_BACKGROUND),
         HookItem("解除开机动画等待", "系统准备好显示桌面后立即结束开机动画，取消对原桌面的等待。适用于 Android 14", HookConfig.KEY_BOOT_ANIMATION_NO_WAIT),
-    )),
+    ), packages = listOf("android")),
     HookCategory("软件包安装程序", Icons.Rounded.Apps, listOf(
         HookItem("允许安装应用", "解除全新安装的厂商限制", HookConfig.KEY_PACKAGE_INSTALL),
         HookItem("允许更新应用", "解除已安装应用的厂商更新来源限制", HookConfig.KEY_PACKAGE_UPDATE),
         HookItem("修复安装错误提示", "恢复解析失败和 APK 无效时的错误文案", HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT),
-    )),
+    ), packages = listOf("com.android.packageinstaller")),
     HookCategory("设置", Icons.Rounded.Settings, listOf(
         HookItem("允许打开受限页面", "允许直接打开无障碍、开发者选项、VPN、证书、代理等受限页面", HookConfig.KEY_DEV_OPTIONS),
         HookItem("注入开发者选项入口", "在系统设置左侧添加「开发者选项」入口，需同时开启「允许打开受限页面」", HookConfig.KEY_DEV_OPTIONS_MENU),
         HookItem("原版应用详情页设置", "恢复完整的 AOSP 原版应用信息页及应用通知设置，沿用系统控制器", HookConfig.KEY_AOSP_APP_DETAILS),
-    )),
+    ), packages = listOf("com.android.settings")),
     HookCategory("系统界面", Icons.Rounded.Dashboard, listOf(
         HookItem("恢复通知长按操作", "允许使用通知卡片的长按菜单", HookConfig.KEY_NOTIFICATION_LONG_PRESS),
         HookItem("恢复通知快捷回复", "修复 SystemUI 通知回复框出现后立即关闭的问题", HookConfig.KEY_NOTIFICATION_REPLY),
@@ -125,7 +196,7 @@ private val hookGroups = listOf(
         HookItem("恢复录屏声音", "修复 SystemUI 录屏菜单的设备声音、麦克风及混合音源选择选项", HookConfig.KEY_RECORD_INTERNAL_AUDIO),
         HookItem("始终使用传统电源菜单", "将长按电源键与下拉面板的电源菜单改为系统传统对话框。需要系统框架和系统界面作用域", HookConfig.KEY_LEGACY_POWER_MENU),
         HookItem("阻止重设默认浏览器", "拦截 SystemUI 开机时将 “学习网站” 设为默认浏览器", HookConfig.KEY_BLOCK_DEFAULT_BROWSER),
-    )),
+    ), packages = listOf("com.android.systemui")),
     HookCategory("桌面", Icons.Rounded.Home, listOf(
         HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
         HookItem("恢复桌面长按菜单", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
@@ -134,7 +205,7 @@ private val hookGroups = listOf(
         HookItem("隐藏应用快捷方式角标", "隐藏桌面快捷方式右下角的来源应用图标", HookConfig.KEY_HIDE_SHORTCUT_BADGE),
         HookItem("恢复原版最近任务页面", "恢复 Quickstep 平板网格任务卡片、截图操作及原生全部清除，移除厂商标题和底部清理按钮。重启桌面后生效", HookConfig.KEY_RESTORE_OVERVIEW),
         HookItem("恢复最近任务菜单", "恢复最近任务图标菜单，并解除分屏菜单的卡片位置限制", HookConfig.KEY_RECENTS_TASK_MENU),
-    )),
+    ), packages = listOf("com.zuoyebang.iot.pad.launcher14", "com.android.launcher3")),
     HookCategory("其它", Icons.Rounded.MoreHoriz, listOf(
         HookItem("TCP 拦截", "拦截 ZpTcpService 发出的所有 login.fail 广播，以此防止云控锁机", HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL),
         HookItem("登录到网络", "允许连接到认证型 WiFi 并正常跳转到 “登录到网络” 登录验证网页", HookConfig.KEY_CAPTIVE_PORTAL),
@@ -245,6 +316,16 @@ internal fun HookPage(
     }
     BackHandler(enabled = selectedCategory != null) { closeCategory() }
     val searchQuery = query.trim()
+    val configuration = LocalConfiguration.current
+    val locale = configuration.locales[0]
+    val appearances = remember(a, configuration.locales.toLanguageTags(), configuration.densityDpi, configuration.uiMode) {
+        val manager = a.packageManager
+        val homePackage = runCatching {
+            manager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
+        }.getOrNull()
+        hookGroups.associateWith { hookCategoryAppearance(manager, it, locale, homePackage) }
+    }
     val category = hookGroups.find { it.title == selectedCategory }
     val visibleGroups = hookGroups.filter { category == null || it.title == category.title }
         .mapNotNull { group ->
@@ -255,6 +336,7 @@ internal fun HookPage(
                     else -> ""
                 }
                 searchQuery.isEmpty() || group.title.contains(searchQuery, ignoreCase = true) ||
+                    appearances.getValue(group).label.contains(searchQuery, ignoreCase = true) ||
                     entry.title.contains(searchQuery, ignoreCase = true) ||
                     entry.summary.contains(searchQuery, ignoreCase = true) ||
                     relatedText.contains(searchQuery, ignoreCase = true)
@@ -373,7 +455,7 @@ internal fun HookPage(
     }
 
     val listState = rememberSearchListState((selectedCategory ?: "") + ":" + searchQuery)
-    ListPage(category?.title ?: "Hook 设置", { if (selectedCategory != null) closeCategory() else back() },
+    ListPage(category?.let { appearances.getValue(it).label } ?: "Hook 设置", { if (selectedCategory != null) closeCategory() else back() },
         snackbarHost = { SnackbarHost(snackbar) },
         overlay = {
             OverlayDialog(
@@ -439,7 +521,7 @@ internal fun HookPage(
                         Card(Modifier.fillMaxWidth()) {
                             Column {
                                 hookGroups.forEach { group ->
-                                    Link(group.title, icon = group.icon) {
+                                    HookCategoryLink(group, appearances.getValue(group)) {
                                         selectedCategory = group.title
                                         query = ""
                                     }
@@ -452,7 +534,7 @@ internal fun HookPage(
                     visibleGroups.forEach { (group, entries) ->
                         item(key = group.title) {
                             if (category == null) {
-                                Group(group.title) {
+                                Group(appearances.getValue(group).label) {
                                     entries.forEach { entry -> key(entry.key) { renderEntry(entry) } }
                                 }
                             } else {
