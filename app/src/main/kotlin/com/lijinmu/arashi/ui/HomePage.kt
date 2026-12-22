@@ -3,6 +3,9 @@ package com.lijinmu.arashi.ui
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.Intent
+import android.content.SharedPreferences
+import android.net.Uri
 import android.content.res.Configuration
 import android.os.Build
 import android.os.PersistableBundle
@@ -32,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.lijinmu.arashi.BuildConfig
 import com.lijinmu.arashi.Main
 import com.lijinmu.arashi.tools.DeviceOverview
+import com.lijinmu.arashi.tools.OnlineUpdateChecker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.*
@@ -41,8 +45,46 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun HomePage(a: Main) =
-    Page(a, "Arashi") {
+internal fun HomePage(a: Main) {
+    val prefs = remember(a) { OnlineUpdateChecker.preferences(a) }
+    var update by remember(prefs) { mutableStateOf(OnlineUpdateChecker.available(prefs)) }
+    DisposableEffect(prefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            update = OnlineUpdateChecker.available(prefs)
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        update = OnlineUpdateChecker.available(prefs)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    var showUpdate by remember { mutableStateOf(false) }
+    val info = update
+    LaunchedEffect(info?.versionCode) { showUpdate = false }
+    Page(a, "Arashi", overlay = {
+        if (info != null) {
+            OverlayDialog(
+                show = showUpdate,
+                title = "发现新版本",
+                summary = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) → ${info.versionName} (${info.versionCode})",
+                onDismissRequest = { showUpdate = false },
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton("确定", { showUpdate = false }, Modifier.weight(1f))
+                    TextButton("下载", {
+                        showUpdate = false
+                        try {
+                            a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)).apply {
+                                selector = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
+                            })
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            MiuixPages.showMessage(a, "无法打开浏览器", "请先安装浏览器")
+                        } catch (_: SecurityException) {
+                            MiuixPages.showMessage(a, "无法打开浏览器", "系统限制了浏览器启动")
+                        }
+                    }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+                }
+            }
+        }
+    }) {
         val active by rememberSystemServerActivation(a)
         val modelName by produceState(initialValue = "") {
             value = withContext(Dispatchers.IO) { DeviceOverview.modelName() }
@@ -71,6 +113,9 @@ internal fun HomePage(a: Main) =
                 DeviceOverviewItem(Icons.Rounded.Fingerprint, "设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
             },
         )
+        if (info != null) {
+            UpdateNotice(info) { showUpdate = true }
+        }
         ModuleStatus(active, compact = landscape)
         Group("当前设备") {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -85,6 +130,32 @@ internal fun HomePage(a: Main) =
             }
         }
     }
+}
+
+@Composable
+private fun UpdateNotice(info: OnlineUpdateChecker.UpdateInfo, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        colors = CardDefaults.defaultColors(
+            color = colors.primary.copy(alpha = 0.10f), contentColor = colors.onSurface,
+        ),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = colors.primary,
+                modifier = Modifier.size(22.dp))
+            Text("发现新版本：${info.versionName} (${info.versionCode})",
+                modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body2)
+            Icon(MiuixIcons.Basic.ArrowRight, contentDescription = null,
+                modifier = Modifier.size(10.dp, 16.dp), tint = colors.onSurfaceVariantActions)
+        }
+    }
+}
 
 private data class DeviceOverviewItem(
     val icon: ImageVector,

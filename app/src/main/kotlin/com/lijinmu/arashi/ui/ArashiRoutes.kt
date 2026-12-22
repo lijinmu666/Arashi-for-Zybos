@@ -1,6 +1,9 @@
 package com.lijinmu.arashi.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.lijinmu.arashi.tools.OnlineUpdateChecker
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
@@ -36,6 +39,14 @@ private val ArashiBackStackSaver = Saver<NavBackStack, ArrayList<String>>(
 
 @Composable
 internal fun MainNavigationPage(a: Main) {
+    // Observe the Activity, not a pager tab, so returning to Arashi also checks.
+    DisposableEffect(a) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) OnlineUpdateChecker.checkIfDue(a)
+        }
+        a.lifecycle.addObserver(observer)
+        onDispose { a.lifecycle.removeObserver(observer) }
+    }
     val stack = rememberSaveable(saver = ArashiBackStackSaver) { navBackStackOf(ArashiRoute.Main) }
     val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     val open: (ArashiRoute) -> Unit = { route ->

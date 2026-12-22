@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.lijinmu.arashi.BuildConfig
+import com.lijinmu.arashi.tools.OnlineUpdateChecker
 import com.lijinmu.arashi.tools.DeviceFreezeMode
 import com.lijinmu.arashi.tools.QuickCommandController
 import com.lijinmu.arashi.tools.WorkMode
@@ -313,6 +314,18 @@ internal fun SettingsPage(
 
         }
         Group("应用信息") {
+            val updatePrefs = remember(a) { OnlineUpdateChecker.preferences(a) }
+            var autoCheck by remember(updatePrefs) { mutableStateOf(OnlineUpdateChecker.isEnabled(updatePrefs)) }
+            SwitchPreference(
+                title = "自动检查更新",
+                startAction = { MonochromePreferenceIcon(Icons.Rounded.Update) },
+                checked = autoCheck,
+                onCheckedChange = { enabled ->
+                    autoCheck = enabled
+                    updatePrefs.edit().putBoolean(OnlineUpdateChecker.ENABLED, enabled).apply()
+                    if (enabled) OnlineUpdateChecker.checkIfDue(a)
+                },
+            )
             Link("本地更新", "选择 Arashi 安装包", Icons.Rounded.SystemUpdate) {
                 updatePackagePicker.launch(arrayOf("application/vnd.android.package-archive"))
             }
