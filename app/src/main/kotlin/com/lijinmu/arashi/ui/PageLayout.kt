@@ -87,7 +87,14 @@ internal fun Page(
 
 @Composable
 private fun TitlePane(maxWidth: Dp = PageWidth, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+    // Reserve the remaining status-bar inset once for both large and detail bars.
+    // Children consume these insets, so Miuix does not add them a second time.
+    Box(
+        Modifier.fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+            .padding(top = 8.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Box(Modifier.widthIn(max = maxWidth).fillMaxWidth()) { content() }
     }
 }
