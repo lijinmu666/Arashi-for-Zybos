@@ -48,7 +48,15 @@ internal fun MainNavigationPage(a: Main) {
         onDispose { a.lifecycle.removeObserver(observer) }
     }
     val stack = rememberSaveable(saver = ArashiBackStackSaver) { navBackStackOf(ArashiRoute.Main) }
-    val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
+    val hookCategory = rememberSaveable { mutableStateOf<String?>(null) }
+    val back: () -> Unit = {
+        if (stack.lastOrNull() == ArashiRoute.HookSettings && hookCategory.value != null) {
+            hookCategory.value = null
+        } else if (stack.size > 1) {
+            if (stack.lastOrNull() == ArashiRoute.HookSettings) hookCategory.value = null
+            stack.removeAt(stack.lastIndex)
+        }
+    }
     val open: (ArashiRoute) -> Unit = { route ->
         // The library requires unique entry identities, including during rapid repeated taps.
         if (route !in stack) stack.add(route)
@@ -69,7 +77,8 @@ internal fun MainNavigationPage(a: Main) {
         entry<ArashiRoute>(swipeDismiss = direction) { destination ->
             when (destination) {
                 ArashiRoute.HookSettings -> HookPage(a, back,
-                    { open(ArashiRoute.TcpHistory) }, { open(ArashiRoute.BackgroundWhitelist) })
+                    { open(ArashiRoute.TcpHistory) }, { open(ArashiRoute.BackgroundWhitelist) },
+                    categoryState = hookCategory)
                 ArashiRoute.BackgroundWhitelist -> BackgroundWhitelistPage(a, back)
                 ArashiRoute.TcpHistory -> TcpHistoryPage(a, back)
                 ArashiRoute.UninstallSettings -> UninstallPage(a, back,
