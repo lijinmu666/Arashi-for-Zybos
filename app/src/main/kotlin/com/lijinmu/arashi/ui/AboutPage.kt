@@ -33,7 +33,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.icon.extended.Link
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -54,7 +53,7 @@ private fun AboutRow(
         endActions = if (arrow || externalLink) {
             {
                 Icon(
-                    if (externalLink) MiuixIcons.Link else MiuixIcons.Basic.ArrowRight,
+                    if (externalLink) MiuixIcons.Link else RowChevron,
                     contentDescription = null,
                     modifier = if (externalLink) Modifier.size(22.dp)
                         else Modifier.size(width = 10.dp, height = 16.dp),
