@@ -48,6 +48,7 @@ internal fun Page(
     actions: @Composable RowScope.() -> Unit = {},
     snackbarHost: @Composable () -> Unit = {},
     overlay: @Composable () -> Unit = {},
+    pageBackground: @Composable BoxScope.() -> Unit = {},
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val behavior = MiuixScrollBehavior()
@@ -65,6 +66,7 @@ internal fun Page(
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            pageBackground()
             ReadingPane {
                 Column(
                     modifier = Modifier.fillMaxSize()
