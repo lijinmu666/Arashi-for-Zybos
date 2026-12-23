@@ -135,9 +135,7 @@ public final class HookScopes {
     }
 
     private static String[] launcherScopes() {
-        String target = LauncherTarget.forSdk(android.os.Build.VERSION.SDK_INT);
-        return target == null ? new String[] { LauncherTarget.ANDROID_14, LauncherTarget.LEGACY }
-                : new String[] { target };
+        return new String[] { LauncherTarget.ANDROID_14, LauncherTarget.LEGACY };
     }
 
     private static boolean hasLauncherScope(Set<String> selected) {
