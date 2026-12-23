@@ -8,6 +8,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -211,7 +214,13 @@ private fun ArashiNavigationRail(
             drawLayer(backdrop)
             drawContext.canvas.restore()
         }
-        Box(Modifier.matchParentSize().background(colors.surfaceContainer.copy(alpha = 0.72f)))
+        Box(Modifier.matchParentSize().background(
+            Brush.horizontalGradient(listOf(
+                colors.background.copy(alpha = 0.96f),
+                colors.background.copy(alpha = 0.85f),
+                colors.background.copy(alpha = 0.55f),
+            )),
+        ))
         // Center the destinations when possible; allow scrolling in short landscape windows.
         val densityInsets = LocalDensity.current
         val availableHeight = (maxHeight - with(densityInsets) {
@@ -224,29 +233,36 @@ private fun ArashiNavigationRail(
                 .heightIn(min = availableHeight).padding(vertical = 8.dp)
                 .selectableGroup(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         ) {
             labels.forEachIndexed { index, label ->
                 val active = selected == index
                 val tint by animateColorAsState(
-                    if (active) colors.primary else colors.onSurface,
+                    if (active) colors.primary else colors.onSurfaceVariantSummary,
                     label = "railTabColor",
                 )
                 val indicator by animateColorAsState(
-                    if (active) colors.primary.copy(alpha = 0.16f) else Color.Transparent,
+                    if (active) colors.primary.copy(alpha = 0.10f) else Color.Transparent,
                     label = "railTabIndicator",
                 )
+                val interaction = remember { MutableInteractionSource() }
                 Column(
-                    Modifier.width(76.dp).heightIn(min = 58.dp).clip(CircleShape)
-                        .background(indicator)
-                        .selectable(selected = active, onClick = { onSelected(index) }, role = Role.Tab)
+                    Modifier.width(76.dp).heightIn(min = 64.dp)
+                        .selectable(
+                            selected = active,
+                            interactionSource = interaction,
+                            indication = null,
+                            onClick = { onSelected(index) },
+                            role = Role.Tab,
+                        )
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                 ) {
                     Box(
-                        Modifier.size(width = 56.dp, height = 32.dp)
-                            .clip(CircleShape),
+                        Modifier.size(width = 56.dp, height = 36.dp)
+                            .clip(CircleShape).background(indicator)
+                            .indication(interaction, LocalIndication.current),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(icons[index], contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
