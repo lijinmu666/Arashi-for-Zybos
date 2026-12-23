@@ -52,6 +52,7 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
     var versionTapCount by remember { mutableIntStateOf(0) }
     var lastVersionTapAt by remember { mutableLongStateOf(0L) }
     val prefs = remember(a) { a.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE) }
+    var showAuthor by remember { mutableStateOf(false) }
     var showUnpublishedHooks by remember { mutableStateOf(false) }
     var disableSnPackageFilter by remember { mutableStateOf(false) }
     var allowZybSystemApi by remember { mutableStateOf(false) }
@@ -88,6 +89,24 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
             }
         }
     }
+    OverlayDialog(
+        show = showAuthor,
+        title = "关于作者",
+        onDismissRequest = { showAuthor = false },
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton("取消", { showAuthor = false }, Modifier.weight(1f))
+            TextButton(
+                "主页",
+                {
+                    showAuthor = false
+                    openExternalLink(a, "https://lijinmu.com")
+                },
+                Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
+        }
+    }
     Group("应用信息") {
         AboutRow("版本号", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", onClick = {
             val now = SystemClock.elapsedRealtime()
@@ -102,25 +121,28 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
             }
         })
         AboutRow("作者", "李瑾沐", arrow = true, onClick = {
-            MiuixPages.showDetails(a, "关于作者", "我的名字叫李瑾沐（€rustStore 或者是 H…Hey），一名独立开发者。可以在我的网站或者群聊上找到我")
+            showAuthor = true
         })
     }
-    Group("链接与交流") {
+    Group("链接") {
         ExternalLink(a, "Arashi 官网", "arashi.lijinmu.com", "https://arashi.lijinmu.com")
         ExternalLink(a, "GitHub 仓库", "lijinmu666/Arashi-for-Zybos", "https://github.com/lijinmu666/Arashi-for-Zybos")
         ExternalLink(a, "Telegram", "t.me/asi_zyb", "https://t.me/asi_zyb")
         ExternalLink(a, "QQ 群聊", "加入 Arashi 用户交流与反馈群", "https://qun.qq.com/universal-share/share?ac=1&authKey=i%2Bh3ZyTelsMfhjWvc8srNCHnS4BMGrsr4hj1fDcEXx0fC5ECgHyUjh45kS5qiQ3W&busi_data=eyJncm91cENvZGUiOiIxMTI1MTkwMzUwIiwidG9rZW4iOiIrRFg2KzdBTHhRRlZKODZjUUt2U2gySFRBaHFBeFNIYTdFTFc0emcydXJuTEZsN1dvS3MwT1J4ZFF2dnNJNUhOIiwidWluIjoiODQxNTYzNjAifQ%3D%3D&data=PB0LIOhizgFR_GzQFzdDn6FEbw0rzkzMw5JbqCzMZp0t72lHOOiSfSqMcISpvsGOvjkcACA_44t9aKGSV3GaNQ&svctype=4&tempid=h5_group_info")
-        ExternalLink(a, "lijinmu.com", "前往我的主页", "https://lijinmu.com")
     }
 }
 
 @Composable
 private fun ExternalLink(a: ComponentActivity, title: String, summary: String, url: String) {
     AboutRow(title, summary, externalLink = true) {
-        try {
-            a.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
-        } catch (_: android.content.ActivityNotFoundException) {
-            MiuixPages.showMessage(a, "无法打开链接", "请先安装可打开网页的应用")
-        }
+        openExternalLink(a, url)
+    }
+}
+
+private fun openExternalLink(a: ComponentActivity, url: String) {
+    try {
+        a.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+    } catch (_: android.content.ActivityNotFoundException) {
+        MiuixPages.showMessage(a, "无法打开链接", "请先安装可打开网页的应用")
     }
 }
