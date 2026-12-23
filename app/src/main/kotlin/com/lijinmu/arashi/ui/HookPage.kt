@@ -129,7 +129,9 @@ private fun hookCategoryAppearance(
         runCatching { it.loadLabel(manager).toString().trim() }.getOrNull()
             ?.takeIf { value -> value.isNotBlank() && value != it.packageName }
     }
-    val displayLabel = if (group.packages == listOf("com.android.settings")) {
+    val displayLabel = if (group.packages == listOf("android")) {
+        "系统框架"
+    } else if (group.packages == listOf("com.android.settings")) {
         // Disambiguate the system app from Arashi's own settings.
         when (locale.language) {
             "zh" -> if (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO"))
