@@ -14,12 +14,16 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.All
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Lock
+import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.extended.Tasks
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.semantics.semantics
@@ -331,11 +335,11 @@ private fun WizardPane(modifier: Modifier, body: @Composable ColumnScope.() -> U
 private fun WizardHeading(page: Step, compact: Boolean) {
     val colors = MiuixTheme.colorScheme
     val icon = when (page) {
-        Step.Welcome -> Icons.Rounded.Home
-        Step.Activation -> Icons.Rounded.Extension
-        Step.Scopes -> Icons.Rounded.FactCheck
-        Step.Permission -> Icons.Rounded.Shield
-        Step.Done -> Icons.Rounded.CheckCircle
+        Step.Welcome -> MiuixIcons.Home
+        Step.Activation -> MiuixIcons.All
+        Step.Scopes -> MiuixIcons.Tasks
+        Step.Permission -> MiuixIcons.Lock
+        Step.Done -> MiuixIcons.Ok
     }
     Box(
         Modifier.size(if (compact) 64.dp else 84.dp)
