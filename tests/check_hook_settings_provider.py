@@ -1,5 +1,6 @@
 """Execute the Provider's Hook settings response with every public switch."""
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -19,6 +20,14 @@ with tempfile.TemporaryDirectory(prefix='arashi-provider-check-') as directory:
 public class SystemProperties {
  public static String get(String key) { return System.getProperty("test.os.version"); }
 }''')
+    # Only the transport key is needed here, not ConfigManager's Android runtime.
+    config_source = (ACTUAL / 'ConfigManager.java').read_text()
+    key = re.search(r'public static final String KEY_BOTH_LAUNCHER_SCOPES = ("[^"]+");', config_source)
+    assert key, 'Missing dual-launcher scope transport key'
+    config = base / 'com/lijinmu/arashi/xposed/ConfigManager.java'
+    config.parent.mkdir(parents=True)
+    config.write_text('package com.lijinmu.arashi.xposed; public final class ConfigManager {'
+                      ' public static final String KEY_BOTH_LAUNCHER_SCOPES = ' + key.group(1) + '; }')
     check = base / 'ProviderCheck.java'
     check.write_text('''import java.util.*;
 import com.lijinmu.arashi.xposed.*;
@@ -72,6 +81,12 @@ public class ProviderCheck {
   check(!HookConfig.defaultEnabled(HookConfig.KEY_ALLOW_ZYB_SYSTEM_API));
   Prefs prefs = new Prefs();
   Bundle defaults = read(prefs);
+  check(Boolean.FALSE.equals(defaults.get(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES)));
+  for (boolean both : new boolean[]{true, false}) {
+   prefs.values.put(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES, both);
+   check(Boolean.valueOf(both).equals(read(prefs).get(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES)));
+  }
+  prefs.values.remove(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES);
   for (String key : HookConfig.keys())
    check(Boolean.valueOf(HookConfig.defaultEnabled(key)).equals(defaults.get(key)));
   for (boolean enabled : new boolean[]{true,false}) {
@@ -91,7 +106,7 @@ public class ProviderCheck {
  }
 }''')
     compiler = [shutil.which('javac')] if shutil.which('javac') else ['java', 'com.sun.tools.javac.Main']
-    subprocess.run(compiler + ['-d', directory, str(prop), str(check),
+    subprocess.run(compiler + ['-d', directory, str(prop), str(config), str(check),
         str(ACTUAL / 'HookConfig.java'), str(ACTUAL / 'BehaviorCompatibility.java')], check=True)
     for version in ('V7.10.0', 'V7.13.0', 'V7.14.0', 'V9.1.1', 'V9.1.2', 'V9.1.3', 'V9.2.0', 'V10.0.0', 'unknown'):
         subprocess.run(['java', '-Dtest.os.version=' + version, '-cp', directory,
