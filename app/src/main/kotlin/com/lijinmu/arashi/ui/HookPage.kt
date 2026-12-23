@@ -25,6 +25,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material.icons.automirrored.rounded.HelpOutline
@@ -59,6 +61,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Refresh
@@ -532,15 +535,32 @@ internal fun HookPage(
             }
             OverlayDialog(
                 show = showHookHelp,
-                summary = hookDescription(hookHelpKey),
                 onDismissRequest = { showHookHelp = false },
             ) {
-                TextButton(
-                    "知道了",
-                    { showHookHelp = false },
-                    Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
+                // Bound the content to the current window so long descriptions, especially
+                // in landscape or with large fonts, cannot consume the button's space.
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.70f).dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    key(hookHelpKey) {
+                        Text(
+                            text = hookDescription(hookHelpKey).orEmpty(),
+                            modifier = Modifier.weight(1f, fill = false)
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState()),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                    TextButton(
+                        "知道了",
+                        { showHookHelp = false },
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
             }
         },
         actions = {
