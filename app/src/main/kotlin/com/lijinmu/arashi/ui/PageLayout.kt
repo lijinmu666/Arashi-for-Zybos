@@ -208,8 +208,7 @@ internal fun EmptyState(message: String, icon: ImageVector = MiuixIcons.Search) 
 @Composable
 internal fun PreferenceIcon(icon: ImageVector, tint: Color = MiuixTheme.colorScheme.primary) {
     Icon(icon, contentDescription = null, tint = tint,
-        modifier = Modifier.padding(end = 14.dp).background(tint.copy(alpha = 0.10f), CircleShape)
-            .padding(9.dp).size(22.dp))
+        modifier = Modifier.padding(end = 14.dp).size(22.dp))
 }
 
 @Composable
