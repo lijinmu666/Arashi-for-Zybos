@@ -98,8 +98,7 @@ public final class HookEntry extends XposedModule {
             AppInfoPageHooks.hookSettings(this, param.getClassLoader());
             AppDetailsHooks.hookSettings(this, param.getClassLoader());
             AppNotificationHooks.hookSettings(this, param.getClassLoader());
-        } else if ("com.zuoyebang.iot.pad.launcher14".equals(pkg)
-                || "com.android.launcher3".equals(pkg)) {
+        } else if (LauncherTarget.accepts(pkg)) {
             ConfigManager.init(pkg);
             LauncherWallpaperHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherSystemMaskHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
