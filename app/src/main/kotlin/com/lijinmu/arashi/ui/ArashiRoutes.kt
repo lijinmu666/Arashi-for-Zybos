@@ -27,7 +27,17 @@ internal enum class ArashiRoute : NavKey {
     UninstallWhitelist, UninstallBlacklist, UninstallBlockedTargets, UninstallUnmanagedTargets,
     UninstallHistory, Notifications, About, ZybosEnv, DeviceControl, FreezeApps,
     SettingsEditor, WorkModeSettings, FreezeModeSettings, Console,
+    HookFramework, HookInstaller, HookSettingsApp, HookSystemUi, HookLauncher, HookOther,
 }
+
+private val hookRoutes = mapOf(
+    "系统框架" to ArashiRoute.HookFramework,
+    "软件包安装程序" to ArashiRoute.HookInstaller,
+    "设置" to ArashiRoute.HookSettingsApp,
+    "系统界面" to ArashiRoute.HookSystemUi,
+    "桌面" to ArashiRoute.HookLauncher,
+    "其它" to ArashiRoute.HookOther,
+)
 
 private val ArashiBackStackSaver = Saver<NavBackStack, ArrayList<String>>(
     save = { stack -> ArrayList(stack.map { (it as ArashiRoute).name }) },
@@ -48,15 +58,7 @@ internal fun MainNavigationPage(a: Main) {
         onDispose { a.lifecycle.removeObserver(observer) }
     }
     val stack = rememberSaveable(saver = ArashiBackStackSaver) { navBackStackOf(ArashiRoute.Main) }
-    val hookCategory = rememberSaveable { mutableStateOf<String?>(null) }
-    val back: () -> Unit = {
-        if (stack.lastOrNull() == ArashiRoute.HookSettings && hookCategory.value != null) {
-            hookCategory.value = null
-        } else if (stack.size > 1) {
-            if (stack.lastOrNull() == ArashiRoute.HookSettings) hookCategory.value = null
-            stack.removeAt(stack.lastIndex)
-        }
-    }
+    val back: () -> Unit = { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
     val open: (ArashiRoute) -> Unit = { route ->
         // The library requires unique entry identities, including during rapid repeated taps.
         if (route !in stack) stack.add(route)
@@ -78,7 +80,12 @@ internal fun MainNavigationPage(a: Main) {
             when (destination) {
                 ArashiRoute.HookSettings -> HookPage(a, back,
                     { open(ArashiRoute.TcpHistory) }, { open(ArashiRoute.BackgroundWhitelist) },
-                    categoryState = hookCategory)
+                    onCategory = { title -> hookRoutes[title]?.let(open) })
+                ArashiRoute.HookFramework, ArashiRoute.HookInstaller, ArashiRoute.HookSettingsApp,
+                ArashiRoute.HookSystemUi, ArashiRoute.HookLauncher, ArashiRoute.HookOther -> HookPage(
+                    a, back, { open(ArashiRoute.TcpHistory) }, { open(ArashiRoute.BackgroundWhitelist) },
+                    categoryKey = hookRoutes.entries.first { it.value == destination }.key,
+                )
                 ArashiRoute.BackgroundWhitelist -> BackgroundWhitelistPage(a, back)
                 ArashiRoute.TcpHistory -> TcpHistoryPage(a, back)
                 ArashiRoute.UninstallSettings -> UninstallPage(a, back,
