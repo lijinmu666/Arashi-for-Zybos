@@ -103,10 +103,10 @@ internal fun HomePage(a: Main) {
             DeviceOverviewItem(MiuixIcons.Info, "安卓版本", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})"),
             DeviceOverviewItem(ArashiSymbols.Processor, "内核版本", kernelVersion),
             if (showSerial) {
-                DeviceOverviewItem(ArashiSymbols.NumericPasswordWithFrame, "设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
+                DeviceOverviewItem(ArashiSymbols.Fingerprint, "设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
                     copyable = !serialNumber.isNullOrBlank(), sensitive = true)
             } else {
-                DeviceOverviewItem(ArashiSymbols.NumericPasswordWithFrame, "设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
+                DeviceOverviewItem(ArashiSymbols.Fingerprint, "设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
             },
         )
         if (info != null) {
