@@ -91,16 +91,16 @@ internal fun HomePage(a: Main) {
             }
         }
         val entries = listOf(
-            DeviceOverviewItem(MiuixIcons.SearchDevice, "型号名称", modelName.ifBlank { "未知" }),
-            DeviceOverviewItem(MiuixIcons.ScreenMirroring, "设备型号", Build.MODEL),
-            DeviceOverviewItem(MiuixIcons.Layers, "AIbangOS", osVersion.ifBlank { "未知" }),
+            DeviceOverviewItem(ArashiSymbols.Device, "型号名称", modelName.ifBlank { "未知" }),
+            DeviceOverviewItem(ArashiSymbols.PadDevice, "设备型号", Build.MODEL),
+            DeviceOverviewItem(ArashiSymbols.Tags, "AIbangOS", osVersion.ifBlank { "未知" }),
             DeviceOverviewItem(MiuixIcons.Info, "安卓版本", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})"),
-            DeviceOverviewItem(MiuixIcons.Layers, "内核版本", kernelVersion),
+            DeviceOverviewItem(ArashiSymbols.Processor, "内核版本", kernelVersion),
             if (showSerial) {
-                DeviceOverviewItem(MiuixIcons.Scan, "设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
+                DeviceOverviewItem(ArashiSymbols.NumericPasswordWithFrame, "设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
                     copyable = !serialNumber.isNullOrBlank(), sensitive = true)
             } else {
-                DeviceOverviewItem(MiuixIcons.Scan, "设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
+                DeviceOverviewItem(ArashiSymbols.NumericPasswordWithFrame, "设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
             },
         )
         if (info != null) {
@@ -272,8 +272,8 @@ private fun ModuleStatus(active: Boolean, compact: Boolean) {
 internal fun FeaturesPage(a: Main, onHookSettings: () -> Unit, onUninstallSettings: () -> Unit) =
     Page(a, "功能") {
         Destinations(
-            Destination("Hook 设置", "管理模块功能和开关", MiuixIcons.All, onHookSettings),
-            Destination("包管理服务管控", "管理卸载、冻结等请求", MiuixIcons.GridView, onUninstallSettings),
+            Destination("Hook 设置", "管理模块功能和开关", ArashiSymbols.ControlCenter, onHookSettings),
+            Destination("包管理服务管控", "管理卸载、冻结等请求", ArashiSymbols.Security1, onUninstallSettings),
         )
     }
 
@@ -281,8 +281,8 @@ internal fun FeaturesPage(a: Main, onHookSettings: () -> Unit, onUninstallSettin
 internal fun ToolsPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit, onConsole: () -> Unit) =
     Page(a, "工具") {
         Destinations(
-            Destination("管控和云控", DEVICE_CONTROL_DESCRIPTION, MiuixIcons.Blocklist, onDeviceControl),
-            Destination("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, MiuixIcons.Edit, onSettingsEditor),
+            Destination("管控和云控", DEVICE_CONTROL_DESCRIPTION, ArashiSymbols.Prohibit, onDeviceControl),
+            Destination("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, ArashiSymbols.Tune, onSettingsEditor),
             Destination("控制台", "查询与调用系统接口", MiuixIcons.Notes, onConsole),
         )
     }
