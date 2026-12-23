@@ -114,7 +114,7 @@ private data class HookCategory(
     val packages: List<String> = emptyList(),
 )
 
-private data class HookCategoryAppearance(val label: String, val icon: Drawable?)
+private data class HookCategoryAppearance(val label: String, val icon: Drawable?, val packageName: String?)
 
 private fun hookCategoryAppearance(
     manager: PackageManager,
@@ -148,7 +148,14 @@ private fun hookCategoryAppearance(
     val icon = app?.let {
         runCatching { it.loadIcon(manager) }.getOrNull()
     }
-    return HookCategoryAppearance(displayLabel, icon)
+    val subtitlePackage = when {
+        group.packages.isEmpty() || group.packages == listOf("android") -> null
+        app != null -> app.packageName
+        group.packages.size > 1 -> if (android.os.Build.VERSION.SDK_INT >= 34)
+            "com.zuoyebang.iot.pad.launcher14" else "com.android.launcher3"
+        else -> group.packages.firstOrNull()
+    }
+    return HookCategoryAppearance(displayLabel, icon, subtitlePackage)
 }
 
 // An adaptive icon uses the same device mask as the installed application icons.
@@ -198,6 +205,7 @@ private fun HookCategoryLink(group: HookCategory, appearance: HookCategoryAppear
     } else null
     ArrowPreference(
         title = appearance.label,
+        summary = appearance.packageName,
         startAction = {
             if (icon != null) {
                 AndroidView(
