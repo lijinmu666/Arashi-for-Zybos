@@ -274,14 +274,15 @@ private fun ModuleStatus(status: ModuleRuntimeStatus?, compact: Boolean) {
     val background = when (status) {
         ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFF502324) else Color(0xFFFDE3E2)
         ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL ->
-            if (dark) Color(0xFFFFE36A) else Color(0xFFFFF3B0)
+            if (dark) Color(0xFF39351D) else Color(0xFFFFF5D2)
         ModuleRuntimeStatus.ACTIVE -> if (monet) colors.secondaryContainer
             else if (dark) Color(0xFF1D3928) else Color(0xFFE3F8E8)
         null -> colors.surfaceContainer
     }
     val foreground = when (status) {
         ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFFFFE5E5) else Color(0xFF4C1414)
-        ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL -> Color(0xFF3B3000)
+        ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL ->
+            if (dark) Color(0xFFFFF2C2) else Color(0xFF473A0D)
         ModuleRuntimeStatus.ACTIVE -> if (monet) colors.onSecondaryContainer
             else if (dark) Color(0xFFE0F8E7) else Color(0xFF163B24)
         null -> colors.onSurface
@@ -289,7 +290,7 @@ private fun ModuleStatus(status: ModuleRuntimeStatus?, compact: Boolean) {
     val iconColor = when (status) {
         ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFFFF6863) else Color(0xFFE53935)
         ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL ->
-            if (dark) Color(0xFFB58A00) else Color(0xFFD6AB00)
+            if (dark) Color(0xFFF5D64B) else Color(0xFFD0A400)
         ModuleRuntimeStatus.ACTIVE -> if (monet) colors.primary else Color(0xFF36C866)
         null -> Color.Transparent
     }
