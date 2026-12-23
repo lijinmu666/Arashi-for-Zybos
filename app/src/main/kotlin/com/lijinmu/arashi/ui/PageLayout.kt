@@ -21,6 +21,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -34,9 +35,9 @@ internal val SectionGap = 18.dp
 
 // Constrain the reading column only. System insets and the Miuix overlay host stay full-screen.
 @Composable
-internal fun ReadingPane(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun ReadingPane(modifier: Modifier = Modifier, maxWidth: Dp = PageWidth, content: @Composable () -> Unit) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = PageWidth).fillMaxSize()) { content() }
+        Box(Modifier.widthIn(max = maxWidth).fillMaxSize()) { content() }
     }
 }
 
@@ -49,6 +50,7 @@ internal fun Page(
     snackbarHost: @Composable () -> Unit = {},
     overlay: @Composable () -> Unit = {},
     pageBackground: @Composable BoxScope.() -> Unit = {},
+    contentWidth: Dp = PageWidth,
     body: @Composable ColumnScope.() -> Unit,
 ) {
     val behavior = MiuixScrollBehavior()
@@ -57,7 +59,7 @@ internal fun Page(
         snackbarHost = snackbarHost,
         topBar = {
             if (back == null) {
-                TitlePane {
+                TitlePane(maxWidth = contentWidth) {
                     TopAppBar(title = title, largeTitle = title, scrollBehavior = behavior, actions = actions)
                 }
             } else {
@@ -67,7 +69,7 @@ internal fun Page(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             pageBackground()
-            ReadingPane {
+            ReadingPane(maxWidth = contentWidth) {
                 Column(
                     modifier = Modifier.fillMaxSize()
                         .then(if (back == null) Modifier.nestedScroll(behavior.nestedScrollConnection) else Modifier)
@@ -85,9 +87,9 @@ internal fun Page(
 }
 
 @Composable
-private fun TitlePane(content: @Composable () -> Unit) {
+private fun TitlePane(maxWidth: Dp = PageWidth, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Box(Modifier.widthIn(max = PageWidth).fillMaxWidth()) { content() }
+        Box(Modifier.widthIn(max = maxWidth).fillMaxWidth()) { content() }
     }
 }
 
