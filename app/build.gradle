@@ -13,7 +13,11 @@ if (hasSigningConfig) {
 
 android {
     namespace = 'com.lijinmu.arashi'
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     defaultConfig {
         applicationId 'com.lijinmu.arashi'
         minSdk = 31
