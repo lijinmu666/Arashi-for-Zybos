@@ -27,7 +27,7 @@ internal enum class ArashiRoute : NavKey {
     UninstallWhitelist, UninstallBlacklist, UninstallBlockedTargets, UninstallUnmanagedTargets,
     UninstallHistory, Notifications, About, ZybosEnv, DeviceControl, FreezeApps,
     SettingsEditor, WorkModeSettings, FreezeModeSettings, Console,
-    HookFramework, HookInstaller, HookSettingsApp, HookSystemUi, HookLauncher, HookOther,
+    HookFramework, HookInstaller, HookSettingsApp, HookSystemUi, HookLauncher, HookOther, HookSearch,
 }
 
 private val hookRoutes = mapOf(
@@ -80,7 +80,11 @@ internal fun MainNavigationPage(a: Main) {
             when (destination) {
                 ArashiRoute.HookSettings -> HookPage(a, back,
                     { open(ArashiRoute.TcpHistory) }, { open(ArashiRoute.BackgroundWhitelist) },
-                    onCategory = { title -> hookRoutes[title]?.let(open) })
+                    onCategory = { title -> hookRoutes[title]?.let(open) },
+                    onSearch = { open(ArashiRoute.HookSearch) })
+                ArashiRoute.HookSearch -> HookPage(a, back,
+                    { open(ArashiRoute.TcpHistory) }, { open(ArashiRoute.BackgroundWhitelist) },
+                    searchPage = true)
                 ArashiRoute.HookFramework, ArashiRoute.HookInstaller, ArashiRoute.HookSettingsApp,
                 ArashiRoute.HookSystemUi, ArashiRoute.HookLauncher, ArashiRoute.HookOther -> HookPage(
                     a, back, { open(ArashiRoute.TcpHistory) }, { open(ArashiRoute.BackgroundWhitelist) },
