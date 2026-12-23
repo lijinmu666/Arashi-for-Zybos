@@ -61,6 +61,7 @@ import top.yukonga.miuix.kmp.icon.extended.SearchDevice
 import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
 internal fun HomePage(a: Main) {
@@ -268,18 +269,18 @@ private fun ModuleStatus(status: ModuleRuntimeStatus?, compact: Boolean) {
     }
     val dark = colors.background.luminance() < 0.4f
     // Tonal cards use a bright accent for the large status symbol, rather than
-    // a dark, saturated background. Keep the warning visibly orange at night too.
+    // a dark, saturated background. Keep the warning visibly yellow at night too.
     val background = when (status) {
         ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFF502324) else Color(0xFFFDE3E2)
         ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL ->
-            if (dark) Color(0xFFFFB24B) else Color(0xFFFFDFAD)
+            if (dark) Color(0xFFFFE36A) else Color(0xFFFFF3B0)
         ModuleRuntimeStatus.ACTIVE -> if (monet) colors.secondaryContainer
             else if (dark) Color(0xFF1D3928) else Color(0xFFE3F8E8)
         null -> colors.surfaceContainer
     }
     val foreground = when (status) {
         ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFFFFE5E5) else Color(0xFF4C1414)
-        ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL -> Color(0xFF442500)
+        ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL -> Color(0xFF3B3000)
         ModuleRuntimeStatus.ACTIVE -> if (monet) colors.onSecondaryContainer
             else if (dark) Color(0xFFE0F8E7) else Color(0xFF163B24)
         null -> colors.onSurface
@@ -287,7 +288,7 @@ private fun ModuleStatus(status: ModuleRuntimeStatus?, compact: Boolean) {
     val iconColor = when (status) {
         ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFFFF6863) else Color(0xFFE53935)
         ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL ->
-            if (dark) Color(0xFFC95700) else Color(0xFFF58A00)
+            if (dark) Color(0xFFB58A00) else Color(0xFFD6AB00)
         ModuleRuntimeStatus.ACTIVE -> if (monet) colors.primary else Color(0xFF36C866)
         null -> Color.Transparent
     }
@@ -304,9 +305,13 @@ private fun ModuleStatus(status: ModuleRuntimeStatus?, compact: Boolean) {
         ModuleRuntimeStatus.PARTIAL -> "Hook 部分生效"
         ModuleRuntimeStatus.ACTIVE -> "Hook 已生效"
     }
-    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp, colors = CardDefaults.defaultColors(
-        color = accent, contentColor = foreground,
-    )) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 20.dp,
+        colors = CardDefaults.defaultColors(color = accent, contentColor = foreground),
+        // Visual feedback only: no click action or navigation is registered.
+        pressFeedbackType = PressFeedbackType.Tilt,
+    ) {
         Box(Modifier.fillMaxWidth().clipToBounds().semantics(mergeDescendants = true) {}) {
             if (status != null) {
                 StatusIllustration(
