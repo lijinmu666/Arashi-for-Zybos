@@ -1,5 +1,6 @@
 """Exercise actual preference publishing and OTA default resolution on the JVM."""
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -18,6 +19,7 @@ public class Log { public static int w(String t, String m, Throwable e) { return
     'android/content/SharedPreferences.java': '''package android.content;
 import java.util.*;
 public interface SharedPreferences {
+ boolean getBoolean(String k, boolean d);
  Map<String,?> getAll(); Set<String> getStringSet(String k, Set<String> d); Editor edit();
  interface Editor { Editor remove(String k); Editor putBoolean(String k, boolean v);
  Editor putStringSet(String k, Set<String> v); void apply(); }
@@ -42,6 +44,7 @@ public class ModeCheck {
   @SuppressWarnings("unchecked") public Set<String> getStringSet(String k, Set<String> d) {
    return (Set<String>)data.getOrDefault(k,d);
   }
+  public boolean getBoolean(String k, boolean d) { return (Boolean)data.getOrDefault(k,d); }
   public Editor edit() { return new Editor() {
    public Editor remove(String k) { data.remove(k); return this; }
    public Editor putBoolean(String k, boolean v) { data.put(k,v); return this; }
@@ -126,6 +129,14 @@ public class ModeCheck {
  }
 }''',
 }
+# Keep the JVM fixture independent of Android runtime configuration.
+config_source = (ACTUAL / 'ConfigManager.java').read_text()
+key = re.search(r'public static final String KEY_BOTH_LAUNCHER_SCOPES = ("[^"]+");', config_source)
+assert key
+SOURCES['com/lijinmu/arashi/xposed/ConfigManager.java'] = (
+    'package com.lijinmu.arashi.xposed; public final class ConfigManager {'
+    ' public static final String KEY_BOTH_LAUNCHER_SCOPES = ' + key.group(1) + ';'
+    ' public static boolean hasBothLauncherScopesAndPackages() { return false; }}')
 with tempfile.TemporaryDirectory(prefix='arashi-modes-') as directory:
     base = Path(directory)
     files = []
@@ -137,7 +148,7 @@ with tempfile.TemporaryDirectory(prefix='arashi-modes-') as directory:
     compiler = [shutil.which('javac')] if shutil.which('javac') else ['java', 'com.sun.tools.javac.Main']
     subprocess.run(compiler + ['-d', directory, *files,
                     *[str(ACTUAL / name) for name in
-                      ('HookConfig.java', 'BehaviorCompatibility.java', 'HookSettingsSync.java')]], check=True)
+                      ('HookConfig.java', 'BehaviorCompatibility.java', 'HookSettingsSync.java', 'LauncherTarget.java')]], check=True)
     subprocess.run(['java', '-Dtest.os.version=V7.10.0', '-cp', directory, 'ModeCheck'],
                    cwd=directory, check=True)
     for version in ('V7.13.0', 'V7.14.0', 'V9.1.2'):
