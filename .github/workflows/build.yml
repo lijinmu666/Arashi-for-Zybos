@@ -68,6 +68,10 @@ jobs:
         run: python3 tests/check_update_package_installer.py
       - name: 验证自动检查更新
         run: python3 tests/check_online_update.py
+      - name: 验证模块运行状态
+        run: |
+          javac -d "$RUNNER_TEMP/module-status-tests" app/src/main/java/com/lijinmu/arashi/xposed/ModuleRuntimeStatus.java tests/ModuleRuntimeStatusCheck.java
+          java -cp "$RUNNER_TEMP/module-status-tests" com.lijinmu.arashi.xposed.ModuleRuntimeStatusCheck
       - name: 验证冻结方式与 Root 可用性
         run: python3 tests/check_device_freeze_mode.py
       - name: 验证指令权限与设置写入回退

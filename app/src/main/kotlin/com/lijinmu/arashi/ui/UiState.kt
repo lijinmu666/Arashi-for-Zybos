@@ -8,6 +8,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.lijinmu.arashi.tools.QuickCommandController
 import com.lijinmu.arashi.xposed.HookScopes
+import com.lijinmu.arashi.xposed.ModuleRuntimeStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -28,6 +29,22 @@ internal fun rememberSystemServerActivation(a: androidx.activity.ComponentActivi
         }
     }
     return active
+}
+
+@Composable
+internal fun rememberModuleRuntimeStatus(a: ComponentActivity): State<ModuleRuntimeStatus?> {
+    return produceState<ModuleRuntimeStatus?>(null, a) {
+        while (true) {
+            if (a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                value = withContext(Dispatchers.IO) {
+                    // Preserve the existing remote settings and system activation synchronization.
+                    HookScopes.read(a)
+                    HookScopes.readModuleStatus(a)
+                }
+            }
+            delay(1000)
+        }
+    }
 }
 
 internal const val IGNORE_HOOK_VERSION_LIMITS = "ignore_hook_version_limits"

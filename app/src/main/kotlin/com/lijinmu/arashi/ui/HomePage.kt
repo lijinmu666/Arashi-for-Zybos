@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.system.Os
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -30,8 +35,10 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.lijinmu.arashi.BuildConfig
 import com.lijinmu.arashi.Main
+import com.lijinmu.arashi.xposed.ModuleRuntimeStatus
 import com.lijinmu.arashi.tools.DeviceOverview
 import com.lijinmu.arashi.tools.OnlineUpdateChecker
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +83,7 @@ internal fun HomePage(a: Main) {
             UpdateVersionDialog(a, info, showUpdate) { showUpdate = false }
         }
     }) {
-        val active by rememberSystemServerActivation(a)
+        val moduleStatus by rememberModuleRuntimeStatus(a)
         val modelName by produceState(initialValue = "") {
             value = withContext(Dispatchers.IO) { DeviceOverview.modelName() }
         }
@@ -106,7 +113,7 @@ internal fun HomePage(a: Main) {
         if (info != null) {
             UpdateNotice(info) { showUpdate = true }
         }
-        ModuleStatus(active, compact = landscape)
+        ModuleStatus(moduleStatus, compact = landscape)
         Group("当前设备") {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val twoColumns = landscape && maxWidth >= 600.dp && LocalDensity.current.fontScale <= 1.3f
@@ -244,25 +251,92 @@ private fun DeviceRow(info: DeviceOverviewItem, modifier: Modifier = Modifier, c
 }
 
 @Composable
-private fun ModuleStatus(active: Boolean, compact: Boolean) {
+private fun ModuleStatus(status: ModuleRuntimeStatus?, compact: Boolean) {
     val colors = MiuixTheme.colorScheme
-    val accent by animateColorAsState(if (active) colors.primary else warningColor(), label = "activation")
+    val context = LocalContext.current
+    val uiPrefs = remember(context) { context.getSharedPreferences("ui", android.content.Context.MODE_PRIVATE) }
+    var monet by remember(uiPrefs) { mutableStateOf(uiPrefs.getInt("color_scheme", 1) == 2) }
+    DisposableEffect(uiPrefs) {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+            if (key == "color_scheme") monet = prefs.getInt("color_scheme", 1) == 2
+        }
+        uiPrefs.registerOnSharedPreferenceChangeListener(listener)
+        monet = uiPrefs.getInt("color_scheme", 1) == 2
+        onDispose { uiPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    val dark = colors.background.luminance() < 0.4f
+    val background = when (status) {
+        ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFF8C3436) else Color(0xFFB83B40)
+        ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL ->
+            if (dark) Color(0xFF92521E) else Color(0xFFAA510A)
+        ModuleRuntimeStatus.ACTIVE -> if (monet) colors.primary
+            else if (dark) Color(0xFF236B47) else Color(0xFF25824F)
+        null -> colors.surfaceContainer
+    }
+    val foreground = when {
+        status == null -> colors.onSurface
+        status == ModuleRuntimeStatus.ACTIVE && monet -> colors.onPrimary
+        else -> Color.White
+    }
+    val accent by animateColorAsState(background, label = "activation")
+    val title = when (status) {
+        null -> "正在检测"
+        ModuleRuntimeStatus.INACTIVE -> "未激活"
+        else -> "已激活"
+    }
+    val subtitle = when (status) {
+        null -> "正在连接 LSPosed"
+        ModuleRuntimeStatus.INACTIVE -> "LSPosed 未激活"
+        ModuleRuntimeStatus.PENDING -> "Hook 未生效"
+        ModuleRuntimeStatus.PARTIAL -> "Hook 部分生效"
+        ModuleRuntimeStatus.ACTIVE -> "Hook 已生效"
+    }
     Card(Modifier.fillMaxWidth(), cornerRadius = 24.dp, colors = CardDefaults.defaultColors(
-        color = accent.copy(alpha = 0.10f), contentColor = colors.onSurface,
+        color = accent, contentColor = foreground,
     )) {
         Box(Modifier.fillMaxWidth().clipToBounds().semantics(mergeDescendants = true) {}) {
-            Column(Modifier.padding(horizontal = 22.dp, vertical = if (compact) 12.dp else 22.dp),
-                verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(if (active) MiuixIcons.Ok else MiuixIcons.Report,
-                        contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
-                    Text("LSPosed", style = MiuixTheme.textStyles.body2, color = colors.onSurface)
-                }
-                Text(if (active) "已激活" else "未激活", color = if (compact) accent else colors.onSurface,
-                    style = MiuixTheme.textStyles.title1.copy(fontWeight = FontWeight.SemiBold))
-                Text("Arashi ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                    color = colors.onSurfaceVariantSummary, style = MiuixTheme.textStyles.footnote1)
+            if (status != null) {
+                StatusIllustration(
+                    status, foreground.copy(alpha = 0.25f),
+                    Modifier.align(Alignment.BottomEnd).offset(x = 18.dp, y = 22.dp)
+                        .size(if (compact) 108.dp else 132.dp),
+                )
+            }
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = if (compact) 120.dp else 158.dp)
+                    .padding(start = 22.dp, top = 18.dp, end = if (compact) 86.dp else 106.dp, bottom = 18.dp),
+            ) {
+                Text(title, color = foreground, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(3.dp))
+                Text(subtitle, color = foreground, style = MiuixTheme.textStyles.body1)
+                Spacer(Modifier.height(if (compact) 16.dp else 26.dp))
+                Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    color = foreground, style = MiuixTheme.textStyles.footnote1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusIllustration(status: ModuleRuntimeStatus, color: Color, modifier: Modifier) {
+    Canvas(modifier) {
+        val u = size.minDimension
+        val stroke = u * 0.055f
+        fun point(x: Float, y: Float) = Offset(x * u, y * u)
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
+            drawLine(color, point(x1, y1), point(x2, y2), strokeWidth = stroke, cap = StrokeCap.Round)
+        }
+        drawCircle(color, radius = u * 0.44f, center = point(0.5f, 0.5f),
+            style = Stroke(width = stroke))
+        when (status) {
+            ModuleRuntimeStatus.INACTIVE -> line(0.32f, 0.5f, 0.68f, 0.5f)
+            ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL -> {
+                line(0.5f, 0.29f, 0.5f, 0.52f)
+                drawCircle(color, radius = stroke * 0.58f, center = point(0.5f, 0.65f))
+            }
+            ModuleRuntimeStatus.ACTIVE -> {
+                line(0.29f, 0.49f, 0.43f, 0.63f)
+                line(0.43f, 0.63f, 0.71f, 0.35f)
             }
         }
     }

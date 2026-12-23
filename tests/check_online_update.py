@@ -163,7 +163,7 @@ ui = ROOT / "app/src/main/kotlin/com/lijinmu/arashi/ui"
 home = (ui / "HomePage.kt").read_text()
 settings = (ui / "PreferencePages.kt").read_text()
 routes = (ui / "ArashiRoutes.kt").read_text()
-assert home.index("UpdateNotice(info)") < home.index("ModuleStatus(active")
+assert home.index("UpdateNotice(info)") < home.index("ModuleStatus(moduleStatus")
 assert 'TextButton("确定", onDismiss' in home
 assert 'TextButton("下载"' in home and 'Uri.parse(info.downloadUrl)' in home
 assert settings.index('title = "自动检查更新"') < settings.index('ManualUpdatePreference(a)') < settings.index('Link("本地更新"')

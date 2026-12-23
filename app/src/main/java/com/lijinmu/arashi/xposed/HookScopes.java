@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import com.lijinmu.arashi.BuildConfig;
 import com.lijinmu.arashi.uninstall.UninstallConfig;
 
 import io.github.libxposed.service.HookedTarget;
@@ -102,6 +103,47 @@ public final class HookScopes {
         return new Snapshot(systemActive, false, Collections.emptySet());
     }
 
+
+    /**
+     * Use live framework state for the homepage. The boot marker used by other pages
+     * cannot distinguish a previous module generation after an APK update.
+     */
+    public static ModuleRuntimeStatus readModuleStatus(Context context) {
+        initialize(context);
+        XposedService current = service;
+        if (current == null) return ModuleRuntimeStatus.INACTIVE;
+        try {
+            if (current.getApiVersion() < XposedService.API_102) {
+                return ModuleRuntimeStatus.PENDING;
+            }
+            Set<String> selected = new HashSet<>(current.getScope());
+            boolean needsSystem = selected.contains("system") || selected.contains("android");
+            boolean needsSystemUi = selected.contains("com.android.systemui");
+            if (selected.isEmpty()) return ModuleRuntimeStatus.PENDING;
+            ModuleRuntimeStatus.Assessment assessment = new ModuleRuntimeStatus.Assessment(
+                    needsSystem, needsSystemUi);
+            for (HookedTarget target : current.getRunningTargets()) {
+                String process = target.getProcessName();
+                // Self injection only enables the manager UI; it is not a feature scope.
+                if (BuildConfig.APPLICATION_ID.equals(process)
+                        || process.startsWith(BuildConfig.APPLICATION_ID + ":")) continue;
+                boolean system = ("system_server".equals(process) || "system".equals(process))
+                        && target.getUid() == android.os.Process.SYSTEM_UID;
+                boolean systemUi = "com.android.systemui".equals(process);
+                // Framework state can also detect replacement APKs with unchanged versionCode.
+                long loadedVersion = target.getLoadedVersionCode();
+                boolean upToDate = target.getState() == HookedTarget.State.UP_TO_DATE
+                        && (loadedVersion <= 0 || loadedVersion == BuildConfig.VERSION_CODE);
+                assessment.observe(system, systemUi, upToDate);
+            }
+            // Ordinary apps that are not running will inject on their next launch.
+            // The persistent framework and SystemUI must already be injected if selected.
+            return assessment.finish(service == current);
+        } catch (RuntimeException ignored) {
+            // A connected service with unavailable runtime data is not proof of successful injection.
+            return service == current ? ModuleRuntimeStatus.PENDING : ModuleRuntimeStatus.INACTIVE;
+        }
+    }
 
     private static boolean usesSystemServer(String key) {
         return !HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
