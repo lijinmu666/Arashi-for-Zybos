@@ -295,7 +295,8 @@ internal fun HookPage(
     back: () -> Unit = a::finish,
     onTcpHistory: () -> Unit = { a.startActivity(Intent(a, TcpHistoryActivity::class.java)) },
     onBackgroundWhitelist: () -> Unit = { a.startActivity(Intent(a, BackgroundWhitelistActivity::class.java)) },
-    categoryState: MutableState<String?>? = null,
+    categoryKey: String? = null,
+    onCategory: ((String) -> Unit)? = null,
 ) {
     LaunchedEffect(a) {
         if (a.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE)
@@ -366,7 +367,7 @@ internal fun HookPage(
     val backgroundListSummary = if (backgroundSelected.isEmpty()) "划卡及厂商熄屏清理时保护所有应用"
         else "划卡及厂商熄屏清理时只保护已选择的 ${backgroundSelected.size} 个应用"
     val localCategory = rememberSaveable { mutableStateOf<String?>(null) }
-    val currentCategory = categoryState ?: localCategory
+    val currentCategory = localCategory
     var selectedCategory by currentCategory
     // Clear any search when the navigation layer dismisses a category.
     LaunchedEffect(selectedCategory) {
@@ -388,7 +389,7 @@ internal fun HookPage(
         }.getOrNull()
         hookGroups.associateWith { hookCategoryAppearance(manager, it, locale, homePackage) }
     }
-    val category = hookGroups.find { it.title == selectedCategory }
+    val category = hookGroups.find { it.title == (categoryKey ?: selectedCategory) }
     val visibleGroups = hookGroups.filter { category == null || it.title == category.title }
         .mapNotNull { group ->
             val matching = group.entries.filter { entry ->
@@ -517,7 +518,7 @@ internal fun HookPage(
     }
 
     val listState = rememberSearchListState((selectedCategory ?: "") + ":" + searchQuery)
-    ListPage(category?.let { appearances.getValue(it).label } ?: "Hook 设置", { if (selectedCategory != null) closeCategory() else back() },
+    ListPage(category?.let { appearances.getValue(it).label } ?: "Hook 设置", { if (categoryKey == null && selectedCategory != null) closeCategory() else back() },
         snackbarHost = { SnackbarHost(snackbar) },
         overlay = {
             OverlayDialog(
@@ -601,7 +602,8 @@ internal fun HookPage(
                             Column {
                                 hookGroups.forEach { group ->
                                     HookCategoryLink(group, appearances.getValue(group)) {
-                                        selectedCategory = group.title
+                                        if (onCategory != null) onCategory(group.title)
+                                        else selectedCategory = group.title
                                         query = ""
                                     }
                                 }
