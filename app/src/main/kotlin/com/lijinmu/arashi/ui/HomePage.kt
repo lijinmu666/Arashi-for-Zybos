@@ -146,13 +146,15 @@ internal fun UpdateVersionDialog(
             TextButton("下载", {
                 onDismiss()
                 try {
-                    a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)).apply {
-                        selector = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
-                    })
-                } catch (_: android.content.ActivityNotFoundException) {
-                    MiuixPages.showMessage(a, "无法打开浏览器", "请先安装浏览器")
-                } catch (_: SecurityException) {
-                    MiuixPages.showMessage(a, "无法打开浏览器", "系统限制了浏览器启动")
+                    // Resolve the URL itself, just like the external links on the About page.
+                    // Some browsers handle ACTION_VIEW but do not advertise CATEGORY_APP_BROWSER.
+                    a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl).normalizeScheme()))
+                } catch (error: android.content.ActivityNotFoundException) {
+                    android.util.Log.w("Arashi-Update", "No activity can open update URL", error)
+                    MiuixPages.showMessage(a, "无法打开链接", "未找到能够打开网页链接的应用")
+                } catch (error: SecurityException) {
+                    android.util.Log.w("Arashi-Update", "System denied opening update URL", error)
+                    MiuixPages.showMessage(a, "无法打开链接", "系统限制了网页链接的打开")
                 }
             }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
         }
