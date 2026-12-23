@@ -1,5 +1,10 @@
 package com.lijinmu.arashi.ui
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Device
 import top.yukonga.miuix.kmp.icon.symbol.PadDevice
@@ -33,4 +38,20 @@ internal object ArashiSymbols {
     val Tune by lazy { MiuixIcons.Symbol.Tune.toImageVector() }
     val Search by lazy { MiuixIcons.Symbol.Search.toImageVector() }
     val Play by lazy { MiuixIcons.Symbol.Play.toImageVector() }
+}
+
+/** A small trailing chevron for navigation rows. */
+internal val RowChevron: ImageVector by lazy {
+    ImageVector.Builder(name = "RowChevron", defaultWidth = 10.dp, defaultHeight = 16.dp,
+        viewportWidth = 10f, viewportHeight = 16f).apply {
+        path(fill = SolidColor(Color.Black)) {
+            moveTo(1f, 2f)
+            lineTo(3f, 0f)
+            lineTo(10f, 8f)
+            lineTo(3f, 16f)
+            lineTo(1f, 14f)
+            lineTo(6f, 8f)
+            close()
+        }
+    }.build()
 }
