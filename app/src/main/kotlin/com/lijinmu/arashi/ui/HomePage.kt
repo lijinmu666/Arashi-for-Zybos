@@ -58,7 +58,6 @@ import top.yukonga.miuix.kmp.icon.extended.Scan
 import top.yukonga.miuix.kmp.icon.extended.ScreenMirroring
 import top.yukonga.miuix.kmp.icon.extended.SearchDevice
 import top.yukonga.miuix.kmp.icon.extended.Update
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -179,7 +178,7 @@ private fun UpdateNotice(info: OnlineUpdateChecker.UpdateInfo, onClick: () -> Un
                 modifier = Modifier.size(22.dp))
             Text("发现新版本：${info.versionName} (${info.versionCode})",
                 modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body2)
-            Icon(MiuixIcons.Basic.ArrowRight, contentDescription = null,
+            Icon(RowChevron, contentDescription = null,
                 modifier = Modifier.size(10.dp, 16.dp), tint = colors.onSurfaceVariantActions)
         }
     }
@@ -394,7 +393,7 @@ private fun DestinationTile(item: Destination, modifier: Modifier) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
                 PreferenceIcon(item.icon)
-                Icon(MiuixIcons.Basic.ArrowRight, contentDescription = null, modifier = Modifier.size(10.dp, 16.dp),
+                Icon(RowChevron, contentDescription = null, modifier = Modifier.size(10.dp, 16.dp),
                     tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
             }
             Spacer(Modifier.height(4.dp))
