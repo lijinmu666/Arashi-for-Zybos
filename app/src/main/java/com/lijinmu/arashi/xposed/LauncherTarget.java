@@ -16,7 +16,9 @@ public final class LauncherTarget {
     }
 
     public static boolean accepts(String pkg) {
+        if (!LEGACY.equals(pkg) && !ANDROID_14.equals(pkg)) return false;
+        if (!ConfigManager.hasBothLauncherScopesAndPackages()) return true;
         String target = forSdk(Build.VERSION.SDK_INT);
-        return target != null ? target.equals(pkg) : LEGACY.equals(pkg) || ANDROID_14.equals(pkg);
+        return target == null || target.equals(pkg);
     }
 }
