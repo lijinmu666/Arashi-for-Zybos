@@ -8,9 +8,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +23,8 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -190,14 +189,14 @@ internal fun IntroCard(text: String, warning: Boolean = false) {
         color = accent.copy(alpha = 0.08f), contentColor = colors.onSurface,
     )) {
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Rounded.Info, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            Icon(MiuixIcons.Info, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             Text(text, color = colors.onSurface, style = MiuixTheme.textStyles.body2)
         }
     }
 }
 
 @Composable
-internal fun EmptyState(message: String, icon: ImageVector = Icons.Rounded.Search) {
+internal fun EmptyState(message: String, icon: ImageVector = MiuixIcons.Search) {
     Column(Modifier.fillMaxWidth().padding(vertical = 36.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(icon, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
