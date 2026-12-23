@@ -11,7 +11,7 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.system.Os
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -22,14 +22,14 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lijinmu.arashi.BuildConfig
 import com.lijinmu.arashi.Main
+import com.lijinmu.arashi.R
 import com.lijinmu.arashi.xposed.ModuleRuntimeStatus
 import com.lijinmu.arashi.tools.DeviceOverview
 import com.lijinmu.arashi.tools.OnlineUpdateChecker
@@ -266,18 +267,29 @@ private fun ModuleStatus(status: ModuleRuntimeStatus?, compact: Boolean) {
         onDispose { uiPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val dark = colors.background.luminance() < 0.4f
+    // Tonal cards use a bright accent for the large status symbol, rather than
+    // a dark, saturated background. Keep the warning visibly orange at night too.
     val background = when (status) {
-        ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFF8C3436) else Color(0xFFB83B40)
+        ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFF502324) else Color(0xFFFDE3E2)
         ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL ->
-            if (dark) Color(0xFF92521E) else Color(0xFFAA510A)
-        ModuleRuntimeStatus.ACTIVE -> if (monet) colors.primary
-            else if (dark) Color(0xFF236B47) else Color(0xFF25824F)
+            if (dark) Color(0xFFFFB24B) else Color(0xFFFFDFAD)
+        ModuleRuntimeStatus.ACTIVE -> if (monet) colors.secondaryContainer
+            else if (dark) Color(0xFF1D3928) else Color(0xFFE3F8E8)
         null -> colors.surfaceContainer
     }
-    val foreground = when {
-        status == null -> colors.onSurface
-        status == ModuleRuntimeStatus.ACTIVE && monet -> colors.onPrimary
-        else -> Color.White
+    val foreground = when (status) {
+        ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFFFFE5E5) else Color(0xFF4C1414)
+        ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL -> Color(0xFF442500)
+        ModuleRuntimeStatus.ACTIVE -> if (monet) colors.onSecondaryContainer
+            else if (dark) Color(0xFFE0F8E7) else Color(0xFF163B24)
+        null -> colors.onSurface
+    }
+    val iconColor = when (status) {
+        ModuleRuntimeStatus.INACTIVE -> if (dark) Color(0xFFFF6863) else Color(0xFFE53935)
+        ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL ->
+            if (dark) Color(0xFFC95700) else Color(0xFFF58A00)
+        ModuleRuntimeStatus.ACTIVE -> if (monet) colors.primary else Color(0xFF36C866)
+        null -> Color.Transparent
     }
     val accent by animateColorAsState(background, label = "activation")
     val title = when (status) {
@@ -292,25 +304,25 @@ private fun ModuleStatus(status: ModuleRuntimeStatus?, compact: Boolean) {
         ModuleRuntimeStatus.PARTIAL -> "Hook 部分生效"
         ModuleRuntimeStatus.ACTIVE -> "Hook 已生效"
     }
-    Card(Modifier.fillMaxWidth(), cornerRadius = 24.dp, colors = CardDefaults.defaultColors(
+    Card(Modifier.fillMaxWidth(), cornerRadius = 20.dp, colors = CardDefaults.defaultColors(
         color = accent, contentColor = foreground,
     )) {
         Box(Modifier.fillMaxWidth().clipToBounds().semantics(mergeDescendants = true) {}) {
             if (status != null) {
                 StatusIllustration(
-                    status, foreground.copy(alpha = 0.25f),
-                    Modifier.align(Alignment.BottomEnd).offset(x = 18.dp, y = 22.dp)
+                    status, iconColor.copy(alpha = 0.90f),
+                    Modifier.align(Alignment.BottomEnd).offset(x = 24.dp, y = 29.dp)
                         .size(if (compact) 108.dp else 132.dp),
                 )
             }
             Column(
-                Modifier.fillMaxWidth().heightIn(min = if (compact) 120.dp else 158.dp)
-                    .padding(start = 22.dp, top = 18.dp, end = if (compact) 86.dp else 106.dp, bottom = 18.dp),
+                Modifier.fillMaxWidth().heightIn(min = if (compact) 116.dp else 146.dp)
+                    .padding(start = 20.dp, top = 16.dp, end = if (compact) 80.dp else 102.dp, bottom = 16.dp),
             ) {
-                Text(title, color = foreground, fontSize = 27.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = foreground, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(3.dp))
                 Text(subtitle, color = foreground, style = MiuixTheme.textStyles.body1)
-                Spacer(Modifier.height(if (compact) 16.dp else 26.dp))
+                Spacer(Modifier.height(if (compact) 14.dp else 24.dp))
                 Text("${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     color = foreground, style = MiuixTheme.textStyles.footnote1)
             }
@@ -320,27 +332,18 @@ private fun ModuleStatus(status: ModuleRuntimeStatus?, compact: Boolean) {
 
 @Composable
 private fun StatusIllustration(status: ModuleRuntimeStatus, color: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val u = size.minDimension
-        val stroke = u * 0.055f
-        fun point(x: Float, y: Float) = Offset(x * u, y * u)
-        fun line(x1: Float, y1: Float, x2: Float, y2: Float) {
-            drawLine(color, point(x1, y1), point(x2, y2), strokeWidth = stroke, cap = StrokeCap.Round)
-        }
-        drawCircle(color, radius = u * 0.44f, center = point(0.5f, 0.5f),
-            style = Stroke(width = stroke))
-        when (status) {
-            ModuleRuntimeStatus.INACTIVE -> line(0.32f, 0.5f, 0.68f, 0.5f)
-            ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL -> {
-                line(0.5f, 0.29f, 0.5f, 0.52f)
-                drawCircle(color, radius = stroke * 0.58f, center = point(0.5f, 0.65f))
-            }
-            ModuleRuntimeStatus.ACTIVE -> {
-                line(0.29f, 0.49f, 0.43f, 0.63f)
-                line(0.43f, 0.63f, 0.71f, 0.35f)
-            }
-        }
+    // Open-source rounded Material icons, intentionally independent of proprietary manager assets.
+    val icon = when (status) {
+        ModuleRuntimeStatus.INACTIVE -> R.drawable.arashi_status_remove
+        ModuleRuntimeStatus.PENDING, ModuleRuntimeStatus.PARTIAL -> R.drawable.arashi_status_warning
+        ModuleRuntimeStatus.ACTIVE -> R.drawable.arashi_status_check
     }
+    Image(
+        painter = painterResource(icon),
+        contentDescription = null,
+        modifier = modifier,
+        colorFilter = ColorFilter.tint(color),
+    )
 }
 
 @Composable
