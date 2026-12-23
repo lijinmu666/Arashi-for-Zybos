@@ -14,8 +14,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +38,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.All
+import top.yukonga.miuix.kmp.icon.extended.Blocklist
+import top.yukonga.miuix.kmp.icon.extended.Edit
+import top.yukonga.miuix.kmp.icon.extended.GridView
+import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.Layers
+import top.yukonga.miuix.kmp.icon.extended.Notes
+import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.extended.Report
+import top.yukonga.miuix.kmp.icon.extended.Scan
+import top.yukonga.miuix.kmp.icon.extended.ScreenMirroring
+import top.yukonga.miuix.kmp.icon.extended.SearchDevice
+import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.icon.basic.ArrowRight
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -80,16 +91,16 @@ internal fun HomePage(a: Main) {
             }
         }
         val entries = listOf(
-            DeviceOverviewItem(Icons.Rounded.Badge, "型号名称", modelName.ifBlank { "未知" }),
-            DeviceOverviewItem(Icons.Rounded.TabletAndroid, "设备型号", Build.MODEL),
-            DeviceOverviewItem(Icons.Rounded.Layers, "AIbangOS", osVersion.ifBlank { "未知" }),
-            DeviceOverviewItem(Icons.Rounded.Android, "安卓版本", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})"),
-            DeviceOverviewItem(Icons.Rounded.Memory, "内核版本", kernelVersion),
+            DeviceOverviewItem(MiuixIcons.SearchDevice, "型号名称", modelName.ifBlank { "未知" }),
+            DeviceOverviewItem(MiuixIcons.ScreenMirroring, "设备型号", Build.MODEL),
+            DeviceOverviewItem(MiuixIcons.Layers, "AIbangOS", osVersion.ifBlank { "未知" }),
+            DeviceOverviewItem(MiuixIcons.Info, "安卓版本", "${Build.VERSION.RELEASE} (${Build.VERSION.SDK_INT})"),
+            DeviceOverviewItem(MiuixIcons.Layers, "内核版本", kernelVersion),
             if (showSerial) {
-                DeviceOverviewItem(Icons.Rounded.Fingerprint, "设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
+                DeviceOverviewItem(MiuixIcons.Scan, "设备 SN", serialNumber?.ifBlank { "未知" } ?: "读取中…",
                     copyable = !serialNumber.isNullOrBlank(), sensitive = true)
             } else {
-                DeviceOverviewItem(Icons.Rounded.Fingerprint, "设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
+                DeviceOverviewItem(MiuixIcons.Scan, "设备 SN", "点击查看", copyable = false, onClick = { showSerial = true })
             },
         )
         if (info != null) {
@@ -157,7 +168,7 @@ private fun UpdateNotice(info: OnlineUpdateChecker.UpdateInfo, onClick: () -> Un
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, tint = colors.primary,
+            Icon(MiuixIcons.Update, contentDescription = null, tint = colors.primary,
                 modifier = Modifier.size(22.dp))
             Text("发现新版本：${info.versionName} (${info.versionCode})",
                 modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body2)
@@ -244,7 +255,7 @@ private fun ModuleStatus(active: Boolean, compact: Boolean) {
                 verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Icon(if (active) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline,
+                    Icon(if (active) MiuixIcons.Ok else MiuixIcons.Report,
                         contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
                     Text("LSPosed", style = MiuixTheme.textStyles.body2, color = colors.onSurface)
                 }
@@ -261,8 +272,8 @@ private fun ModuleStatus(active: Boolean, compact: Boolean) {
 internal fun FeaturesPage(a: Main, onHookSettings: () -> Unit, onUninstallSettings: () -> Unit) =
     Page(a, "功能") {
         Destinations(
-            Destination("Hook 设置", "管理模块功能和开关", Icons.Rounded.Extension, onHookSettings),
-            Destination("包管理服务管控", "管理卸载、冻结等请求", Icons.Rounded.Apps, onUninstallSettings),
+            Destination("Hook 设置", "管理模块功能和开关", MiuixIcons.All, onHookSettings),
+            Destination("包管理服务管控", "管理卸载、冻结等请求", MiuixIcons.GridView, onUninstallSettings),
         )
     }
 
@@ -270,9 +281,9 @@ internal fun FeaturesPage(a: Main, onHookSettings: () -> Unit, onUninstallSettin
 internal fun ToolsPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit, onConsole: () -> Unit) =
     Page(a, "工具") {
         Destinations(
-            Destination("管控和云控", DEVICE_CONTROL_DESCRIPTION, Icons.Rounded.Block, onDeviceControl),
-            Destination("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, Icons.Rounded.Edit, onSettingsEditor),
-            Destination("控制台", "查询与调用系统接口", Icons.Rounded.Terminal, onConsole),
+            Destination("管控和云控", DEVICE_CONTROL_DESCRIPTION, MiuixIcons.Blocklist, onDeviceControl),
+            Destination("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, MiuixIcons.Edit, onSettingsEditor),
+            Destination("控制台", "查询与调用系统接口", MiuixIcons.Notes, onConsole),
         )
     }
 
