@@ -13,6 +13,9 @@ import java.io.InputStream;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 
 import javax.net.ssl.HttpsURLConnection;
 
@@ -28,6 +31,7 @@ public final class OnlineUpdateChecker {
     private static final long INTERVAL_MS = 30 * 60 * 1000L;
     private static final int MAX_RESPONSE_BYTES = 32 * 1024;
     private static boolean checking;
+    private static final List<Consumer<UpdateInfo>> pending = new ArrayList<>();
 
     private OnlineUpdateChecker() {}
 
@@ -97,10 +101,22 @@ public final class OnlineUpdateChecker {
         long now = System.currentTimeMillis();
         if (!isEnabled(prefs) || checking || !due(now, prefs.getLong(LAST_CHECK, 0))) return;
 
-        // Rate limit attempts, including offline and malformed responses.
+        startCheck(prefs, now);
+    }
+
+    /** Manual checks ignore the automatic switch and cooldown, joining any active request.
+     * Completion runs on the worker thread; null indicates a failed request. */
+    public static synchronized void checkNow(Context context, Consumer<UpdateInfo> completion) {
+        pending.add(completion);
+        if (!checking) startCheck(preferences(context.getApplicationContext()), System.currentTimeMillis());
+    }
+
+    // Caller holds the class lock. Manual checks also refresh the automatic cooldown.
+    private static void startCheck(SharedPreferences prefs, long now) {
         checking = true;
         prefs.edit().putLong(LAST_CHECK, now).apply();
         new Thread(() -> {
+            UpdateInfo result = null;
             try {
                 UpdateInfo info = fetch();
                 prefs.edit()
@@ -108,11 +124,21 @@ public final class OnlineUpdateChecker {
                         .putInt(VERSION_CODE, info.versionCode)
                         .putString(DOWNLOAD_URL, info.downloadUrl)
                         .apply();
+                result = info;
             } catch (Exception error) {
                 // Keep the last valid result and never interrupt normal app use.
                 Log.w("Arashi-Update", "Update check failed", error);
             } finally {
-                synchronized (OnlineUpdateChecker.class) { checking = false; }
+                List<Consumer<UpdateInfo>> callbacks;
+                synchronized (OnlineUpdateChecker.class) {
+                    checking = false;
+                    callbacks = new ArrayList<>(pending);
+                    pending.clear();
+                }
+                for (Consumer<UpdateInfo> callback : callbacks) {
+                    try { callback.accept(result); }
+                    catch (RuntimeException error) { Log.w("Arashi-Update", "Update callback failed", error); }
+                }
             }
         }, "Arashi-OnlineUpdate").start();
     }

@@ -38,7 +38,10 @@ public class BuildConfig { public static final int VERSION_CODE = 421; }""",
 import java.util.Map;
 public class JSONObject {
     private final Map<String,Object> values;
-    public JSONObject(String s) { throw new UnsupportedOperationException(); }
+    public JSONObject(String s) {
+        if (!s.equals("fixture")) throw new IllegalArgumentException("bad JSON");
+        values = Map.of("versionName","1.6.1","versionCode",422,"downloadUrl","https://example.com/download");
+    }
     public JSONObject(Map<String,Object> m) { values=m; }
     public Object get(String k) {
         if (!values.containsKey(k)) throw new IllegalArgumentException(k);
@@ -47,6 +50,12 @@ public class JSONObject {
 }""",
     "com/lijinmu/arashi/tools/Check.java": """package com.lijinmu.arashi.tools;
 import java.util.Map;
+import java.net.*;
+import java.io.*;
+import java.security.cert.Certificate;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.net.ssl.HttpsURLConnection;
 import android.content.Context;
 import org.json.JSONObject;
 public class Check {
@@ -58,7 +67,28 @@ public class Check {
         try { OnlineUpdateChecker.parse(json); } catch (IllegalArgumentException expected) {return;}
         throw new AssertionError("Invalid metadata accepted");
     }
+    static final AtomicInteger requests = new AtomicInteger();
+    static volatile CountDownLatch gate = new CountDownLatch(1);
+    static volatile boolean fail = false;
+    static class FakeConnection extends HttpsURLConnection {
+        FakeConnection(URL u) { super(u); requests.incrementAndGet(); }
+        public void connect() {}
+        public void disconnect() {}
+        public boolean usingProxy() { return false; }
+        public String getCipherSuite() { return ""; }
+        public Certificate[] getLocalCertificates() { return null; }
+        public Certificate[] getServerCertificates() { return null; }
+        public int getResponseCode() throws IOException {
+            try { if (!gate.await(5,TimeUnit.SECONDS)) throw new IOException("timeout"); }
+            catch (InterruptedException e) { throw new IOException(e); }
+            return fail ? 503 : 200;
+        }
+        public InputStream getInputStream() { return new ByteArrayInputStream("fixture".getBytes()); }
+    }
     public static void main(String[] args) throws Exception {
+        URL.setURLStreamHandlerFactory(protocol -> protocol.equals("https") ? new URLStreamHandler() {
+            protected URLConnection openConnection(URL u) { return new FakeConnection(u); }
+        } : null);
         var context = new Context();
         var prefs = OnlineUpdateChecker.preferences(context);
         String url = "https://github.com/lijinmu666/Arashi-for-Zybos/releases";
@@ -93,7 +123,28 @@ public class Check {
         OnlineUpdateChecker.checkIfDue(context);
         check(prefs.getLong("last_check",0)==previous);
         check(OnlineUpdateChecker.available(prefs).versionCode==422);
-        System.out.println("PASS: metadata, versionCode comparison, enabled switch, 30-minute throttle and cache");
+        // Manual check works while disabled and despite a fresh automatic timestamp.
+        prefs.putBoolean(OnlineUpdateChecker.ENABLED,false);
+        var first = new CompletableFuture<OnlineUpdateChecker.UpdateInfo>();
+        var second = new CompletableFuture<OnlineUpdateChecker.UpdateInfo>();
+        OnlineUpdateChecker.checkNow(context,first::complete);
+        OnlineUpdateChecker.checkNow(context,second::complete);
+        gate.countDown();
+        check(first.get(5,TimeUnit.SECONDS).versionCode==422);
+        check(second.get(5,TimeUnit.SECONDS).versionCode==422);
+        check(requests.get()==1);
+        check(OnlineUpdateChecker.available(prefs)==null);
+        // Another explicit check bypasses cooldown; failure isn't mistaken for cached success.
+        fail = true;
+        var failed = new CompletableFuture<OnlineUpdateChecker.UpdateInfo>();
+        OnlineUpdateChecker.checkNow(context,failed::complete);
+        check(failed.get(5,TimeUnit.SECONDS)==null);
+        check(requests.get()==2);
+        prefs.putBoolean(OnlineUpdateChecker.ENABLED,true);
+        check(OnlineUpdateChecker.available(prefs).versionCode==422);
+        OnlineUpdateChecker.checkIfDue(context);
+        check(requests.get()==2);
+        System.out.println("PASS: metadata, versionCode comparison, enabled switch, throttle, cache, manual bypass, coalescing and failure");
     }
 }""",
 }
@@ -113,8 +164,10 @@ home = (ui / "HomePage.kt").read_text()
 settings = (ui / "PreferencePages.kt").read_text()
 routes = (ui / "ArashiRoutes.kt").read_text()
 assert home.index("UpdateNotice(info)") < home.index("ModuleStatus(active")
-assert 'TextButton("确定", { showUpdate = false }' in home
+assert 'TextButton("确定", onDismiss' in home
 assert 'TextButton("下载"' in home and 'Uri.parse(info.downloadUrl)' in home
-assert settings.index('title = "自动检查更新"') < settings.index('Link("本地更新"')
+assert settings.index('title = "自动检查更新"') < settings.index('ManualUpdatePreference(a)') < settings.index('Link("本地更新"')
+assert 'title = "立即检查更新"' in settings and 'OnlineUpdateChecker.checkNow(a)' in settings
+assert 'UpdateVersionDialog(a, it, showUpdate)' in settings
 assert "Lifecycle.Event.ON_RESUME) OnlineUpdateChecker.checkIfDue(a)" in routes
 print("PASS: homepage, settings order and lifecycle wiring")

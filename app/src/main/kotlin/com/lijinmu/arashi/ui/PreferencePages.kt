@@ -21,10 +21,14 @@ import com.lijinmu.arashi.tools.OnlineUpdateChecker
 import com.lijinmu.arashi.tools.DeviceFreezeMode
 import com.lijinmu.arashi.tools.QuickCommandController
 import com.lijinmu.arashi.tools.WorkMode
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import rikka.shizuku.Shizuku
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.CheckboxLocation
 import top.yukonga.miuix.kmp.preference.CheckboxPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -326,6 +330,7 @@ internal fun SettingsPage(
                     if (enabled) OnlineUpdateChecker.checkIfDue(a)
                 },
             )
+            ManualUpdatePreference(a)
             Link("本地更新", "选择 Arashi 安装包", Icons.Rounded.SystemUpdate) {
                 updatePackagePicker.launch(arrayOf("application/vnd.android.package-archive"))
             }
@@ -335,6 +340,40 @@ internal fun SettingsPage(
         }
     })
 
+}
+
+@Composable
+private fun ManualUpdatePreference(a: ComponentActivity) {
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var update by remember { mutableStateOf<OnlineUpdateChecker.UpdateInfo?>(null) }
+    var showUpdate by remember { mutableStateOf(false) }
+    ArrowPreference(
+        title = "立即检查更新",
+        summary = if (checking) "正在检查…" else null,
+        startAction = { MonochromePreferenceIcon(Icons.Rounded.Refresh) },
+        enabled = !checking,
+        onClick = {
+            if (!checking) {
+                checking = true
+                scope.launch {
+                    val result = suspendCancellableCoroutine<OnlineUpdateChecker.UpdateInfo?> { continuation ->
+                        OnlineUpdateChecker.checkNow(a) { continuation.resume(it) }
+                    }
+                    checking = false
+                    when {
+                        result == null -> MiuixPages.showMessage(a, "检查更新失败", "请检查网络连接后重试")
+                        result.versionCode > BuildConfig.VERSION_CODE -> {
+                            update = result
+                            showUpdate = true
+                        }
+                        else -> MiuixPages.showMessage(a, "已是最新版本", "")
+                    }
+                }
+            }
+        },
+    )
+    update?.let { UpdateVersionDialog(a, it, showUpdate) { showUpdate = false } }
 }
 
 @Composable

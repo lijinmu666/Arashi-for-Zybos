@@ -61,28 +61,7 @@ internal fun HomePage(a: Main) {
     LaunchedEffect(info?.versionCode) { showUpdate = false }
     Page(a, "Arashi", overlay = {
         if (info != null) {
-            OverlayDialog(
-                show = showUpdate,
-                title = "发现新版本",
-                summary = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) → ${info.versionName} (${info.versionCode})",
-                onDismissRequest = { showUpdate = false },
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    TextButton("确定", { showUpdate = false }, Modifier.weight(1f))
-                    TextButton("下载", {
-                        showUpdate = false
-                        try {
-                            a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)).apply {
-                                selector = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
-                            })
-                        } catch (_: android.content.ActivityNotFoundException) {
-                            MiuixPages.showMessage(a, "无法打开浏览器", "请先安装浏览器")
-                        } catch (_: SecurityException) {
-                            MiuixPages.showMessage(a, "无法打开浏览器", "系统限制了浏览器启动")
-                        }
-                    }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
-                }
-            }
+            UpdateVersionDialog(a, info, showUpdate) { showUpdate = false }
         }
     }) {
         val active by rememberSystemServerActivation(a)
@@ -128,6 +107,37 @@ internal fun HomePage(a: Main) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun UpdateVersionDialog(
+    a: androidx.activity.ComponentActivity,
+    info: OnlineUpdateChecker.UpdateInfo,
+    show: Boolean,
+    onDismiss: () -> Unit,
+) {
+    OverlayDialog(
+        show = show,
+        title = "发现新版本",
+        summary = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) → ${info.versionName} (${info.versionCode})",
+        onDismissRequest = onDismiss,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TextButton("确定", onDismiss, Modifier.weight(1f))
+            TextButton("下载", {
+                onDismiss()
+                try {
+                    a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl)).apply {
+                        selector = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_BROWSER)
+                    })
+                } catch (_: android.content.ActivityNotFoundException) {
+                    MiuixPages.showMessage(a, "无法打开浏览器", "请先安装浏览器")
+                } catch (_: SecurityException) {
+                    MiuixPages.showMessage(a, "无法打开浏览器", "系统限制了浏览器启动")
+                }
+            }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
         }
     }
 }
