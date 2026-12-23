@@ -12,12 +12,12 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Recent
 import androidx.compose.ui.unit.dp
 import com.lijinmu.arashi.tcp.TcpHistoryStore
 import java.text.SimpleDateFormat
@@ -160,7 +160,7 @@ internal fun TcpHistoryPage(a: androidx.activity.ComponentActivity, back: () -> 
                 }
                 if (loading) item { LoadingCard("加载记录") }
                 if (error != null) item { IntroCard("操作失败：" + error.orEmpty(), warning = true) }
-                if (records.isEmpty() && !loading && error == null) item { EmptyState("暂无 TCP 拦截记录", Icons.Rounded.History) }
+                if (records.isEmpty() && !loading && error == null) item { EmptyState("暂无 TCP 拦截记录", MiuixIcons.Recent) }
                 if (hasMore && !loading && !clearing && error == null) item {
                     TextButton("加载更多", { request++ }, Modifier.fillMaxWidth())
                 }
