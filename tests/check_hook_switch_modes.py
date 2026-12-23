@@ -109,11 +109,13 @@ public class ModeCheck {
   HookSettingsSync.publish(context, service);
   check(local.getAll().equals(before));
   check(!remote.data.containsKey(HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING));
-  // Desktop and global masks have independent persisted choices.
+  // Retired desktop style stays disabled, including saved enabled values. Global mask stays independent.
   String mask = HookConfig.KEY_IOS_SYSTEM_ICON_MASK, desktop = HookConfig.KEY_IOS_ICONS;
   local.data.put(desktop, true); local.data.put(mask, false);
   HookSettingsSync.publish(context, service);
-  check(HookConfig.isEnabled(remote.data, desktop)); check(!HookConfig.isEnabled(remote.data, mask));
+  check(!HookConfig.isEnabled(remote.data, desktop)); check(!HookConfig.isEnabled(remote.data, mask));
+  check(!HookConfig.isEnabled(local.data, desktop, true));
+  check(!Arrays.asList(HookConfig.keys()).contains(desktop));
   local.data.put(desktop, false); local.data.put(mask, true);
   HookSettingsSync.publish(context, service);
   check(!HookConfig.isEnabled(remote.data, desktop)); check(HookConfig.isEnabled(remote.data, mask));
