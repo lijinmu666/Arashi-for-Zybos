@@ -8,11 +8,21 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Alarm
+import top.yukonga.miuix.kmp.icon.extended.Hide
+import top.yukonga.miuix.kmp.icon.extended.HorizontalSplit
+import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.extended.Pause
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Rename
+import top.yukonga.miuix.kmp.icon.extended.Theme
+import top.yukonga.miuix.kmp.icon.extended.Tune
+import top.yukonga.miuix.kmp.icon.extended.Unlock
+import top.yukonga.miuix.kmp.icon.extended.Update
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -234,7 +244,7 @@ internal fun SettingsPage(
                 items = listOf("蓝色", "紫色", "Monet"),
                 selectedIndex = selectedColorScheme,
                 title = "主题色",
-                startAction = { MonochromePreferenceIcon(Icons.Rounded.Palette) },
+                startAction = { MonochromePreferenceIcon(MiuixIcons.Theme) },
                 onSelectedIndexChange = { index ->
                     selectedColorScheme = index
                     prefs.edit().putInt("color_scheme", colorSchemeValues[index]).apply()
@@ -244,7 +254,7 @@ internal fun SettingsPage(
                 items = themeNames,
                 selectedIndex = selectedTheme,
                 title = "深色模式",
-                startAction = { MonochromePreferenceIcon(Icons.Rounded.DarkMode) },
+                startAction = { MonochromePreferenceIcon(MiuixIcons.Theme) },
                 onSelectedIndexChange = { index ->
                     selectedTheme = index
                     prefs.edit().putInt("mode", themeModes[index]).apply()
@@ -254,7 +264,7 @@ internal fun SettingsPage(
                 items = listOf("默认", "悬浮"),
                 selectedIndex = navigationStyle,
                 title = "导航栏样式",
-                startAction = { MonochromePreferenceIcon(Icons.Rounded.ViewCarousel) },
+                startAction = { MonochromePreferenceIcon(MiuixIcons.HorizontalSplit) },
                 onSelectedIndexChange = { index ->
                     navigationStyle = index
                     prefs.edit().putInt("navigation_style", index).apply()
@@ -262,7 +272,7 @@ internal fun SettingsPage(
             )
             SwitchPreference(
                 title = "使用 Inter 字体",
-                startAction = { MonochromePreferenceIcon(Icons.Rounded.TextFields) },
+                startAction = { MonochromePreferenceIcon(MiuixIcons.Rename) },
                 summary = "中文沿用系统字体",
                 checked = useInter,
                 onCheckedChange = { enabled ->
@@ -272,9 +282,9 @@ internal fun SettingsPage(
             )
         }
         Group("运行设置") {
-            Link("工作模式", workMode.label, Icons.Rounded.Tune) { onWorkMode() }
-            Link("冻结方式", (if (freezeMode.available(rootAvailable)) freezeMode else DeviceFreezeMode.USER).title, Icons.Rounded.AcUnit) { onFreezeMode() }
-            Link("通知设置", "包管理服务与 TCP 拦截通知", Icons.Rounded.Notifications) {
+            Link("工作模式", workMode.label, MiuixIcons.Tune) { onWorkMode() }
+            Link("冻结方式", (if (freezeMode.available(rootAvailable)) freezeMode else DeviceFreezeMode.USER).title, MiuixIcons.Pause) { onFreezeMode() }
+            Link("通知设置", "包管理服务与 TCP 拦截通知", MiuixIcons.Alarm) {
                 onNotifications()
             }
         }
@@ -283,7 +293,7 @@ internal fun SettingsPage(
             var ignoreHookRestrictions by rememberIgnoreHookRestrictions(a)
             SwitchPreference(
                 title = "关闭 Hook 版本限制",
-                startAction = { MonochromePreferenceIcon(Icons.Rounded.LockOpen) },
+                startAction = { MonochromePreferenceIcon(MiuixIcons.Unlock) },
                 checked = ignoreHookRestrictions,
                 onCheckedChange = { enabled ->
                     ignoreHookRestrictions = enabled
@@ -311,7 +321,7 @@ internal fun SettingsPage(
                     }
                 },
                 title = "隐藏桌面图标",
-                startAction = { MonochromePreferenceIcon(Icons.Rounded.VisibilityOff) },
+                startAction = { MonochromePreferenceIcon(MiuixIcons.Hide) },
                 summary = if (moduleActive) "隐藏后仍可从 LSPosed 管理器打开" else "需要先激活 LSPosed 才能隐藏桌面图标",
                 enabled = moduleActive,
             )
@@ -322,7 +332,7 @@ internal fun SettingsPage(
             var autoCheck by remember(updatePrefs) { mutableStateOf(OnlineUpdateChecker.isEnabled(updatePrefs)) }
             SwitchPreference(
                 title = "自动检查更新",
-                startAction = { MonochromePreferenceIcon(Icons.Rounded.Update) },
+                startAction = { MonochromePreferenceIcon(MiuixIcons.Update) },
                 checked = autoCheck,
                 onCheckedChange = { enabled ->
                     autoCheck = enabled
@@ -331,10 +341,10 @@ internal fun SettingsPage(
                 },
             )
             ManualUpdatePreference(a)
-            Link("本地更新", "选择 Arashi 安装包", Icons.Rounded.SystemUpdate) {
+            Link("本地更新", "选择 Arashi 安装包", MiuixIcons.Update) {
                 updatePackagePicker.launch(arrayOf("application/vnd.android.package-archive"))
             }
-            Link("关于 Arashi", "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", Icons.Rounded.Info) {
+            Link("关于 Arashi", "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", MiuixIcons.Info) {
                 onAbout()
             }
         }
@@ -351,7 +361,7 @@ private fun ManualUpdatePreference(a: ComponentActivity) {
     ArrowPreference(
         title = "立即检查更新",
         summary = if (checking) "正在检查…" else null,
-        startAction = { MonochromePreferenceIcon(Icons.Rounded.Refresh) },
+        startAction = { MonochromePreferenceIcon(MiuixIcons.Refresh) },
         enabled = !checking,
         onClick = {
             if (!checking) {
