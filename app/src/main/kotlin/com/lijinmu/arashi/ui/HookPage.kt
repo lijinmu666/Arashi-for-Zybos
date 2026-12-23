@@ -122,10 +122,14 @@ private fun hookCategoryAppearance(
     locale: java.util.Locale,
     homePackage: String?,
 ): HookCategoryAppearance {
-    // Only pick a HOME package that is actually supported by the module.
-    val candidates = if (homePackage != null && homePackage in group.packages)
-        listOf(homePackage) + group.packages.filterNot { it == homePackage }
-    else group.packages
+    // Prefer the launcher matching the OS generation when both packages exist.
+    val preferredLauncher = if (group.packages.size > 1) when (android.os.Build.VERSION.SDK_INT) {
+        31, 32 -> "com.android.launcher3" // Android 12 / 12L
+        34 -> "com.zuoyebang.iot.pad.launcher14" // Android 14
+        else -> null
+    } else null
+    val candidates = (listOfNotNull(preferredLauncher, homePackage) + group.packages)
+        .filter { it in group.packages }.distinct()
     val app = candidates.firstNotNullOfOrNull { pkg ->
         runCatching { manager.getApplicationInfo(pkg, 0) }.getOrNull()
     }
@@ -151,8 +155,8 @@ private fun hookCategoryAppearance(
     val subtitlePackage = when {
         group.packages.isEmpty() || group.packages == listOf("android") -> null
         app != null -> app.packageName
-        group.packages.size > 1 -> if (android.os.Build.VERSION.SDK_INT >= 34)
-            "com.zuoyebang.iot.pad.launcher14" else "com.android.launcher3"
+        preferredLauncher != null -> preferredLauncher
+        group.packages.size > 1 -> group.packages.firstOrNull()
         else -> group.packages.firstOrNull()
     }
     return HookCategoryAppearance(displayLabel, icon, subtitlePackage)
