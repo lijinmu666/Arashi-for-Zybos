@@ -4,27 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
 import android.widget.ImageView
 import androidx.compose.ui.unit.dp
+import com.lijinmu.arashi.ui.effect.BgEffectBackground
 import com.lijinmu.arashi.BuildConfig
 import com.lijinmu.arashi.xposed.HookConfig
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -68,7 +58,11 @@ private fun AboutRow(
 @Composable
 internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit) = Page(
     a, "关于 Arashi", back,
-    pageBackground = { AboutWaveBackground(Modifier.matchParentSize()) },
+    pageBackground = { BgEffectBackground(
+        dynamicBackground = true,
+        modifier = Modifier.matchParentSize(),
+        isFullSize = true,
+    ) {} },
 ) {
     var versionTapCount by remember { mutableIntStateOf(0) }
     var lastVersionTapAt by remember { mutableLongStateOf(0L) }
@@ -159,7 +153,7 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
 private fun AboutIdentity(a: ComponentActivity) {
     val icon = remember(a) { a.packageManager.getApplicationIcon(a.applicationInfo) }
     Column(
-        Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 22.dp),
+        Modifier.fillMaxWidth().padding(top = 44.dp, bottom = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -170,59 +164,13 @@ private fun AboutIdentity(a: ComponentActivity) {
                 }
             },
             update = { it.setImageDrawable(icon) },
-            modifier = Modifier.size(80.dp).clip(RoundedCornerShape(22.dp)),
+            modifier = Modifier.size(88.dp).clip(RoundedCornerShape(22.dp)),
         )
         Text(
             "Arashi",
             style = MiuixTheme.textStyles.title1.copy(fontWeight = FontWeight.SemiBold),
             color = MiuixTheme.colorScheme.onSurface,
         )
-    }
-}
-
-/** Original layered waves, softly blended against the current Miuix background. */
-@Composable
-private fun AboutWaveBackground(modifier: Modifier = Modifier) {
-    val background = MiuixTheme.colorScheme.background
-    val dark = background.luminance() < 0.4f
-    val transition = rememberInfiniteTransition(label = "aboutWaves")
-    val phase by transition.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 14000),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "wavePhase",
-    )
-    val strength = if (dark) 0.25f else 0.36f
-    val aqua = lerp(background, Color(0xFF4ECAC8), strength)
-    val blue = lerp(background, Color(0xFF6599F4), strength)
-    val violet = lerp(background, Color(0xFFAC80E8), strength)
-    val rose = lerp(background, Color(0xFFF6A3BF), strength)
-    val peach = lerp(background, Color(0xFFF8C78A), strength)
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        if (w <= 0f || h <= 0f) return@Canvas
-        drawRect(Brush.verticalGradient(listOf(blue, background), endY = h * 0.9f))
-        fun wave(level: Float, amplitude: Float, direction: Float, colors: List<Color>) {
-            val y = h * level
-            val offset = h * amplitude
-            val drift = phase * offset * 0.28f * direction
-            val path = Path().apply {
-                moveTo(0f, 0f)
-                lineTo(0f, y + drift)
-                cubicTo(w * 0.16f, y - offset + drift, w * 0.32f, y - offset - drift, w * 0.51f, y + drift)
-                cubicTo(w * 0.70f, y + offset + drift, w * 0.85f, y + offset - drift, w, y - drift)
-                lineTo(w, 0f)
-                close()
-            }
-            drawPath(path, brush = Brush.horizontalGradient(colors, endX = w))
-        }
-        wave(0.82f, 0.075f, 1f, listOf(aqua, blue, violet))
-        wave(0.55f, 0.11f, -1f, listOf(blue, violet, rose))
-        wave(0.30f, 0.085f, 1f, listOf(violet, rose, peach))
     }
 }
 
