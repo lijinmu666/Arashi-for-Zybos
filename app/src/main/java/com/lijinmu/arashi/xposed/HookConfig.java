@@ -99,6 +99,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
     /** Settings-page override; runtime callers retain normal compatibility checks. */
     public static boolean isEnabled(java.util.Map<String, ?> values, String key,
                                     boolean ignoreRestrictions) {
+        if (KEY_IOS_ICONS.equals(key)) return false;
         if (!ignoreRestrictions && !isVersionSupported(key)) return false;
         SwitchMode mode = switchMode(values, key);
         return mode == SwitchMode.DEFAULT ? defaultEnabled(key, ignoreRestrictions) : mode == SwitchMode.ENABLED;
@@ -111,6 +112,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
 
     private static boolean defaultEnabled(String key, boolean ignoreRestrictions) {
         if (KEY_ALLOW_ZYB_SYSTEM_API.equals(key) || KEY_DISABLE_SN_PACKAGE_FILTER.equals(key)) return false;
+        if (KEY_IOS_ICONS.equals(key)) return false;
         if (!ignoreRestrictions && !isVersionSupported(key)) return false;
         // All items in the Installation and Restrictions categories default to enabled.
         if (KEY_EXTERNAL_INSTALL.equals(key)
