@@ -65,7 +65,7 @@ internal class BgEffectPainter(
         if (resolution[0] == width && resolution[1] == height) return
         resolution[0] = width
         resolution[1] = height
-        runtimeShader.setFloatUniform("uResolution", *resolution)
+        runtimeShader.setFloatUniform("uResolution", resolution)
     }
 
     fun updateAnimTime(time: Float) {
@@ -88,7 +88,7 @@ internal class BgEffectPainter(
             pointsAnimBuffer[i * 2 + 1] = animY
             i++
         }
-        runtimeShader.setFloatUniform("uPointsAnim", *pointsAnimBuffer)
+        runtimeShader.setFloatUniform("uPointsAnim", pointsAnimBuffer)
 
         cachedPointsAnimTime = time
         cachedPointsAnimPreset = preset
@@ -104,7 +104,7 @@ internal class BgEffectPainter(
         for (i in 0 until 16) {
             colorsBuffer[i] = start[i] + (end[i] - start[i]) * fraction
         }
-        runtimeShader.setFloatUniform("uColors", *colorsBuffer)
+        runtimeShader.setFloatUniform("uColors", colorsBuffer)
 
         cachedColorsPreset = preset
         cachedColorStage = stage
@@ -129,7 +129,7 @@ internal class BgEffectPainter(
         }
 
         updateBound(logoHeight, totalHeight, totalWidth)
-        runtimeShader.setFloatUniform("uBound", *bound)
+        runtimeShader.setFloatUniform("uBound", bound)
 
         cachedLogoHeight = logoHeight
         cachedTotalHeight = totalHeight
@@ -149,7 +149,7 @@ internal class BgEffectPainter(
     private fun applyPreset(deviceType: DeviceType, isDark: Boolean) {
         val preset = BgEffectConfig.get(deviceType, isDark, isOs3)
 
-        runtimeShader.setFloatUniform("uPoints", *preset.points)
+        runtimeShader.setFloatUniform("uPoints", preset.points)
         runtimeShader.setFloatUniform("uLightOffset", preset.lightOffset)
         runtimeShader.setFloatUniform("uSaturateOffset", preset.saturateOffset)
     }
