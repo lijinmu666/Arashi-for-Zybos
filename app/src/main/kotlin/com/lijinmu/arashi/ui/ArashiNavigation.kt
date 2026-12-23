@@ -1,5 +1,6 @@
 package com.lijinmu.arashi.ui
 
+import android.content.res.Configuration
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import androidx.activity.ComponentActivity
@@ -10,6 +11,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
@@ -32,6 +35,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -72,6 +76,8 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val floating = !landscape && style == 1
     val pages = ArashiTab.entries
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
@@ -95,7 +101,7 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (style != 1) NavigationBar {
+            if (!landscape && !floating) NavigationBar {
                 labels.forEachIndexed { index, label ->
                     NavigationBarItem(
                         selected = pager.targetPage == index, onClick = { select(index) },
@@ -107,49 +113,115 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
     ) { padding ->
         // Keep the floating bar inside the root Scaffold so its overlay host
         // draws dialogs and dimming above both navigation styles.
-        Box(Modifier.fillMaxSize()) {
-            HorizontalPager(
-                state = pager,
-                key = { pages[it].stateKey },
-                modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
-                    .onGloballyPositioned { pageOrigin = it.positionInRoot() }
-                    .then(if (style == 1 && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                    .drawWithContent {
-                        if (style == 1 && backdrop == null) {
-                            legacyLayer.record { this@drawWithContent.drawContent() }
-                            drawLayer(legacyLayer)
-                        } else drawContent()
-                    },
-                verticalAlignment = Alignment.Top,
-            ) { index ->
-                val page = pages[index]
-                states.SaveableStateProvider(page.stateKey) {
-                    CompositionLocalProvider(LocalNavigationContentPadding provides if (style == 1) 124.dp else 28.dp) {
-                        content(page)
+        Row(
+            Modifier.fillMaxSize().then(
+                if (landscape) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                else Modifier,
+            ),
+        ) {
+            if (landscape) ArashiNavigationRail(
+                selected = pager.targetPage.coerceIn(pages.indices),
+                onSelected = select,
+                labels = labels,
+                icons = icons,
+            )
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                HorizontalPager(
+                    state = pager,
+                    key = { pages[it].stateKey },
+                    modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+                        .onGloballyPositioned { pageOrigin = it.positionInRoot() }
+                        .then(if (floating && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                        .drawWithContent {
+                            if (floating && backdrop == null) {
+                                legacyLayer.record { this@drawWithContent.drawContent() }
+                                drawLayer(legacyLayer)
+                            } else drawContent()
+                        },
+                    verticalAlignment = Alignment.Top,
+                ) { index ->
+                    val page = pages[index]
+                    states.SaveableStateProvider(page.stateKey) {
+                        CompositionLocalProvider(LocalNavigationContentPadding provides if (floating) 124.dp else 28.dp) {
+                            content(page)
+                        }
                     }
                 }
-            }
-            if (style == 1 && backdrop != null) Box(
-                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-            ) {
-                FloatingBottomBar(
-                    items = labels,
-                    selectedIndex = { pager.targetPage.coerceIn(pages.indices) },
-                    onSelected = select,
-                    backdrop = backdrop,
-                    mode = FloatingBottomBarMode.LiquidGlass,
-                    iconContent = { _, index -> Icon(icons[index], contentDescription = null) },
-                    labelContent = { label, _ ->
-                        Text(label, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false)
-                    },
+                if (floating && backdrop != null) Box(
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
+                ) {
+                    FloatingBottomBar(
+                        items = labels,
+                        selectedIndex = { pager.targetPage.coerceIn(pages.indices) },
+                        onSelected = select,
+                        backdrop = backdrop,
+                        mode = FloatingBottomBarMode.LiquidGlass,
+                        iconContent = { _, index -> Icon(icons[index], contentDescription = null) },
+                        labelContent = { label, _ ->
+                            Text(label, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false)
+                        },
+                    )
+                }
+                if (floating && backdrop == null) LegacyGlassNavigationBar(
+                    selected = pager.targetPage.coerceIn(pages.indices), onSelected = select, backdrop = legacyLayer,
+                    labels = labels, icons = icons,
+                    pageOrigin = pageOrigin,
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                 )
             }
-            if (style == 1 && backdrop == null) LegacyGlassNavigationBar(
-                selected = pager.targetPage.coerceIn(pages.indices), onSelected = select, backdrop = legacyLayer,
-                labels = labels, icons = icons,
-                pageOrigin = pageOrigin,
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
-            )
+        }
+    }
+}
+
+@Composable
+private fun ArashiNavigationRail(
+    selected: Int,
+    onSelected: (Int) -> Unit,
+    labels: List<String>,
+    icons: List<androidx.compose.ui.graphics.vector.ImageVector>,
+) {
+    val colors = MiuixTheme.colorScheme
+    BoxWithConstraints(
+        Modifier.width(88.dp).fillMaxHeight()
+            .background(colors.surfaceContainer)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
+    ) {
+        // Center the destinations when possible; allow scrolling in short landscape windows.
+        val availableHeight = maxHeight
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .heightIn(min = availableHeight).padding(vertical = 8.dp)
+                .selectableGroup(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
+        ) {
+            labels.forEachIndexed { index, label ->
+                val active = selected == index
+                val tint by animateColorAsState(
+                    if (active) colors.primary else colors.onSurface,
+                    label = "railTabColor",
+                )
+                val indicator by animateColorAsState(
+                    if (active) colors.primary.copy(alpha = 0.16f) else Color.Transparent,
+                    label = "railTabIndicator",
+                )
+                Column(
+                    Modifier.width(76.dp).heightIn(min = 58.dp).clip(CircleShape)
+                        .selectable(selected = active, onClick = { onSelected(index) }, role = Role.Tab)
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Box(
+                        Modifier.size(width = 56.dp, height = 32.dp)
+                            .clip(CircleShape).background(indicator),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(icons[index], contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+                    }
+                    Text(label, color = tint, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false)
+                }
+            }
         }
     }
 }
