@@ -54,10 +54,10 @@ internal enum class ArashiTab(
     val label: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
 ) {
-    Home(0, "主页", MiuixIcons.Home),
+    Home(0, "主页", ArashiSymbols.HomeScreen),
     Features(5, "功能", MiuixIcons.All),
-    Tools(4, "工具", MiuixIcons.Tune),
-    Settings(3, "设置", MiuixIcons.Settings),
+    Tools(4, "工具", ArashiSymbols.Maintenance),
+    Settings(3, "设置", ArashiSymbols.AppSettings),
 }
 
 /** The backdrop contains only page content, never the bar itself. */
