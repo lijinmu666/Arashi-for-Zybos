@@ -169,6 +169,7 @@ private fun UpdateNotice(info: OnlineUpdateChecker.UpdateInfo, onClick: () -> Un
     Card(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
+        pressFeedbackType = PressFeedbackType.Tilt,
         colors = CardDefaults.defaultColors(
             color = colors.primary.copy(alpha = 0.10f), contentColor = colors.onSurface,
         ),
