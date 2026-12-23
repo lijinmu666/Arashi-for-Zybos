@@ -15,7 +15,6 @@ import com.lijinmu.arashi.xposed.hooks.InstallHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherWallpaperHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherLongPressHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherDrawerHooks;
-import com.lijinmu.arashi.xposed.hooks.LauncherIconHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherSystemMaskHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherShortcutBadgeHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherFolderHooks;
@@ -102,8 +101,6 @@ public final class HookEntry extends XposedModule {
             ConfigManager.init(pkg);
             LauncherWallpaperHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherSystemMaskHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
-            LauncherIconHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo(),
-                    "com.android.launcher3".equals(pkg));
             LauncherShortcutBadgeHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherFolderHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherUninstallHooks.hookLauncher(this, param.getClassLoader());
