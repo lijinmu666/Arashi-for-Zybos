@@ -20,6 +20,16 @@ public final class HookSettingsSync {
             Map<String, ?> saved = remote.getAll();
             SharedPreferences.Editor editor = remote.edit();
             boolean changed = !Boolean.TRUE.equals(saved.get(HookConfig.KEY_REMOTE_READY));
+            java.util.Set<String> scope = new java.util.HashSet<>(service.getScope());
+            boolean bothLaunchers = scope.contains(LauncherTarget.LEGACY)
+                    && scope.contains(LauncherTarget.ANDROID_14);
+            if (!Boolean.valueOf(bothLaunchers).equals(saved.get(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES))) {
+                editor.putBoolean(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES, bothLaunchers);
+                changed = true;
+            }
+            if (local.getBoolean(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES, false) != bothLaunchers) {
+                local.edit().putBoolean(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES, bothLaunchers).apply();
+            }
             Map<String, ?> values = local.getAll();
             for (String key : HookConfig.keys()) {
                 HookConfig.SwitchMode mode = HookConfig.switchMode(values, key);
