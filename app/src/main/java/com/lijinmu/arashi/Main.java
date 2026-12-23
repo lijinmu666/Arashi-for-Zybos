@@ -16,7 +16,9 @@ public final class Main extends BasePage {
         // Verify new launches, not a restored page or a return from the background.
         verifySignatureOnLaunch = state == null;
         new Thread(() -> {
-            boolean supported = "ZYB".equals(readSystemBrand());
+            String brand = readSystemBrand();
+            // Allow MuMu for emulator-based UI testing.
+            boolean supported = "ZYB".equals(brand) || "mumu_win".equals(brand);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (supported) {
