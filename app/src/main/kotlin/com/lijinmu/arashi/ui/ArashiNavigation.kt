@@ -78,6 +78,7 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
     }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val floating = !landscape && style == 1
+    val pageBackground = MiuixTheme.colorScheme.background
     val pages = ArashiTab.entries
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
@@ -113,19 +114,13 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
     ) { padding ->
         // Keep the floating bar inside the root Scaffold so its overlay host
         // draws dialogs and dimming above both navigation styles.
-        Row(
+        Box(
             Modifier.fillMaxSize().then(
                 if (landscape) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
                 else Modifier,
             ),
         ) {
-            if (landscape) ArashiNavigationRail(
-                selected = pager.targetPage.coerceIn(pages.indices),
-                onSelected = select,
-                labels = labels,
-                icons = icons,
-            )
-            Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.fillMaxSize()) {
                 HorizontalPager(
                     state = pager,
                     key = { pages[it].stateKey },
@@ -133,8 +128,11 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
                         .onGloballyPositioned { pageOrigin = it.positionInRoot() }
                         .then(if (floating && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
                         .drawWithContent {
-                            if (floating && backdrop == null) {
-                                legacyLayer.record { this@drawWithContent.drawContent() }
+                            if (landscape || (floating && backdrop == null)) {
+                                legacyLayer.record {
+                                    if (landscape) drawRect(pageBackground)
+                                    this@drawWithContent.drawContent()
+                                }
                                 drawLayer(legacyLayer)
                             } else drawContent()
                         },
@@ -143,7 +141,9 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
                     val page = pages[index]
                     states.SaveableStateProvider(page.stateKey) {
                         CompositionLocalProvider(LocalNavigationContentPadding provides if (floating) 124.dp else 28.dp) {
-                            content(page)
+                            Box(Modifier.fillMaxSize().padding(start = if (landscape) 88.dp else 0.dp)) {
+                                content(page)
+                            }
                         }
                     }
                 }
@@ -169,6 +169,15 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
                 )
             }
+            if (landscape) ArashiNavigationRail(
+                selected = pager.targetPage.coerceIn(pages.indices),
+                onSelected = select,
+                labels = labels,
+                icons = icons,
+                backdrop = legacyLayer,
+                pageOrigin = pageOrigin,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
         }
     }
 }
@@ -179,17 +188,39 @@ private fun ArashiNavigationRail(
     onSelected: (Int) -> Unit,
     labels: List<String>,
     icons: List<androidx.compose.ui.graphics.vector.ImageVector>,
+    backdrop: androidx.compose.ui.graphics.layer.GraphicsLayer,
+    pageOrigin: Offset,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val density = LocalDensity.current
+    val blur = remember(density) {
+        val radius = with(density) { 20.dp.toPx() }
+        RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP).asComposeRenderEffect()
+    }
     BoxWithConstraints(
-        Modifier.width(88.dp).fillMaxHeight()
-            .background(colors.surfaceContainer)
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
+        modifier.width(88.dp).fillMaxHeight().clip(RectangleShape)
+            .onGloballyPositioned { origin = it.positionInRoot() },
     ) {
+        // Blur only the page behind the rail. Keep labels and touch feedback sharp.
+        Canvas(Modifier.matchParentSize().graphicsLayer { renderEffect = blur }) {
+            val offset = origin - pageOrigin
+            drawContext.canvas.save()
+            drawContext.canvas.translate(-offset.x, -offset.y)
+            drawLayer(backdrop)
+            drawContext.canvas.restore()
+        }
+        Box(Modifier.matchParentSize().background(colors.surfaceContainer.copy(alpha = 0.72f)))
         // Center the destinations when possible; allow scrolling in short landscape windows.
-        val availableHeight = maxHeight
+        val densityInsets = LocalDensity.current
+        val availableHeight = (maxHeight - with(densityInsets) {
+            (WindowInsets.safeDrawing.getTop(this) + WindowInsets.safeDrawing.getBottom(this)).toDp()
+        }).coerceAtLeast(0.dp)
         Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            Modifier.fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical))
+                .verticalScroll(rememberScrollState())
                 .heightIn(min = availableHeight).padding(vertical = 8.dp)
                 .selectableGroup(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -207,6 +238,7 @@ private fun ArashiNavigationRail(
                 )
                 Column(
                     Modifier.width(76.dp).heightIn(min = 58.dp).clip(CircleShape)
+                        .background(indicator)
                         .selectable(selected = active, onClick = { onSelected(index) }, role = Role.Tab)
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -214,7 +246,7 @@ private fun ArashiNavigationRail(
                 ) {
                     Box(
                         Modifier.size(width = 56.dp, height = 32.dp)
-                            .clip(CircleShape).background(indicator),
+                            .clip(CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(icons[index], contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
