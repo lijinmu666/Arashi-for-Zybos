@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import androidx.compose.ui.graphics.graphicsLayer
 import android.os.Build
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
@@ -35,7 +36,7 @@ fun BgEffectBackground(
     val shaderSupported = Build.VERSION.SDK_INT >= 33
     if (!shaderSupported) {
         Box(modifier = modifier) {
-            LegacyEffectBackground(Modifier.fillMaxSize())
+            LegacyEffectBackground(Modifier.fillMaxSize().then(bgModifier).graphicsLayer { this.alpha = alpha() })
             content()
         }
         return
@@ -50,7 +51,7 @@ fun BgEffectBackground(
             runCatching { BgEffectPainter(isOs3Effect).also { it.runtimeShader } }.getOrNull()
         }
         if (painter == null) {
-            LegacyEffectBackground(Modifier.fillMaxSize())
+            LegacyEffectBackground(Modifier.fillMaxSize().then(bgModifier).graphicsLayer { this.alpha = alpha() })
             content()
             return@Box
         }
