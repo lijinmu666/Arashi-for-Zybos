@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
@@ -149,11 +150,15 @@ private fun hookCategoryAppearance(
 
 // An adaptive icon uses the same device mask as the installed application icons.
 // The three dots stay inside the central safe area of the foreground layer.
-private fun otherCategoryIcon(dark: Boolean): Drawable {
+private fun otherCategoryIcon(dark: Boolean, layerSize: Int): Drawable {
     val foreground = object : Drawable() {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = if (dark) android.graphics.Color.WHITE else android.graphics.Color.BLACK
         }
+
+        // Without an intrinsic size, AdaptiveIconDrawable can report 0x0 to ImageView.
+        override fun getIntrinsicWidth(): Int = layerSize
+        override fun getIntrinsicHeight(): Int = layerSize
 
         override fun draw(canvas: Canvas) {
             val unit = minOf(bounds.width(), bounds.height()).toFloat()
@@ -185,7 +190,8 @@ private fun otherCategoryIcon(dark: Boolean): Drawable {
 private fun HookCategoryLink(group: HookCategory, appearance: HookCategoryAppearance, onClick: () -> Unit) {
     val dark = MiuixTheme.colorScheme.background.luminance() < 0.4f
     val icon = appearance.icon ?: if (group.packages.isEmpty()) {
-        remember(dark) { otherCategoryIcon(dark) }
+        val layerSize = with(LocalDensity.current) { 108.dp.roundToPx() }.coerceAtLeast(1)
+        remember(dark, layerSize) { otherCategoryIcon(dark, layerSize) }
     } else null
     ArrowPreference(
         title = appearance.label,
