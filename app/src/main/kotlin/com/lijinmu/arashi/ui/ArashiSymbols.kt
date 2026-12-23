@@ -5,7 +5,7 @@ import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.symbol.Device
 import top.yukonga.miuix.kmp.icon.symbol.PadDevice
 import top.yukonga.miuix.kmp.icon.symbol.Processor
-import top.yukonga.miuix.kmp.icon.symbol.Fingerprint
+import top.yukonga.miuix.kmp.icon.symbol.FingerprintFacePassword
 import top.yukonga.miuix.kmp.icon.symbol.Tags
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.Maintenance
@@ -21,7 +21,7 @@ internal object ArashiSymbols {
     val Device by lazy { MiuixIcons.Symbol.Device.toImageVector() }
     val PadDevice by lazy { MiuixIcons.Symbol.PadDevice.toImageVector() }
     val Processor by lazy { MiuixIcons.Symbol.Processor.toImageVector() }
-    val Fingerprint by lazy { MiuixIcons.Symbol.Fingerprint.toImageVector() }
+    val Fingerprint by lazy { MiuixIcons.Symbol.FingerprintFacePassword.toImageVector() }
     val Tags by lazy { MiuixIcons.Symbol.Tags.toImageVector() }
     val HomeScreen by lazy { MiuixIcons.Symbol.HomeScreen.toImageVector() }
     val Maintenance by lazy { MiuixIcons.Symbol.Maintenance.toImageVector() }
