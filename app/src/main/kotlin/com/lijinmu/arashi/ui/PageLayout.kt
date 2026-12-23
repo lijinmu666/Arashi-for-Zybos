@@ -269,3 +269,17 @@ internal fun RecordCard(
         }
     }
 }
+
+/** Shared small trailing chevron used by existing information rows. */
+internal val RowChevron: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "RowChevron", defaultWidth = 10.dp, defaultHeight = 16.dp,
+        viewportWidth = 10f, viewportHeight = 16f,
+    ).apply {
+        addPath(
+            pathData = androidx.compose.ui.graphics.vector.PathParser()
+                .parsePathString("M2 1 L9 8 L2 15 L1 14 L7 8 L1 2 Z").toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
+        )
+    }.build()
+}
