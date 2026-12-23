@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -154,7 +156,9 @@ private fun hookCategoryAppearance(
     } else label ?: group.title
     val icon = app?.let {
         runCatching { it.loadIcon(manager) }.getOrNull()
-    }
+    } ?: if (group.packages.isNotEmpty() && group.packages != listOf("android")) {
+        runCatching { manager.getApplicationIcon("com.android.shell") }.getOrNull()
+    } else null
     val subtitlePackage = when {
         group.packages.isEmpty() || group.packages == listOf("android") -> null
         app != null -> app.packageName
@@ -223,7 +227,9 @@ private fun HookCategoryLink(group: HookCategory, appearance: HookCategoryAppear
                         }
                     },
                     update = { it.setImageDrawable(icon) },
-                    modifier = Modifier.padding(end = 14.dp).size(40.dp),
+                    modifier = Modifier.padding(end = 14.dp).size(40.dp)
+                        .then(if (group.packages == listOf("android")) Modifier
+                            else Modifier.clip(RoundedCornerShape(22))),
                 )
             } else {
                 MonochromePreferenceIcon(group.icon)
@@ -312,6 +318,8 @@ internal fun HookPage(
     onBackgroundWhitelist: () -> Unit = { a.startActivity(Intent(a, BackgroundWhitelistActivity::class.java)) },
     categoryKey: String? = null,
     onCategory: ((String) -> Unit)? = null,
+    searchPage: Boolean = false,
+    onSearch: (() -> Unit)? = null,
 ) {
     LaunchedEffect(a) {
         if (a.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE)
@@ -533,7 +541,7 @@ internal fun HookPage(
     }
 
     val listState = rememberSearchListState((selectedCategory ?: "") + ":" + searchQuery)
-    ListPage(category?.let { appearances.getValue(it).label } ?: "Hook 设置", { if (categoryKey == null && selectedCategory != null) closeCategory() else back() },
+    ListPage(if (searchPage) "搜索 Hook" else category?.let { appearances.getValue(it).label } ?: "Hook 设置", { if (categoryKey == null && selectedCategory != null) closeCategory() else back() },
         snackbarHost = { SnackbarHost(snackbar) },
         overlay = {
             OverlayDialog(
@@ -587,13 +595,19 @@ internal fun HookPage(
             }
         },
         actions = {
-            if (rootAvailable) {
+            if (category == null && !searchPage && onSearch != null) {
+                IconButton(onClick = onSearch) {
+                    Icon(ArashiSymbols.Search, contentDescription = "搜索 Hook",
+                        tint = MiuixTheme.colorScheme.onSurface)
+                }
+            }
+            if (rootAvailable && category == null && !searchPage) {
                 IconButton(
                     onClick = { if (!stoppingScopes) showRestartScopes = true },
                     modifier = Modifier.semantics { contentDescription = "快速重启作用域" },
                 ) {
                     Icon(
-                        imageVector = MiuixIcons.Refresh,
+                        imageVector = ArashiSymbols.Play,
                         contentDescription = "快速重启作用域",
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
@@ -601,17 +615,14 @@ internal fun HookPage(
             }
         },
     ) { padding ->
-        SearchListPane(
-            query, { query = it }, "搜索名称、说明或分类",
-            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
-        ) {
+        val listContent: @Composable () -> Unit = {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(SectionGap),
                 contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
             ) {
-                if (category == null && searchQuery.isEmpty()) {
+                if (!searchPage && category == null && searchQuery.isEmpty()) {
                     item(key = "categories") {
                         Card(Modifier.fillMaxWidth()) {
                             Column {
@@ -626,8 +637,9 @@ internal fun HookPage(
                         }
                     }
                 } else {
-                    if (visibleGroups.isEmpty()) item { EmptyState("没有匹配的 Hook 功能") }
-                    visibleGroups.forEach { (group, entries) ->
+                    if (searchPage && searchQuery.isEmpty()) item { EmptyState("输入名称、说明或分类进行搜索") }
+                    else if (visibleGroups.isEmpty()) item { EmptyState("没有匹配的 Hook 功能") }
+                    (if (searchPage && searchQuery.isEmpty()) emptyList() else visibleGroups).forEach { (group, entries) ->
                         item(key = group.title) {
                             if (category == null) {
                                 Group(appearances.getValue(group).label) {
@@ -644,6 +656,12 @@ internal fun HookPage(
                     }
                 }
             }
+        }
+        val paneModifier = Modifier.padding(padding).consumeWindowInsets(padding)
+        if (searchPage) {
+            SearchListPane(query, { query = it }, "搜索名称、说明或分类", paneModifier, listContent)
+        } else {
+            ReadingPane(paneModifier, content = listContent)
         }
         MiuixPages.MessageDialog(a)
     }
