@@ -3,7 +3,6 @@ package com.lijinmu.arashi.ui
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -22,6 +21,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.lijinmu.arashi.Main
@@ -32,8 +34,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -108,76 +108,85 @@ private fun SetupWizard(a: Main, finish: () -> Unit) {
     }
     BackHandler(enabled = step != Step.Welcome) { back() }
     val colors = MiuixTheme.colorScheme
-    Column(
-        Modifier.fillMaxSize().background(colors.background).safeDrawingPadding()
-            .verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    val state = snapshot
+    val connected = state?.scopeKnown == true
+    val selected = state?.selectedPackages.orEmpty()
+    val framework = "system" in selected
+    val current = step
+    fun advance(next: Step) {
+        if (step != current || requesting) return
+        if (current == Step.Activation) {
+            skippedModule = next == Step.Permission
+            prefs.edit().putBoolean("skip_module", skippedModule).apply()
+        }
+        step = next
+    }
+    fun requestRoot() {
+        if (step != Step.Permission || requesting) return
+        requesting = true
+        scope.launch {
+            try {
+                root = withContext(Dispatchers.IO) {
+                    try {
+                        QuickCommandController.isRootAvailable()
+                    } catch (_: RuntimeException) {
+                        false
+                    }
+                }
+            } finally {
+                requesting = false
+            }
+        }
+    }
+
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
+        contentAlignment = Alignment.Center,
     ) {
-        Card(
-            modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-            insideMargin = PaddingValues(20.dp),
-            colors = CardDefaults.defaultColors(color = colors.tertiaryContainer, contentColor = colors.onSurface),
+        val wide = maxWidth > maxHeight && maxWidth >= 600.dp
+        val compact = maxHeight < 480.dp
+        val steps = Step.entries.filterNot {
+            it == Step.Scopes && skippedModule && current >= Step.Permission
+        }
+        val progress = steps.indexOf(current) + 1
+        Column(
+            Modifier.widthIn(max = if (wide) 960.dp else 520.dp).fillMaxSize()
+                .padding(horizontal = if (wide) 32.dp else 24.dp, vertical = if (compact) 10.dp else 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
+            Row(
+                Modifier.fillMaxWidth().semantics {
+                    contentDescription = "第 ${progress} 步，共 ${steps.size} 步"
+                },
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                steps.forEachIndexed { index, _ ->
+                    val color = if (index < progress) colors.primary else colors.onSurface.copy(alpha = 0.12f)
+                    Spacer(Modifier.weight(1f).height(4.dp).background(color, CircleShape))
+                }
+            }
             AnimatedContent(
-                targetState = step,
+                targetState = current,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 transitionSpec = {
                     val sign = if (targetState.ordinal > initialState.ordinal) 1 else -1
                     (fadeIn(tween(150)) + slideInHorizontally(tween(190)) { sign * it / 9 })
                         .togetherWith(fadeOut(tween(110)) + slideOutHorizontally(tween(160)) { -sign * it / 9 })
-                        .using(SizeTransform(clip = false) { _, _ -> tween(190) })
                 },
                 label = "setupStep",
             ) { page ->
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val icon = when (page) {
-                        Step.Welcome -> Icons.Rounded.Home
-                        Step.Activation -> Icons.Rounded.Extension
-                        Step.Scopes -> Icons.Rounded.FactCheck
-                        Step.Permission -> Icons.Rounded.Shield
-                        Step.Done -> Icons.Rounded.CheckCircle
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(Modifier.size(44.dp).background(colors.primary.copy(alpha = 0.12f), CircleShape),
-                            contentAlignment = Alignment.Center) {
-                            Icon(icon, contentDescription = null, modifier = Modifier.size(26.dp), tint = colors.primary)
-                        }
-                        Text(page.title, style = MiuixTheme.textStyles.title3)
-                    }
-                    val state = snapshot
-                    val connected = state?.scopeKnown == true
-                    val selected = state?.selectedPackages.orEmpty()
-                    val framework = "system" in selected
-                    fun advance(next: Step) {
-                        if (step == page && !requesting) {
-                            if (page == Step.Activation) {
-                                skippedModule = next == Step.Permission
-                                prefs.edit().putBoolean("skip_module", skippedModule).apply()
-                            }
-                            step = next
-                        }
-                    }
-                    @Composable
-                    fun primary(label: String, action: () -> Unit) {
-                        TextButton(label, action, Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.textButtonColorsPrimary())
-                    }
+                val details: @Composable () -> Unit = {
                     when (page) {
                         Step.Welcome -> {
-                            Text("先在 LSPosed 中启用模块，选择要使用 Hook 的应用，再按需授权。你也可以稍后再设置。")
-                            primary("开始设置") { advance(Step.Activation) }
-                            TextButton("跳过向导", { if (step == page) finish() })
+                            Text("先在 LSPosed 中启用模块，选择要使用 Hook 的应用，再按需授权。你也可以稍后再设置。", textAlign = TextAlign.Center)
                         }
                         Step.Activation -> {
-                            Text("打开 LSPosed 管理器，在「模块」中找到 Arashi，打开「启用模块」，然后返回这里。")
+                            Text("打开 LSPosed 管理器，在「模块」中找到 Arashi，打开「启用模块」，然后返回这里。", textAlign = TextAlign.Center)
                             Text(when {
                                 state == null -> "正在连接 LSPosed…"
                                 connected -> "已连接 LSPosed，模块已激活"
                                 else -> "尚未连接。若已启用，请重新打开 Arashi。"
                             }, color = colors.primary)
-                            if (connected) primary("选择作用域") { advance(Step.Scopes) }
-                            else if (state != null) primary("重新检测") { refresh++ }
-                            if (!connected) TextButton("暂不使用 Hook", { advance(Step.Permission) })
                         }
                         Step.Scopes -> {
                             Text("在 LSPosed 的 Arashi 模块页按需勾选。系统级功能需要「系统框架」，桌面功能只需勾选设备当前使用的桌面。")
@@ -196,41 +205,14 @@ private fun SetupWizard(a: Main, finish: () -> Unit) {
                                 })
                                 if (framework && state?.systemActive != true) Text("已勾选系统框架，请在设置完成后重启设备。")
                             } else Text(if (state == null) "正在读取作用域…" else "无法读取作用域，请检查模块是否已启用。")
-                            TextButton("刷新作用域", { refresh++ })
-                            primary(if (selected.any { it != a.packageName }) "继续" else "稍后设置") {
-                                advance(Step.Permission)
-                            }
                         }
                         Step.Permission -> {
-                            Text("部分系统工具需要超级用户权限。点击下方按钮后，请在授权窗口中允许 Arashi 使用 Root。也可以稍后在「工作模式」中配置 Shizuku 或 Sui。")
+                            Text("部分系统工具需要超级用户权限。点击下方按钮后，请在授权窗口中允许 Arashi 使用 Root。也可以稍后在「工作模式」中配置 Shizuku 或 Sui。", textAlign = TextAlign.Center)
                             when {
                                 requesting -> Text("正在等待授权…")
-                                root == true -> {
-                                    Text("已验证 Root 权限", color = colors.primary)
-                                    primary("继续") { advance(Step.Done) }
-                                }
-                                else -> {
-                                    if (root == false) Text("未获得 Root 权限，请检查授权管理器中的设置。")
-                                    primary(if (root == false) "重新请求" else "请求授权") {
-                                        if (step == page && !requesting) {
-                                            requesting = true
-                                            scope.launch {
-                                                try {
-                                                    root = withContext(Dispatchers.IO) {
-                                                        try {
-                                                            QuickCommandController.isRootAvailable()
-                                                        } catch (_: RuntimeException) {
-                                                            false
-                                                        }
-                                                    }
-                                                } finally {
-                                                    requesting = false
-                                                }
-                                            }
-                                        }
-                                    }
-                                    TextButton("暂不授权", { advance(Step.Done) })
-                                }
+                                root == true -> Text("已验证 Root 权限", color = colors.primary)
+                                root == false -> Text("未获得 Root 权限，请检查授权管理器中的设置。")
+                                else -> Unit
                             }
                         }
                         Step.Done -> {
@@ -246,14 +228,118 @@ private fun SetupWizard(a: Main, finish: () -> Unit) {
                                 false -> "未获得 Root 权限"
                                 null -> "未检查 Root 权限"
                             })
-                            primary("进入 Arashi") { if (step == page) finish() }
                         }
                     }
-                    if (page != Step.Welcome && !requesting) {
-                        TextButton("上一步", { if (step == page) back() })
+                }
+                if (wide) {
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+                        WizardPane(Modifier.weight(0.42f)) { WizardHeading(page, compact) }
+                        WizardPane(Modifier.weight(0.58f)) { details() }
+                    }
+                } else {
+                    WizardPane(Modifier.fillMaxWidth()) {
+                        WizardHeading(page, compact)
+                        details()
+                    }
+                }
+            }
+            val primaryLabel = when (current) {
+                Step.Welcome -> "开始设置"
+                Step.Activation -> when {
+                    connected -> "选择作用域"
+                    state == null -> "正在检测…"
+                    else -> "重新检测"
+                }
+                Step.Scopes -> if (selected.any { it != a.packageName }) "继续" else "稍后设置"
+                Step.Permission -> when {
+                    requesting -> "等待授权…"
+                    root == true -> "继续"
+                    root == false -> "重新请求"
+                    else -> "请求授权"
+                }
+                Step.Done -> "进入 Arashi"
+            }
+            val secondary = when (current) {
+                Step.Welcome -> "跳过向导"
+                Step.Activation -> if (!connected) "暂不使用 Hook" else null
+                Step.Scopes -> "刷新作用域"
+                Step.Permission -> if (root != true) "暂不授权" else null
+                Step.Done -> null
+            }
+            Column(
+                Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                TextButton(
+                    primaryLabel,
+                    {
+                        if (step == current && !requesting) {
+                            when (current) {
+                                Step.Welcome -> advance(Step.Activation)
+                                Step.Activation -> if (connected) advance(Step.Scopes) else refresh++
+                                Step.Scopes -> advance(Step.Permission)
+                                Step.Permission -> if (root == true) advance(Step.Done) else requestRoot()
+                                Step.Done -> finish()
+                            }
+                        }
+                    },
+                    Modifier.fillMaxWidth(),
+                    enabled = !requesting && (current != Step.Activation || state != null),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (current != Step.Welcome) {
+                        TextButton("上一步", { if (step == current) back() }, Modifier.weight(1f),
+                            enabled = !requesting)
+                    }
+                    if (secondary != null) {
+                        TextButton(secondary, {
+                            if (step == current && !requesting) {
+                                when (current) {
+                                    Step.Welcome -> finish()
+                                    Step.Activation -> advance(Step.Permission)
+                                    Step.Scopes -> refresh++
+                                    Step.Permission -> advance(Step.Done)
+                                    Step.Done -> Unit
+                                }
+                            }
+                        }, Modifier.weight(1f), enabled = !requesting)
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun WizardPane(modifier: Modifier, body: @Composable ColumnScope.() -> Unit) {
+    Box(modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = body,
+        )
+    }
+}
+
+@Composable
+private fun WizardHeading(page: Step, compact: Boolean) {
+    val colors = MiuixTheme.colorScheme
+    val icon = when (page) {
+        Step.Welcome -> Icons.Rounded.Home
+        Step.Activation -> Icons.Rounded.Extension
+        Step.Scopes -> Icons.Rounded.FactCheck
+        Step.Permission -> Icons.Rounded.Shield
+        Step.Done -> Icons.Rounded.CheckCircle
+    }
+    Box(
+        Modifier.size(if (compact) 64.dp else 84.dp)
+            .background(colors.primary.copy(alpha = 0.12f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(if (compact) 32.dp else 42.dp),
+            tint = colors.primary)
+    }
+    Text(page.title, style = MiuixTheme.textStyles.title1, textAlign = TextAlign.Center)
 }
