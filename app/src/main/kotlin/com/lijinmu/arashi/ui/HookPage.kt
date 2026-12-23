@@ -27,9 +27,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.luminance
@@ -64,7 +61,13 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.GridView
+import top.yukonga.miuix.kmp.icon.extended.Help
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Layers
+import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -232,7 +235,7 @@ private fun HookCategoryLink(group: HookCategory, appearance: HookCategoryAppear
 
 // Each switch appears once, under its primary application. Shared scopes are described below.
 private val hookGroups = listOf(
-    HookCategory("系统框架", Icons.Rounded.Layers, listOf(
+    HookCategory("系统框架", MiuixIcons.Layers, listOf(
         HookItem("允许命令行安装应用", "绕过系统的 Shell 安装限制，允许 ADB 和 pm install 安装应用", HookConfig.KEY_SHELL_INSTALL),
         HookItem("禁用安装器验证", "允许非特权安装器安装和更新其它应用", HookConfig.KEY_DISABLE_INSTALLER_AUTH),
         HookItem("禁用安装黑名单", "允许安装被硬编码 mZybBlacklistApp 中的包名", HookConfig.KEY_CLEAR_BLACKLIST),
@@ -245,17 +248,17 @@ private val hookGroups = listOf(
         HookItem("保留后台进程", "拦截划卡清理和厂商熄屏清理，按后台保留白名单保护应用", HookConfig.KEY_KEEP_BACKGROUND),
         HookItem("解除开机动画等待", "系统准备好显示桌面后立即结束开机动画，取消对原桌面的等待。适用于 Android 14", HookConfig.KEY_BOOT_ANIMATION_NO_WAIT),
     ), packages = listOf("android")),
-    HookCategory("软件包安装程序", Icons.Rounded.Apps, listOf(
+    HookCategory("软件包安装程序", MiuixIcons.GridView, listOf(
         HookItem("允许安装应用", "解除全新安装的厂商限制", HookConfig.KEY_PACKAGE_INSTALL),
         HookItem("允许更新应用", "解除已安装应用的厂商更新来源限制", HookConfig.KEY_PACKAGE_UPDATE),
         HookItem("修复安装错误提示", "恢复解析失败和 APK 无效时的错误文案", HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT),
     ), packages = listOf("com.android.packageinstaller")),
-    HookCategory("设置", Icons.Rounded.Settings, listOf(
+    HookCategory("设置", MiuixIcons.Settings, listOf(
         HookItem("允许打开受限页面", "允许直接打开无障碍、开发者选项、VPN、证书、代理等受限页面", HookConfig.KEY_DEV_OPTIONS),
         HookItem("注入开发者选项入口", "在系统设置左侧添加「开发者选项」入口，需同时开启「允许打开受限页面」", HookConfig.KEY_DEV_OPTIONS_MENU),
         HookItem("原版应用详情页设置", "恢复完整的 AOSP 原版应用信息页及应用通知设置，沿用系统控制器", HookConfig.KEY_AOSP_APP_DETAILS),
     ), packages = listOf("com.android.settings")),
-    HookCategory("系统界面", Icons.Rounded.Dashboard, listOf(
+    HookCategory("系统界面", MiuixIcons.GridView, listOf(
         HookItem("恢复通知长按操作", "允许使用通知卡片的长按菜单", HookConfig.KEY_NOTIFICATION_LONG_PRESS),
         HookItem("恢复通知快捷回复", "修复 SystemUI 通知回复框出现后立即关闭的问题", HookConfig.KEY_NOTIFICATION_REPLY),
         HookItem("解除通知图标数量限制", "取消普通状态栏通知图标的固定数量上限，按可用宽度显示", HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS),
@@ -264,7 +267,7 @@ private val hookGroups = listOf(
         HookItem("始终使用传统电源菜单", "将长按电源键与下拉面板的电源菜单改为系统传统对话框。需要系统框架和系统界面作用域", HookConfig.KEY_LEGACY_POWER_MENU),
         HookItem("阻止重设默认浏览器", "拦截 SystemUI 开机时将 “学习网站” 设为默认浏览器", HookConfig.KEY_BLOCK_DEFAULT_BROWSER),
     ), packages = listOf("com.android.systemui")),
-    HookCategory("桌面", Icons.Rounded.Home, listOf(
+    HookCategory("桌面", MiuixIcons.Home, listOf(
         HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
         HookItem("恢复桌面长按菜单", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
         HookItem("恢复桌面移除小组件", "允许将桌面快捷方式和小组件拖至移除区域删除", HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL),
@@ -273,7 +276,7 @@ private val hookGroups = listOf(
         HookItem("恢复原版最近任务页面", "恢复 Quickstep 平板网格任务卡片、截图操作及原生全部清除，移除厂商标题和底部清理按钮。重启桌面后生效", HookConfig.KEY_RESTORE_OVERVIEW),
         HookItem("恢复最近任务菜单", "恢复最近任务图标菜单，并解除分屏菜单的卡片位置限制", HookConfig.KEY_RECENTS_TASK_MENU),
     ), packages = listOf("com.zuoyebang.iot.pad.launcher14", "com.android.launcher3")),
-    HookCategory("其它", Icons.Rounded.MoreHoriz, listOf(
+    HookCategory("其它", MiuixIcons.More, listOf(
         HookItem("TCP 拦截", "拦截 ZpTcpService 发出的所有 login.fail 广播，以此防止云控锁机", HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL),
         HookItem("登录到网络", "允许连接到认证型 WiFi 并正常跳转到 “登录到网络” 登录验证网页", HookConfig.KEY_CAPTIVE_PORTAL),
         HookItem("阻止禁用下拉面板和导航栏", "拦截返回、主页、最近任务及下拉面板的禁用限制。需要系统框架、系统界面和桌面的作用域", HookConfig.KEY_KEEP_NAVIGATION),
@@ -472,7 +475,7 @@ internal fun HookPage(
                             showHookHelp = true
                         }) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                                imageVector = MiuixIcons.Help,
                                 contentDescription = "查看${entry.title}说明",
                                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 modifier = Modifier.size(18.dp),
