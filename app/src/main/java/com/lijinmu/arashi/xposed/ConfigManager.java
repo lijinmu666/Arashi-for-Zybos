@@ -17,6 +17,31 @@ import java.util.Collections;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class ConfigManager {
+    public static final String KEY_BOTH_LAUNCHER_SCOPES = "both_launcher_scopes";
+    private static volatile boolean providerBothLauncherScopes;
+
+    public static boolean hasBothLauncherScopesAndPackages() {
+        boolean both = providerBothLauncherScopes;
+        try {
+            SharedPreferences remote = remotePreferences;
+            if (remote == null && cache == null) {
+                getCurrentSettings();
+                both = providerBothLauncherScopes;
+            }
+            if (remote != null && remote.getBoolean(HookConfig.KEY_REMOTE_READY, false)) {
+                both = remote.getBoolean(KEY_BOTH_LAUNCHER_SCOPES, false);
+            }
+            if (!both) return false;
+            Context context = getContext();
+            if (context == null) return false;
+            context.getPackageManager().getApplicationInfo(LauncherTarget.LEGACY, 0);
+            context.getPackageManager().getApplicationInfo(LauncherTarget.ANDROID_14, 0);
+            return true;
+        } catch (Exception unavailable) {
+            return false;
+        }
+    }
+
     private static final long CACHE_TTL_MS = 2000;
     private static final long RETRY_DELAY_MS = 5000;
     private static final long JOIN_TIMEOUT_MS = 100;
@@ -206,6 +231,7 @@ if (!isSystemServer && cached == null) {
                 return null;
             }
 
+            providerBothLauncherScopes = bundle.getBoolean(KEY_BOTH_LAUNCHER_SCOPES, false);
             Map<String, Boolean> settings = new HashMap<>();
             for (String key : HookConfig.keys()) {
                 settings.put(key, bundle.getBoolean(key, false));
