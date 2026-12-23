@@ -37,6 +37,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class Step(val title: String) {
@@ -139,171 +140,174 @@ private fun SetupWizard(a: Main, finish: () -> Unit) {
         }
     }
 
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
-        contentAlignment = Alignment.Center,
-    ) {
-        val wide = maxWidth > maxHeight && maxWidth >= 600.dp
-        val compact = maxHeight < 480.dp
-        val steps = Step.entries.filterNot {
-            it == Step.Scopes && skippedModule && current >= Step.Permission
-        }
-        val progress = steps.indexOf(current) + 1
-        Column(
-            Modifier.widthIn(max = if (wide) 960.dp else 520.dp).fillMaxSize()
-                .padding(horizontal = if (wide) 32.dp else 24.dp, vertical = if (compact) 10.dp else 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+    // Full-screen onboarding has no Card/Scaffold to supply the theme content color.
+    CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
+        BoxWithConstraints(
+            Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
+            contentAlignment = Alignment.Center,
         ) {
-            Row(
-                Modifier.fillMaxWidth().semantics {
-                    contentDescription = "第 ${progress} 步，共 ${steps.size} 步"
-                },
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                steps.forEachIndexed { index, _ ->
-                    val color = if (index < progress) colors.primary else colors.onSurface.copy(alpha = 0.12f)
-                    Spacer(Modifier.weight(1f).height(4.dp).background(color, CircleShape))
-                }
+            val wide = maxWidth > maxHeight && maxWidth >= 600.dp
+            val compact = maxHeight < 480.dp
+            val steps = Step.entries.filterNot {
+                it == Step.Scopes && skippedModule && current >= Step.Permission
             }
-            AnimatedContent(
-                targetState = current,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                transitionSpec = {
-                    val sign = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                    (fadeIn(tween(150)) + slideInHorizontally(tween(190)) { sign * it / 9 })
-                        .togetherWith(fadeOut(tween(110)) + slideOutHorizontally(tween(160)) { -sign * it / 9 })
-                },
-                label = "setupStep",
-            ) { page ->
-                val details: @Composable () -> Unit = {
-                    when (page) {
-                        Step.Welcome -> {
-                            Text("先在 LSPosed 中启用模块，选择要使用 Hook 的应用，再按需授权。你也可以稍后再设置。", textAlign = TextAlign.Center)
-                        }
-                        Step.Activation -> {
-                            Text("打开 LSPosed 管理器，在「模块」中找到 Arashi，打开「启用模块」，然后返回这里。", textAlign = TextAlign.Center)
-                            Text(when {
-                                state == null -> "正在连接 LSPosed…"
-                                connected -> "已连接 LSPosed，模块已激活"
-                                else -> "尚未连接。若已启用，请重新打开 Arashi。"
-                            }, color = colors.primary)
-                        }
-                        Step.Scopes -> {
-                            Text("在 LSPosed 的 Arashi 模块页按需勾选。系统级功能需要「系统框架」，桌面功能只需勾选设备当前使用的桌面。")
-                            if (connected) {
-                                val names = listOf(
-                                    "系统框架" to listOf("system"),
-                                    "系统界面" to listOf("com.android.systemui"),
-                                    "桌面" to listOf("com.android.launcher3", "com.zuoyebang.iot.pad.launcher14"),
-                                    "设置" to listOf("com.android.settings"),
-                                    "软件包安装程序" to listOf("com.android.packageinstaller"),
-                                    "ZPTCP 服务" to listOf("com.zuoyebang.iot.zptcpservice"),
-                                    "网络登录" to listOf("com.android.captiveportallogin"),
-                                )
-                                Text(names.joinToString("\n") { (name, packages) ->
-                                    if (packages.any { it in selected }) "✓  $name" else "○  $name"
-                                })
-                                if (framework && state?.systemActive != true) Text("已勾选系统框架，请在设置完成后重启设备。")
-                            } else Text(if (state == null) "正在读取作用域…" else "无法读取作用域，请检查模块是否已启用。")
-                        }
-                        Step.Permission -> {
-                            Text("部分系统工具需要超级用户权限。点击下方按钮后，请在授权窗口中允许 Arashi 使用 Root。也可以稍后在「工作模式」中配置 Shizuku 或 Sui。", textAlign = TextAlign.Center)
-                            when {
-                                requesting -> Text("正在等待授权…")
-                                root == true -> Text("已验证 Root 权限", color = colors.primary)
-                                root == false -> Text("未获得 Root 权限，请检查授权管理器中的设置。")
-                                else -> Unit
-                            }
-                        }
-                        Step.Done -> {
-                            Text(when {
-                                state == null -> "正在核对模块状态…"
-                                !connected -> "LSPosed 尚未连接，可稍后在管理器中启用模块。"
-                                framework && !state.systemActive -> "已连接 LSPosed。请重启设备，让系统框架 Hook 生效。"
-                                !framework -> "已连接 LSPosed。系统框架未勾选，部分功能不可用。"
-                                else -> "已连接 LSPosed，系统框架已生效。"
-                            })
-                            Text(when (root) {
-                                true -> "已获得 Root 权限"
-                                false -> "未获得 Root 权限"
-                                null -> "未检查 Root 权限"
-                            })
-                        }
-                    }
-                }
-                if (wide) {
-                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
-                        WizardPane(Modifier.weight(0.42f)) { WizardHeading(page, compact) }
-                        WizardPane(Modifier.weight(0.58f)) { details() }
-                    }
-                } else {
-                    WizardPane(Modifier.fillMaxWidth()) {
-                        WizardHeading(page, compact)
-                        details()
-                    }
-                }
-            }
-            val primaryLabel = when (current) {
-                Step.Welcome -> "开始设置"
-                Step.Activation -> when {
-                    connected -> "选择作用域"
-                    state == null -> "正在检测…"
-                    else -> "重新检测"
-                }
-                Step.Scopes -> if (selected.any { it != a.packageName }) "继续" else "稍后设置"
-                Step.Permission -> when {
-                    requesting -> "等待授权…"
-                    root == true -> "继续"
-                    root == false -> "重新请求"
-                    else -> "请求授权"
-                }
-                Step.Done -> "进入 Arashi"
-            }
-            val secondary = when (current) {
-                Step.Welcome -> "跳过向导"
-                Step.Activation -> if (!connected) "暂不使用 Hook" else null
-                Step.Scopes -> "刷新作用域"
-                Step.Permission -> if (root != true) "暂不授权" else null
-                Step.Done -> null
-            }
+            val progress = steps.indexOf(current) + 1
             Column(
-                Modifier.widthIn(max = 480.dp).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.widthIn(max = if (wide) 960.dp else 520.dp).fillMaxSize()
+                    .padding(horizontal = if (wide) 32.dp else 24.dp, vertical = if (compact) 10.dp else 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                TextButton(
-                    primaryLabel,
-                    {
-                        if (step == current && !requesting) {
-                            when (current) {
-                                Step.Welcome -> advance(Step.Activation)
-                                Step.Activation -> if (connected) advance(Step.Scopes) else refresh++
-                                Step.Scopes -> advance(Step.Permission)
-                                Step.Permission -> if (root == true) advance(Step.Done) else requestRoot()
-                                Step.Done -> finish()
-                            }
-                        }
+                Row(
+                    Modifier.fillMaxWidth().semantics {
+                        contentDescription = "第 ${progress} 步，共 ${steps.size} 步"
                     },
-                    Modifier.fillMaxWidth(),
-                    enabled = !requesting && (current != Step.Activation || state != null),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (current != Step.Welcome) {
-                        TextButton("上一步", { if (step == current) back() }, Modifier.weight(1f),
-                            enabled = !requesting)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    steps.forEachIndexed { index, _ ->
+                        val color = if (index < progress) colors.primary else colors.onSurface.copy(alpha = 0.12f)
+                        Spacer(Modifier.weight(1f).height(4.dp).background(color, CircleShape))
                     }
-                    if (secondary != null) {
-                        TextButton(secondary, {
-                            if (step == current && !requesting) {
-                                when (current) {
-                                    Step.Welcome -> finish()
-                                    Step.Activation -> advance(Step.Permission)
-                                    Step.Scopes -> refresh++
-                                    Step.Permission -> advance(Step.Done)
-                                    Step.Done -> Unit
+                }
+                AnimatedContent(
+                    targetState = current,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    transitionSpec = {
+                        val sign = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                        (fadeIn(tween(150)) + slideInHorizontally(tween(190)) { sign * it / 9 })
+                            .togetherWith(fadeOut(tween(110)) + slideOutHorizontally(tween(160)) { -sign * it / 9 })
+                    },
+                    label = "setupStep",
+                ) { page ->
+                    val details: @Composable () -> Unit = {
+                        when (page) {
+                            Step.Welcome -> {
+                                Text("先在 LSPosed 中启用模块，选择要使用 Hook 的应用，再按需授权。你也可以稍后再设置。", textAlign = TextAlign.Center)
+                            }
+                            Step.Activation -> {
+                                Text("打开 LSPosed 管理器，在「模块」中找到 Arashi，打开「启用模块」，然后返回这里。", textAlign = TextAlign.Center)
+                                Text(when {
+                                    state == null -> "正在连接 LSPosed…"
+                                    connected -> "已连接 LSPosed，模块已激活"
+                                    else -> "尚未连接。若已启用，请重新打开 Arashi。"
+                                }, color = colors.primary)
+                            }
+                            Step.Scopes -> {
+                                Text("在 LSPosed 的 Arashi 模块页按需勾选。系统级功能需要「系统框架」，桌面功能只需勾选设备当前使用的桌面。")
+                                if (connected) {
+                                    val names = listOf(
+                                        "系统框架" to listOf("system"),
+                                        "系统界面" to listOf("com.android.systemui"),
+                                        "桌面" to listOf("com.android.launcher3", "com.zuoyebang.iot.pad.launcher14"),
+                                        "设置" to listOf("com.android.settings"),
+                                        "软件包安装程序" to listOf("com.android.packageinstaller"),
+                                        "ZPTCP 服务" to listOf("com.zuoyebang.iot.zptcpservice"),
+                                        "网络登录" to listOf("com.android.captiveportallogin"),
+                                    )
+                                    Text(names.joinToString("\n") { (name, packages) ->
+                                        if (packages.any { it in selected }) "✓  $name" else "○  $name"
+                                    })
+                                    if (framework && state?.systemActive != true) Text("已勾选系统框架，请在设置完成后重启设备。")
+                                } else Text(if (state == null) "正在读取作用域…" else "无法读取作用域，请检查模块是否已启用。")
+                            }
+                            Step.Permission -> {
+                                Text("部分系统工具需要超级用户权限。点击下方按钮后，请在授权窗口中允许 Arashi 使用 Root。也可以稍后在「工作模式」中配置 Shizuku 或 Sui。", textAlign = TextAlign.Center)
+                                when {
+                                    requesting -> Text("正在等待授权…")
+                                    root == true -> Text("已验证 Root 权限", color = colors.primary)
+                                    root == false -> Text("未获得 Root 权限，请检查授权管理器中的设置。")
+                                    else -> Unit
                                 }
                             }
-                        }, Modifier.weight(1f), enabled = !requesting)
+                            Step.Done -> {
+                                Text(when {
+                                    state == null -> "正在核对模块状态…"
+                                    !connected -> "LSPosed 尚未连接，可稍后在管理器中启用模块。"
+                                    framework && !state.systemActive -> "已连接 LSPosed。请重启设备，让系统框架 Hook 生效。"
+                                    !framework -> "已连接 LSPosed。系统框架未勾选，部分功能不可用。"
+                                    else -> "已连接 LSPosed，系统框架已生效。"
+                                })
+                                Text(when (root) {
+                                    true -> "已获得 Root 权限"
+                                    false -> "未获得 Root 权限"
+                                    null -> "未检查 Root 权限"
+                                })
+                            }
+                        }
+                    }
+                    if (wide) {
+                        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
+                            WizardPane(Modifier.weight(0.42f)) { WizardHeading(page, compact) }
+                            WizardPane(Modifier.weight(0.58f)) { details() }
+                        }
+                    } else {
+                        WizardPane(Modifier.fillMaxWidth()) {
+                            WizardHeading(page, compact)
+                            details()
+                        }
+                    }
+                }
+                val primaryLabel = when (current) {
+                    Step.Welcome -> "开始设置"
+                    Step.Activation -> when {
+                        connected -> "选择作用域"
+                        state == null -> "正在检测…"
+                        else -> "重新检测"
+                    }
+                    Step.Scopes -> if (selected.any { it != a.packageName }) "继续" else "稍后设置"
+                    Step.Permission -> when {
+                        requesting -> "等待授权…"
+                        root == true -> "继续"
+                        root == false -> "重新请求"
+                        else -> "请求授权"
+                    }
+                    Step.Done -> "进入 Arashi"
+                }
+                val secondary = when (current) {
+                    Step.Welcome -> "跳过向导"
+                    Step.Activation -> if (!connected) "暂不使用 Hook" else null
+                    Step.Scopes -> "刷新作用域"
+                    Step.Permission -> if (root != true) "暂不授权" else null
+                    Step.Done -> null
+                }
+                Column(
+                    Modifier.widthIn(max = 480.dp).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TextButton(
+                        primaryLabel,
+                        {
+                            if (step == current && !requesting) {
+                                when (current) {
+                                    Step.Welcome -> advance(Step.Activation)
+                                    Step.Activation -> if (connected) advance(Step.Scopes) else refresh++
+                                    Step.Scopes -> advance(Step.Permission)
+                                    Step.Permission -> if (root == true) advance(Step.Done) else requestRoot()
+                                    Step.Done -> finish()
+                                }
+                            }
+                        },
+                        Modifier.fillMaxWidth(),
+                        enabled = !requesting && (current != Step.Activation || state != null),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (current != Step.Welcome) {
+                            TextButton("上一步", { if (step == current) back() }, Modifier.weight(1f),
+                                enabled = !requesting)
+                        }
+                        if (secondary != null) {
+                            TextButton(secondary, {
+                                if (step == current && !requesting) {
+                                    when (current) {
+                                        Step.Welcome -> finish()
+                                        Step.Activation -> advance(Step.Permission)
+                                        Step.Scopes -> refresh++
+                                        Step.Permission -> advance(Step.Done)
+                                        Step.Done -> Unit
+                                    }
+                                }
+                            }, Modifier.weight(1f), enabled = !requesting)
+                        }
                     }
                 }
             }
@@ -341,5 +345,6 @@ private fun WizardHeading(page: Step, compact: Boolean) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(if (compact) 32.dp else 42.dp),
             tint = colors.primary)
     }
-    Text(page.title, style = MiuixTheme.textStyles.title1, textAlign = TextAlign.Center)
+    Text(page.title, color = colors.onSurface,
+        style = MiuixTheme.textStyles.title1, textAlign = TextAlign.Center)
 }
