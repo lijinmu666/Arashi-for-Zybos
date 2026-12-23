@@ -150,6 +150,8 @@ Log.w(TAG, "reject untrusted caller uid=" + Binder.getCallingUid());
         SharedPreferences prefs = context.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE);
         
         Bundle result = new Bundle();
+        result.putBoolean(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES,
+                prefs.getBoolean(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES, false));
         for (String key : HookConfig.keys()) {
             result.putBoolean(key, HookConfig.isEnabled(prefs.getAll(), key));
         }
