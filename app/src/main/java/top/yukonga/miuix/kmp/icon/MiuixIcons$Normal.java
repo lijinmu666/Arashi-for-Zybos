@@ -1,0 +1,13 @@
+package top.yukonga.miuix.kmp.icon;
+
+/**
+ * Binary compatibility receiver for the retained Miuix 0.9.4 extended icons.
+ * New Miuix core supplies Symbol but no longer supplies the legacy weight objects.
+ * Keeping the original receiver lets existing icon vectors retain their artwork.
+ */
+public final class MiuixIcons$Normal {
+    public static final MiuixIcons$Normal INSTANCE = new MiuixIcons$Normal();
+    public static final int $stable = 0;
+
+    private MiuixIcons$Normal() {}
+}
