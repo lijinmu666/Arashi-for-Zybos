@@ -134,12 +134,27 @@ public final class HookScopes {
                 || HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT.equals(key);
     }
 
+    private static String[] launcherScopes() {
+        String target = LauncherTarget.forSdk(android.os.Build.VERSION.SDK_INT);
+        return target == null ? new String[] { LauncherTarget.ANDROID_14, LauncherTarget.LEGACY }
+                : new String[] { target };
+    }
+
+    private static boolean hasLauncherScope(Set<String> selected) {
+        for (String pkg : launcherScopes()) if (selected.contains(pkg)) return true;
+        return false;
+    }
+
     private static String[] applicationScopes(String key) {
         if (HookConfig.KEY_RESTORE_OVERVIEW.equals(key) || HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key)) {
-            return new String[] { "com.zuoyebang.iot.pad.launcher14", "com.android.launcher3" };
+            return launcherScopes();
         }
         if (HookConfig.KEY_KEEP_NAVIGATION.equals(key)) {
-            return new String[] { "com.android.systemui", "com.zuoyebang.iot.pad.launcher14", "com.android.launcher3" };
+            String[] launchers = launcherScopes();
+            String[] scopes = new String[launchers.length + 1];
+            scopes[0] = "com.android.systemui";
+            System.arraycopy(launchers, 0, scopes, 1, launchers.length);
+            return scopes;
         }
         if (HookConfig.KEY_LEGACY_POWER_MENU.equals(key)) {
             return new String[] { "com.android.systemui" };
@@ -164,7 +179,7 @@ public final class HookScopes {
                 || HookConfig.KEY_RESTORE_SYSTEM_ICON_MASK.equals(key)
                 || HookConfig.KEY_IOS_ICONS.equals(key)
                 || HookConfig.KEY_HIDE_SHORTCUT_BADGE.equals(key)) {
-            return new String[] { "com.zuoyebang.iot.pad.launcher14", "com.android.launcher3" };
+            return launcherScopes();
         }
         if (HookConfig.KEY_NOTIFICATION_LONG_PRESS.equals(key)
                 || HookConfig.KEY_NOTIFICATION_REPLY.equals(key)
@@ -195,8 +210,7 @@ public final class HookScopes {
             if (usesSystemServer(key) && !selected.contains("system")) return false;
             if (HookConfig.KEY_KEEP_NAVIGATION.equals(key)) {
                 return selected.contains("com.android.systemui")
-                        && (selected.contains("com.zuoyebang.iot.pad.launcher14")
-                        || selected.contains("com.android.launcher3"));
+                        && hasLauncherScope(selected);
             }
             String[] packages = applicationScopes(key);
             if (packages.length == 0) return usesSystemServer(key);
@@ -243,8 +257,7 @@ public final class HookScopes {
             if (usesSystemServer(key) && !selected.contains("system")) missing.add("系统框架");
             if (HookConfig.KEY_KEEP_NAVIGATION.equals(key)) {
                 if (!selected.contains("com.android.systemui")) missing.add("系统界面 com.android.systemui");
-                if (!selected.contains("com.zuoyebang.iot.pad.launcher14")
-                        && !selected.contains("com.android.launcher3")) missing.add("桌面（两个桌面包名任选其一）");
+                if (!hasLauncherScope(selected)) missing.add("桌面 " + String.join(" 或 ", launcherScopes()));
             } else {
                 String[] packages = applicationScopes(key);
                 boolean appSelected = packages.length == 0;
