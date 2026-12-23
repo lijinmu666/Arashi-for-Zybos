@@ -295,6 +295,7 @@ internal fun HookPage(
     back: () -> Unit = a::finish,
     onTcpHistory: () -> Unit = { a.startActivity(Intent(a, TcpHistoryActivity::class.java)) },
     onBackgroundWhitelist: () -> Unit = { a.startActivity(Intent(a, BackgroundWhitelistActivity::class.java)) },
+    categoryState: MutableState<String?>? = null,
 ) {
     LaunchedEffect(a) {
         if (a.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE)
@@ -364,7 +365,13 @@ internal fun HookPage(
     val backgroundListTitle = "后台保留白名单"
     val backgroundListSummary = if (backgroundSelected.isEmpty()) "划卡及厂商熄屏清理时保护所有应用"
         else "划卡及厂商熄屏清理时只保护已选择的 ${backgroundSelected.size} 个应用"
-    var selectedCategory by rememberSaveable { mutableStateOf<String?>(null) }
+    val localCategory = rememberSaveable { mutableStateOf<String?>(null) }
+    val currentCategory = categoryState ?: localCategory
+    var selectedCategory by currentCategory
+    // Clear any search when the navigation layer dismisses a category.
+    LaunchedEffect(selectedCategory) {
+        if (selectedCategory == null) query = ""
+    }
     fun closeCategory() {
         selectedCategory = null
         query = ""
