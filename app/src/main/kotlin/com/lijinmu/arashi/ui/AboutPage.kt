@@ -59,7 +59,8 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
     OverlayDialog(
         show = showUnpublishedHooks,
         title = "未公开使用的 Hook",
-        onDismissRequest = { showUnpublishedHooks = false },
+        // Require an explicit Cancel or Save action; ignore outside taps and back requests.
+        onDismissRequest = {},
     ) {
         Column {
             SwitchPreference(
@@ -91,7 +92,6 @@ internal fun AboutPage(a: androidx.activity.ComponentActivity, back: () -> Unit)
     }
     OverlayDialog(
         show = showAuthor,
-        title = "关于作者",
         onDismissRequest = { showAuthor = false },
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
