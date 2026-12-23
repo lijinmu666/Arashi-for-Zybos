@@ -59,7 +59,8 @@ internal fun HomePage(a: Main) {
     var showUpdate by remember { mutableStateOf(false) }
     val info = update
     LaunchedEffect(info?.versionCode) { showUpdate = false }
-    Page(a, "Arashi", overlay = {
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    Page(a, "Arashi", contentWidth = if (landscape) 1120.dp else 880.dp, overlay = {
         if (info != null) {
             UpdateVersionDialog(a, info, showUpdate) { showUpdate = false }
         }
@@ -78,7 +79,6 @@ internal fun HomePage(a: Main) {
                 value = withContext(Dispatchers.IO) { DeviceOverview.serialNumber(a) }
             }
         }
-        val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
         val entries = listOf(
             DeviceOverviewItem(Icons.Rounded.Badge, "型号名称", modelName.ifBlank { "未知" }),
             DeviceOverviewItem(Icons.Rounded.TabletAndroid, "设备型号", Build.MODEL),
@@ -184,10 +184,11 @@ private fun DeviceGrid(entries: List<DeviceOverviewItem>) {
         val x = size.width / 2f
         val inset = 12.dp.toPx()
         drawLine(divider, Offset(x, inset), Offset(x, size.height - inset), strokeWidth = 1.dp.toPx())
-    }) {
+    }.padding(vertical = 6.dp)) {
         // Keep each pair aligned even when a long kernel version or serial wraps.
         repeat(rows) { index ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 DeviceRow(entries[index], Modifier.weight(1f), compact = true)
                 val right = entries.getOrNull(index + rows)
                 if (right != null) DeviceRow(right, Modifier.weight(1f), compact = true)
@@ -220,7 +221,7 @@ private fun DeviceRow(info: DeviceOverviewItem, modifier: Modifier = Modifier, c
         else -> Modifier
     }
     Row(modifier.fillMaxWidth().then(interaction).semantics(mergeDescendants = true) {}
-        .padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 8.dp else 14.dp),
+        .padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 12.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         MonochromePreferenceIcon(icon)
         Text(label, style = MiuixTheme.textStyles.body1)
