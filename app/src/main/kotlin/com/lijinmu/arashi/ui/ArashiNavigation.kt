@@ -15,14 +15,14 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Cottage
-import androidx.compose.material.icons.rounded.Extension
-import androidx.compose.material.icons.rounded.Handyman
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.All
+import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.icon.extended.Tune
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -54,10 +54,10 @@ internal enum class ArashiTab(
     val label: String,
     val icon: androidx.compose.ui.graphics.vector.ImageVector,
 ) {
-    Home(0, "主页", Icons.Rounded.Cottage),
-    Features(5, "功能", Icons.Rounded.Extension),
-    Tools(4, "工具", Icons.Rounded.Handyman),
-    Settings(3, "设置", Icons.Rounded.Settings),
+    Home(0, "主页", MiuixIcons.Home),
+    Features(5, "功能", MiuixIcons.All),
+    Tools(4, "工具", MiuixIcons.Tune),
+    Settings(3, "设置", MiuixIcons.Settings),
 }
 
 /** The backdrop contains only page content, never the bar itself. */
