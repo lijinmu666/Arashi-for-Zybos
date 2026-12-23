@@ -3,10 +3,10 @@ package com.lijinmu.arashi.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Recent
 import androidx.compose.ui.unit.dp
 import com.lijinmu.arashi.uninstall.UninstallConfig
 import com.lijinmu.arashi.uninstall.UninstallHistoryStore
@@ -150,7 +150,7 @@ internal fun UninstallHistoryPage(a: ComponentActivity, back: () -> Unit = a::fi
                     }
                 }
                 if (records.isEmpty() && !loading && loadError == null) {
-                    item { EmptyState("暂无管控记录", Icons.Rounded.History) }
+                    item { EmptyState("暂无管控记录", MiuixIcons.Recent) }
                 }
                 if (loading) {
                     item { LoadingCard("加载记录") }
