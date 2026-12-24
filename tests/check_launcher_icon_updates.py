@@ -19,9 +19,22 @@ sources = {f'android/graphics/{name}.java': f'package android.graphics; public c
 sources['android/graphics/Canvas.java'] = '''package android.graphics;
 public class Canvas { public int depth,clips,artwork; public float tx,ty;
  public int save(){return ++depth;} public int saveLayer(RectF r,Paint p){return ++depth;}
+ public void scale(float x,float y,float px,float py){}
  public void translate(float x,float y){tx+=x;ty+=y;} public void clipPath(Path p){clips++;}
  public void restoreToCount(int n){depth=n-1;} public void drawPath(Path p,Paint a){} }
 '''
+sources['android/graphics/Rect.java'] = sources['android/graphics/Rect.java'].replace(
+    'public int width()', 'public float exactCenterX(){return (left+right)/2f;} '
+    'public float exactCenterY(){return (top+bottom)/2f;} public int width()')
+sources['android/graphics/RectF.java'] = """package android.graphics;
+public class RectF {
+ public float left,top,right,bottom;
+ public RectF(Rect r){this(r.left,r.top,r.right,r.bottom);}
+ public RectF(float l,float t,float r,float b){left=l;top=t;right=r;bottom=b;}
+ public float width(){return right-left;} public float height(){return bottom-top;}
+ public boolean isEmpty(){return width()<=0||height()<=0;}
+ public void inset(float x,float y){left+=x;right-=x;top+=y;bottom-=y;}
+}"""
 sources['android/graphics/Paint.java'] = sources['android/graphics/Paint.java'].replace('public void setAlpha', 'public void setColor(int c){} public void setAlpha')
 sources.update({
 'android/graphics/drawable/Drawable.java': values['DRAWABLE'].replace('public void setCallback(Callback c){}', 'Callback cb;public void setCallback(Callback c){cb=c;}public Callback getCallback(){return cb;}'),
@@ -49,8 +62,10 @@ public ComponentName getComponentName(){return c;}public Drawable getIcon(int de
 return new Drawable(){public void draw(Canvas canvas){canvas.artwork=version;}};}}''',
 'android/content/res/Configuration.java': '''package android.content.res; public class Configuration {
 public int uiMode; public static final int UI_MODE_NIGHT_MASK=48,UI_MODE_NIGHT_YES=32;}''',
+'android/util/DisplayMetrics.java': 'package android.util; public class DisplayMetrics {public float density=1f;}',
 'android/content/res/Resources.java': '''package android.content.res; public class Resources {
-public Configuration getConfiguration(){return new Configuration();}}''',
+public Configuration getConfiguration(){return new Configuration();}
+public android.util.DisplayMetrics getDisplayMetrics(){return new android.util.DisplayMetrics();}}''',
 'android/content/res/ColorStateList.java': 'package android.content.res; public class ColorStateList {public int getDefaultColor(){return 0;}}',
 'android/view/ViewParent.java': 'package android.view; public interface ViewParent {ViewParent getParent();}',
 'android/view/View.java': '''package android.view; public class View implements ViewParent,android.graphics.drawable.Drawable.Callback {
@@ -67,15 +82,18 @@ public void setImageResource(int r){}public void onDraw(Canvas c){if(d!=null)d.d
 'android/util/Log.java': '''package android.util; public class Log {
 public static int w(String t,String s,Throwable e){return 0;} public static int i(String t,String s){return 0;}}''',
 'com/lijinmu/arashi/xposed/ConfigManager.java': '''package com.lijinmu.arashi.xposed;
-public class ConfigManager {public static boolean enabled=true;public static boolean isEnabledCached(String k){return enabled;}}''',
+public class ConfigManager {public static boolean enabled=true;public static boolean isEnabledCached(String k){return enabled;}
+public static boolean isEnabled(String k){return false;}}''',
 'com/lijinmu/arashi/xposed/HookConfig.java': '''package com.lijinmu.arashi.xposed;
-public class HookConfig {public static final String KEY_IOS_SYSTEM_ICON_MASK="mask";}''',
+public class HookConfig {public static final String KEY_IOS_SYSTEM_ICON_MASK="mask",
+KEY_LAUNCHER_ICON_SIZE="icon_size",KEY_LAUNCHER_ICON_SIZE_SMALL="icon_size_small";}''',
 'io/github/libxposed/api/XposedModule.java': '''package io.github.libxposed.api;
 import java.lang.reflect.*;import java.util.*;
 public class XposedModule {
  public interface Chain {Object proceed() throws Throwable;Object getThisObject();Object getArg(int i);}
  public interface Interceptor {Object intercept(Chain c) throws Throwable;}
  public final Map<Method,Interceptor> hooks=new HashMap<>();
+ public boolean deoptimize(Executable method){return true;}
  public Registration hook(Method m){return new Registration(m);}
  public class Registration {Method m;Registration(Method v){m=v;}public void intercept(Interceptor c){hooks.put(m,c);}}
  public Object invoke(Object target,String name,Class<?>[] types,Object...args) throws Throwable {
@@ -168,7 +186,7 @@ with tempfile.TemporaryDirectory(prefix='arashi-launcher-icons-') as directory:
     java = ROOT / 'app/src/main/java/com/lijinmu/arashi/xposed'
     real = [java / 'Reflect.java', *[java / 'hooks' / (n + '.java') for n in
             ('LauncherMaskLocator','LauncherDexFeatures','LauncherItemInfo',
-             'LauncherIconHooks','LauncherIconDetailsHooks','LauncherFolderHooks','IosIconDrawable')]]
+             'LauncherIconHooks','LauncherIconDetailsHooks','LauncherFolderHooks','LauncherIconSizeHooks','IosIconDrawable')]]
     compiler = [shutil.which('javac')] if shutil.which('javac') else ['java','com.sun.tools.javac.Main']
     subprocess.run(compiler + ['-d',directory,*map(str,base.rglob('*.java')),*map(str,real)],check=True)
     subprocess.run(['java','-cp',directory,'Check'],check=True)
