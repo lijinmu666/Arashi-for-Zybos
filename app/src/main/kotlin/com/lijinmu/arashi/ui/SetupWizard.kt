@@ -10,6 +10,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Brush
+import top.yukonga.miuix.kmp.basic.Card
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -151,10 +154,12 @@ internal fun SetupWizard(a: Main, replay: Boolean = false, finish: () -> Unit) {
     // Full-screen onboarding has no Card/Scaffold to supply the theme content color.
     CompositionLocalProvider(LocalContentColor provides colors.onSurface) {
         BoxWithConstraints(
-            Modifier.fillMaxSize().background(colors.background).safeDrawingPadding(),
+            Modifier.fillMaxSize().background(colors.background)
+                .background(Brush.verticalGradient(listOf(colors.primary.copy(alpha = 0.09f),
+                    colors.primary.copy(alpha = 0f)))).safeDrawingPadding(),
             contentAlignment = Alignment.Center,
         ) {
-            val wide = maxWidth > maxHeight && maxWidth >= 600.dp
+            val wide = maxWidth > maxHeight && maxWidth >= 680.dp
             val compact = maxHeight < 480.dp
             val steps = Step.entries.filterNot {
                 it == Step.Scopes && skippedModule && current >= Step.Permission
@@ -165,6 +170,13 @@ internal fun SetupWizard(a: Main, replay: Boolean = false, finish: () -> Unit) {
                     .padding(horizontal = if (wide) 32.dp else 24.dp, vertical = if (compact) 10.dp else 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Arashi", style = MiuixTheme.textStyles.body1, color = colors.primary)
+                    Text("设置向导  ·  $progress / ${steps.size}",
+                        style = MiuixTheme.textStyles.footnote1, color = colors.onSurfaceVariantSummary)
+                }
                 Row(
                     Modifier.fillMaxWidth().semantics {
                         contentDescription = "第 ${progress} 步，共 ${steps.size} 步"
@@ -189,10 +201,17 @@ internal fun SetupWizard(a: Main, replay: Boolean = false, finish: () -> Unit) {
                     val details: @Composable () -> Unit = {
                         when (page) {
                             Step.Welcome -> {
-                                Text("先在 LSPosed 中启用模块，选择要使用 Hook 的应用，再按需授权。你也可以稍后再设置。", textAlign = TextAlign.Center)
+                                Text("选择你想在学习机上使用的功能。", style = MiuixTheme.textStyles.body1)
+                                WizardLine("01", "在 LSPosed 中启用 Arashi")
+                                WizardLine("02", "选择模块生效的应用")
+                                WizardLine("03", "按需授予 Root 权限")
+                                Text("你可以随时在设置中重新打开向导。",
+                                    color = colors.onSurfaceVariantSummary, style = MiuixTheme.textStyles.footnote1)
                             }
                             Step.Activation -> {
-                                Text("打开 LSPosed 管理器，在「模块」中找到 Arashi，打开「启用模块」，然后返回这里。", textAlign = TextAlign.Center)
+                                Text("打开 LSPosed 管理器，进入「模块」。")
+                                WizardLine("01", "找到 Arashi，打开「启用模块」。")
+                                WizardLine("02", "返回这里查看连接状态。")
                                 Text(when {
                                     state == null -> "正在连接 LSPosed…"
                                     connected -> "已连接 LSPosed，模块已激活"
@@ -211,14 +230,22 @@ internal fun SetupWizard(a: Main, replay: Boolean = false, finish: () -> Unit) {
                                         "ZPTCP 服务" to listOf("com.zuoyebang.iot.zptcpservice"),
                                         "网络登录" to listOf("com.android.captiveportallogin"),
                                     )
-                                    Text(names.joinToString("\n") { (name, packages) ->
-                                        if (packages.any { it in selected }) "✓  $name" else "○  $name"
-                                    })
+                                    names.forEach { (name, packages) ->
+                                        val active = packages.any { it in selected }
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(name, modifier = Modifier.weight(1f))
+                                            Text(if (active) "已勾选" else "未勾选",
+                                                style = MiuixTheme.textStyles.footnote1,
+                                                color = if (active) colors.primary else colors.onSurfaceVariantSummary)
+                                        }
+                                    }
                                     if (framework && state?.systemActive != true) Text("已勾选系统框架，请在设置完成后重启设备。")
                                 } else Text(if (state == null) "正在读取作用域…" else "无法读取作用域，请检查模块是否已启用。")
                             }
                             Step.Permission -> {
-                                Text("部分系统工具需要超级用户权限。点击下方按钮后，请在授权窗口中允许 Arashi 使用 Root。也可以稍后在「工作模式」中配置 Shizuku 或 Sui。", textAlign = TextAlign.Center)
+                                Text("部分系统工具需要 Root 权限。点击下方授权按钮后，在弹窗中允许 Arashi 使用 Root。")
+                                Text("如果使用 Shizuku 或 Sui，可先跳过，稍后在「工作模式」中配置。",
+                                    style = MiuixTheme.textStyles.footnote1, color = colors.onSurfaceVariantSummary)
                                 when {
                                     requesting -> Text("正在等待授权…")
                                     root == true -> Text("已验证 Root 权限", color = colors.primary)
@@ -245,12 +272,12 @@ internal fun SetupWizard(a: Main, replay: Boolean = false, finish: () -> Unit) {
                     if (wide) {
                         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(36.dp)) {
                             WizardPane(Modifier.weight(0.42f)) { WizardHeading(page, compact) }
-                            WizardPane(Modifier.weight(0.58f)) { details() }
+                            WizardPane(Modifier.weight(0.58f)) { WizardCard(details) }
                         }
                     } else {
                         WizardPane(Modifier.fillMaxWidth()) {
                             WizardHeading(page, compact)
-                            details()
+                            WizardCard(details)
                         }
                     }
                 }
@@ -324,6 +351,26 @@ internal fun SetupWizard(a: Main, replay: Boolean = false, finish: () -> Unit) {
 }
 
 @Composable
+private fun WizardCard(details: @Composable () -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            details()
+        }
+    }
+}
+
+@Composable
+private fun WizardLine(number: String, label: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(number, color = MiuixTheme.colorScheme.primary,
+            style = MiuixTheme.textStyles.footnote1)
+        Text(label, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
 private fun WizardPane(modifier: Modifier, body: @Composable ColumnScope.() -> Unit) {
     Box(modifier.fillMaxHeight(), contentAlignment = Alignment.Center) {
         Column(
@@ -346,12 +393,17 @@ private fun WizardHeading(page: Step, compact: Boolean) {
         Step.Done -> MiuixIcons.Ok
     }
     Box(
-        Modifier.size(if (compact) 64.dp else 84.dp)
-            .background(colors.primary.copy(alpha = 0.12f), CircleShape),
+        Modifier.size(if (compact) 80.dp else 132.dp)
+            .background(Brush.radialGradient(listOf(colors.primary.copy(alpha = 0.22f),
+                colors.primary.copy(alpha = 0f))), CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(if (compact) 32.dp else 42.dp),
-            tint = colors.primary)
+        Box(Modifier.size(if (compact) 56.dp else 86.dp)
+            .background(colors.primary.copy(alpha = 0.16f), RoundedCornerShape(32)),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(if (compact) 30.dp else 46.dp),
+                tint = colors.primary)
+        }
     }
     Text(page.title, color = colors.onSurface,
         style = MiuixTheme.textStyles.title1, textAlign = TextAlign.Center)
