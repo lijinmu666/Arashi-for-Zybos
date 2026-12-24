@@ -243,7 +243,7 @@ private fun HookCategoryLink(group: HookCategory, appearance: HookCategoryAppear
 // Each switch appears once, under its primary application. Shared scopes are described below.
 private val hookGroups = listOf(
     HookCategory("系统框架", MiuixIcons.Layers, listOf(
-        HookItem("允许命令行安装应用", "绕过系统的 Shell 安装限制，允许 ADB 和 pm install 安装应用", HookConfig.KEY_SHELL_INSTALL),
+        HookItem("允许命令行安装应用", "绕过系统的 Shell 指令安装限制，允许 ADB 和 pm install 安装应用", HookConfig.KEY_SHELL_INSTALL),
         HookItem("禁用安装器验证", "允许非特权安装器安装和更新其它应用", HookConfig.KEY_DISABLE_INSTALLER_AUTH),
         HookItem("禁用安装黑名单", "允许安装被硬编码 mZybBlacklistApp 中的包名", HookConfig.KEY_CLEAR_BLACKLIST),
         HookItem("允许使用无线调试", "阻止系统强制禁用无线调试", HookConfig.KEY_ALLOW_WIRELESS_DEBUGGING),
@@ -262,7 +262,7 @@ private val hookGroups = listOf(
     ), packages = listOf("com.android.packageinstaller")),
     HookCategory("设置", MiuixIcons.Settings, listOf(
         HookItem("允许打开受限页面", "允许直接打开无障碍、开发者选项、VPN、证书、代理等受限页面", HookConfig.KEY_DEV_OPTIONS),
-        HookItem("注入开发者选项入口", "在系统设置左侧添加「开发者选项」入口，需同时开启「允许打开受限页面」", HookConfig.KEY_DEV_OPTIONS_MENU),
+        HookItem("注入开发者选项入口", "在系统设置左侧添加「开发者选项」入口", HookConfig.KEY_DEV_OPTIONS_MENU),
         HookItem("原版应用详情页设置", "恢复完整的 AOSP 原版应用信息页及应用通知设置，沿用系统控制器", HookConfig.KEY_AOSP_APP_DETAILS),
     ), packages = listOf("com.android.settings")),
     HookCategory("系统界面", MiuixIcons.GridView, listOf(
