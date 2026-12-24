@@ -1,12 +1,19 @@
 package com.lijinmu.arashi.ui
 
+import android.content.res.Configuration
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -16,6 +23,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -33,7 +41,11 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
@@ -72,6 +84,9 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
         prefs.registerOnSharedPreferenceChangeListener(listener)
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
+    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var railExpanded by rememberSaveable { mutableStateOf(false) }
+    val floating = !landscape && style == 1
     val pages = ArashiTab.entries
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
@@ -95,7 +110,7 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (style != 1) NavigationBar {
+            if (!landscape && !floating) NavigationBar {
                 labels.forEachIndexed { index, label ->
                     NavigationBarItem(
                         selected = pager.targetPage == index, onClick = { select(index) },
@@ -108,28 +123,41 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
         // Keep the floating bar inside the root Scaffold so its overlay host
         // draws dialogs and dimming above both navigation styles.
         Box(Modifier.fillMaxSize()) {
-            HorizontalPager(
-                state = pager,
-                key = { pages[it].stateKey },
-                modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
-                    .onGloballyPositioned { pageOrigin = it.positionInRoot() }
-                    .then(if (style == 1 && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                    .drawWithContent {
-                        if (style == 1 && backdrop == null) {
-                            legacyLayer.record { this@drawWithContent.drawContent() }
-                            drawLayer(legacyLayer)
-                        } else drawContent()
-                    },
-                verticalAlignment = Alignment.Top,
-            ) { index ->
-                val page = pages[index]
-                states.SaveableStateProvider(page.stateKey) {
-                    CompositionLocalProvider(LocalNavigationContentPadding provides if (style == 1) 124.dp else 28.dp) {
-                        content(page)
+            Row(Modifier.fillMaxSize()) {
+                if (landscape) {
+                    LandscapeNavigationRail(
+                        expanded = railExpanded,
+                        onToggle = { railExpanded = !railExpanded },
+                        tabs = pages,
+                        selected = pager.targetPage,
+                        onSelected = select,
+                    )
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    HorizontalPager(
+                        state = pager,
+                        key = { pages[it].stateKey },
+                        modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
+                            .onGloballyPositioned { pageOrigin = it.positionInRoot() }
+                            .then(if (floating && backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
+                            .drawWithContent {
+                                if (floating && backdrop == null) {
+                                    legacyLayer.record { this@drawWithContent.drawContent() }
+                                    drawLayer(legacyLayer)
+                                } else drawContent()
+                            },
+                        verticalAlignment = Alignment.Top,
+                    ) { index ->
+                        val page = pages[index]
+                        states.SaveableStateProvider(page.stateKey) {
+                            CompositionLocalProvider(LocalNavigationContentPadding provides if (floating) 124.dp else 28.dp) {
+                                content(page)
+                            }
+                        }
                     }
                 }
             }
-            if (style == 1 && backdrop != null) Box(
+            if (floating && backdrop != null) Box(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 12.dp).padding(bottom = 12.dp),
             ) {
                 FloatingBottomBar(
@@ -144,7 +172,7 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
                     },
                 )
             }
-            if (style == 1 && backdrop == null) LegacyGlassNavigationBar(
+            if (floating && backdrop == null) LegacyGlassNavigationBar(
                 selected = pager.targetPage.coerceIn(pages.indices), onSelected = select, backdrop = legacyLayer,
                 labels = labels, icons = icons,
                 pageOrigin = pageOrigin,
@@ -212,6 +240,111 @@ private fun LegacyGlassNavigationBar(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun LandscapeNavigationRail(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    tabs: List<ArashiTab>,
+    selected: Int,
+    onSelected: (Int) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val width by animateDpAsState(
+        targetValue = if (expanded) 192.dp else 80.dp,
+        animationSpec = tween(220),
+        label = "Navigation rail width",
+    )
+    Column(
+        Modifier.fillMaxHeight()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+            .width(width)
+            .clip(RectangleShape)
+            .padding(top = 12.dp),
+    ) {
+        Box(Modifier.width(80.dp).height(48.dp), contentAlignment = Alignment.Center) {
+            IconButton(onClick = onToggle) {
+                RailToggleIcon(expanded, colors.onSurface)
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().selectableGroup()
+                .verticalScroll(rememberScrollState())
+                .padding(top = 24.dp, bottom = 8.dp, start = 12.dp, end = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                LandscapeRailItem(tab, expanded, selected == index) { onSelected(index) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LandscapeRailItem(tab: ArashiTab, expanded: Boolean, selected: Boolean, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val indicator by animateColorAsState(
+        when {
+            pressed -> colors.primary.copy(alpha = 0.22f)
+            selected -> colors.primary.copy(alpha = 0.14f)
+            else -> Color.Transparent
+        },
+        label = "Navigation selection",
+    )
+    val tint = if (selected) colors.primary else colors.onSurface
+    val click = Modifier.selectable(
+        selected = selected, interactionSource = interaction, indication = null,
+        role = Role.Tab, onClick = onClick,
+    )
+    if (expanded) {
+        Row(
+            Modifier.width(120.dp).height(48.dp).clip(CircleShape)
+                .background(indicator).then(click).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+            Text(tab.label, color = tint, fontSize = 14.sp, maxLines = 1, softWrap = false)
+        }
+    } else {
+        Column(
+            Modifier.fillMaxWidth().height(60.dp).clip(CircleShape).then(click),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box(Modifier.size(52.dp, 30.dp).background(indicator, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
+            }
+            Spacer(Modifier.height(3.dp))
+            Text(tab.label, color = tint, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+@Composable
+private fun RailToggleIcon(expanded: Boolean, tint: Color) {
+    Canvas(
+        Modifier.size(24.dp).semantics {
+            contentDescription = if (expanded) "收起侧边栏" else "展开侧边栏"
+        },
+    ) {
+        val stroke = 2.dp.toPx()
+        for (y in listOf(0.28f, 0.5f, 0.72f)) {
+            drawLine(tint, Offset(size.width * 0.12f, size.height * y),
+                Offset(size.width * (if (expanded) 0.55f else 0.88f), size.height * y), stroke)
+        }
+        if (expanded) {
+            val arrow = Path().apply {
+                moveTo(size.width * 0.87f, size.height * 0.28f)
+                lineTo(size.width * 0.65f, size.height * 0.5f)
+                lineTo(size.width * 0.87f, size.height * 0.72f)
+            }
+            drawPath(arrow, tint, style = Stroke(stroke))
         }
     }
 }
