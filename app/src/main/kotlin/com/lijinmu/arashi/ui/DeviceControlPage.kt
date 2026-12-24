@@ -162,7 +162,7 @@ internal fun DeviceControlPage(a: ComponentActivity, back: () -> Unit, onFreezeA
         IntroCard(DEVICE_CONTROL_DESCRIPTION)
         Group("应用") {
             QuickCommandItem("冻结 / 解冻", "冻结或解冻作业帮的系统组件", onFreezeApps)
-            QuickCommandItem("桌面 ErrorActivity", "使用 disable 禁用桌面的错误页面，需要 Root 权限") {
+            QuickCommandItem("桌面 ErrorActivity", "使用 root 禁用桌面的设备异常组件") {
                 selected = QuickAction("桌面 ErrorActivity", listOf(
                     QuickOption("禁用", primary = true) { done ->
                         commands.run("禁用桌面 ErrorActivity",
