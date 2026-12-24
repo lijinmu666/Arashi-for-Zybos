@@ -12,16 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.graphicsLayer
-import top.yukonga.miuix.kmp.blur.blur
-import top.yukonga.miuix.kmp.blur.drawBackdrop
-import top.yukonga.miuix.kmp.blur.layerBackdrop
-import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -166,31 +157,12 @@ internal fun SearchListPane(
         Column(Modifier.fillMaxSize().padding(horizontal = PageGutter)) {
             AppSearchBar(query, onQueryChange, label)
             Spacer(Modifier.height(8.dp))
-            val backdrop = if (android.os.Build.VERSION.SDK_INT >= 33) rememberLayerBackdrop() else null
             val background = MiuixTheme.colorScheme.background
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
-                Box(Modifier.fillMaxSize().then(
-                    if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier,
-                )) { content() }
-                val fade = Brush.verticalGradient(listOf(background, background.copy(alpha = 0f)))
+                Box(Modifier.fillMaxSize()) { content() }
                 Box(
-                    Modifier.fillMaxWidth().height(12.dp).then(
-                        if (backdrop == null) Modifier.background(fade)
-                        else Modifier
-                            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                            .drawWithContent {
-                                drawContent()
-                                drawRect(
-                                    brush = Brush.verticalGradient(listOf(Color.Black, Color.Transparent)),
-                                    blendMode = BlendMode.DstIn,
-                                )
-                            }
-                            .drawBackdrop(
-                                backdrop = backdrop,
-                                shape = { RectangleShape },
-                                effects = { blur(6.dp.toPx(), 6.dp.toPx()) },
-                                onDrawSurface = { drawRect(background.copy(alpha = 0.70f)) },
-                            ),
+                    Modifier.fillMaxWidth().height(12.dp).background(
+                        Brush.verticalGradient(listOf(background, background.copy(alpha = 0f))),
                     ),
                 )
             }
