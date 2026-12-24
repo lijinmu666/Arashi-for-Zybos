@@ -26,6 +26,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Menu
+import top.yukonga.miuix.kmp.icon.symbol.SidebarCollapse
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.extended.All
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.icon.extended.Settings
@@ -41,10 +44,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
@@ -332,23 +332,14 @@ private fun LandscapeRailItem(tab: ArashiTab, expansion: Float, selected: Boolea
 
 @Composable
 private fun RailToggleIcon(expanded: Boolean, tint: Color) {
-    Canvas(
-        Modifier.size(24.dp).semantics {
-            contentDescription = if (expanded) "收起侧边栏" else "展开侧边栏"
-        },
-    ) {
-        val stroke = 2.dp.toPx()
-        for (y in listOf(0.28f, 0.5f, 0.72f)) {
-            drawLine(tint, Offset(size.width * 0.12f, size.height * y),
-                Offset(size.width * (if (expanded) 0.55f else 0.88f), size.height * y), stroke)
-        }
-        if (expanded) {
-            val arrow = Path().apply {
-                moveTo(size.width * 0.87f, size.height * 0.28f)
-                lineTo(size.width * 0.65f, size.height * 0.5f)
-                lineTo(size.width * 0.87f, size.height * 0.72f)
-            }
-            drawPath(arrow, tint, style = Stroke(stroke))
-        }
+    val icon = remember(expanded) {
+        if (expanded) MiuixIcons.Symbol.SidebarCollapse.toImageVector()
+        else MiuixIcons.Symbol.Menu.toImageVector()
     }
+    Icon(
+        imageVector = icon,
+        contentDescription = if (expanded) "收起侧边栏" else "展开侧边栏",
+        tint = tint,
+        modifier = Modifier.size(24.dp),
+    )
 }
