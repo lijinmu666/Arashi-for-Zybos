@@ -300,7 +300,7 @@ private val hookGroups = listOf(
 
 // Show a subtitle only where the title leaves out scope, compatibility or behavior.
 private fun hookSummary(key: String): String? = when (key) {
-    HookConfig.KEY_LAUNCHER_ICON_MENU -> "长按桌面应用图标查看应用信息或卸载",
+    HookConfig.KEY_LAUNCHER_ICON_MENU -> "长按桌面应用图标查看应用信息或卸载"
     HookConfig.KEY_DEV_OPTIONS -> "可直接打开无障碍、开发者选项、VPN、证书、代理等受限页面"
     HookConfig.KEY_PACKAGE_UPDATE -> "解除厂商对更新发起方的限制"
     HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT -> "恢复解析失败和 APK 无效时的错误文案"
