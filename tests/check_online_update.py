@@ -167,9 +167,9 @@ assert home.index("UpdateNotice(info)") < home.index("ModuleStatus(moduleStatus"
 assert 'TextButton("确定", onDismiss' in home
 assert 'TextButton("下载"' in home
 dialog = home.split("internal fun UpdateVersionDialog(", 1)[1].split("@Composable", 1)[0]
-assert 'a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl).normalizeScheme()))' in dialog
-assert 'selector =' not in dialog and 'Intent.CATEGORY_APP_BROWSER' not in dialog
-assert 'ActivityNotFoundException' in dialog and 'SecurityException' in dialog
+assert 'OnlineUpdateInstaller.downloadAndInstall(a.applicationContext, info)' in dialog
+assert 'Intent.ACTION_VIEW' not in dialog and 'a.startActivity' not in dialog
+assert 'downloadProgress.value = it' in dialog and 'enabled = !checking' in settings
 assert settings.index('title = "自动检查更新"') < settings.index('ManualUpdatePreference(a)') < settings.index('Link("本地更新"')
 assert 'title = "立即检查更新"' in settings and 'OnlineUpdateChecker.checkNow(a)' in settings
 assert 'UpdateVersionDialog(a, it, showUpdate)' in settings

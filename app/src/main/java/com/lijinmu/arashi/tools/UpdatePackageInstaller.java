@@ -5,11 +5,14 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
+import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -24,6 +27,32 @@ public final class UpdatePackageInstaller extends BroadcastReceiver {
     }
 
     private static void submit(Context context, Uri uri) {
+        try {
+            submitSource(context, () -> context.getContentResolver().openInputStream(uri), null);
+        } catch (IOException | RuntimeException error) {
+            show(context, "无法发起安装：" + error.getMessage());
+        }
+    }
+
+    /** Only online updates must match the running app and advertised version. */
+    static void installDownloaded(Context context, File apk, int expectedVersion) throws IOException {
+        PackageInfo archive = context.getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+        if (archive == null) throw new IOException("下载的文件不是有效的 APK");
+        if (!context.getPackageName().equals(archive.packageName)) {
+            throw new IOException("安装包不是 Arashi");
+        }
+        if (archive.getLongVersionCode() != expectedVersion) {
+            throw new IOException("安装包版本与更新信息不一致");
+        }
+        // PackageInstaller still enforces the installed app's signing identity.
+        submitSource(context, () -> new FileInputStream(apk), context.getPackageName());
+    }
+
+    private interface InputSource {
+        InputStream open() throws IOException;
+    }
+
+    private static void submitSource(Context context, InputSource source, String packageName) throws IOException {
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         int sessionId = -1;
         PendingIntent callback = null;
@@ -32,11 +61,12 @@ public final class UpdatePackageInstaller extends BroadcastReceiver {
             PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                     PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);
+            if (packageName != null) params.setAppPackageName(packageName);
             // Creating the session through our own PackageManager records Arashi
             // as its installer. Do not impersonate Shell or another package.
             sessionId = installer.createSession(params);
             try (PackageInstaller.Session session = installer.openSession(sessionId)) {
-                try (InputStream input = context.getContentResolver().openInputStream(uri)) {
+                try (InputStream input = source.open()) {
                     if (input == null) throw new IOException("无法读取所选文件");
                     try (OutputStream output = session.openWrite("base.apk", 0, -1)) {
                         byte[] buffer = new byte[64 * 1024];
@@ -51,8 +81,6 @@ public final class UpdatePackageInstaller extends BroadcastReceiver {
                 session.commit(callback.getIntentSender());
                 committed = true;
             }
-        } catch (IOException | RuntimeException error) {
-            show(context, "无法发起安装：" + error.getMessage());
         } finally {
             if (!committed) {
                 if (callback != null) callback.cancel();

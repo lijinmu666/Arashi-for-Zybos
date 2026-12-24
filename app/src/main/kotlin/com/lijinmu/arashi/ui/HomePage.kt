@@ -3,13 +3,13 @@ package com.lijinmu.arashi.ui
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
-import android.content.Intent
 import android.content.SharedPreferences
-import android.net.Uri
 import android.content.res.Configuration
 import android.os.Build
 import android.os.PersistableBundle
 import android.system.Os
+import android.widget.ProgressBar
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -40,7 +41,11 @@ import com.lijinmu.arashi.R
 import com.lijinmu.arashi.xposed.ModuleRuntimeStatus
 import com.lijinmu.arashi.tools.DeviceOverview
 import com.lijinmu.arashi.tools.OnlineUpdateChecker
+import com.lijinmu.arashi.tools.OnlineUpdateInstaller
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.*
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -126,28 +131,64 @@ internal fun UpdateVersionDialog(
     show: Boolean,
     onDismiss: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    var downloading by remember { mutableStateOf(false) }
+    val downloadProgress = remember { MutableStateFlow(OnlineUpdateInstaller.UNKNOWN_PROGRESS) }
+    val progress by downloadProgress.collectAsState()
+    val tint = MiuixTheme.colorScheme.primary
     OverlayDialog(
         show = show,
-        title = "发现新版本",
+        title = if (downloading) "正在下载更新" else "发现新版本",
         summary = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) → ${info.versionName} (${info.versionCode})",
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!downloading) onDismiss() },
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TextButton("确定", onDismiss, Modifier.weight(1f))
-            TextButton("下载", {
-                onDismiss()
-                try {
-                    // Resolve the URL itself, just like the external links on the About page.
-                    // Some browsers handle ACTION_VIEW but do not advertise CATEGORY_APP_BROWSER.
-                    a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.downloadUrl).normalizeScheme()))
-                } catch (error: android.content.ActivityNotFoundException) {
-                    android.util.Log.w("Arashi-Update", "No activity can open update URL", error)
-                    MiuixPages.showMessage(a, "无法打开链接", "未找到能够打开网页链接的应用")
-                } catch (error: SecurityException) {
-                    android.util.Log.w("Arashi-Update", "System denied opening update URL", error)
-                    MiuixPages.showMessage(a, "无法打开链接", "系统限制了网页链接的打开")
-                }
-            }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+        if (downloading) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(when {
+                    progress == OnlineUpdateInstaller.PREPARING_INSTALL -> "准备安装…"
+                    progress < 0 -> "正在下载…"
+                    else -> "已下载 ${progress}%"
+                })
+                AndroidView(
+                    factory = { context -> ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal) },
+                    modifier = Modifier.fillMaxWidth().height(6.dp),
+                    update = { bar ->
+                        bar.progressTintList = android.content.res.ColorStateList.valueOf(tint.toArgb())
+                        bar.indeterminateTintList = android.content.res.ColorStateList.valueOf(tint.toArgb())
+                        bar.isIndeterminate = progress < 0
+                        bar.max = 100
+                        if (progress >= 0) bar.progress = progress
+                    },
+                )
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextButton("确定", onDismiss, Modifier.weight(1f))
+                TextButton("下载", {
+                    if (!downloading) {
+                        downloading = true
+                        downloadProgress.value = OnlineUpdateInstaller.UNKNOWN_PROGRESS
+                        scope.launch {
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    OnlineUpdateInstaller.downloadAndInstall(a.applicationContext, info) {
+                                        downloadProgress.value = it
+                                    }
+                                }
+                                onDismiss()
+                            } catch (error: CancellationException) {
+                                throw error
+                            } catch (error: Exception) {
+                                android.util.Log.w("Arashi-Update", "Online update failed", error)
+                                onDismiss()
+                                MiuixPages.showMessage(a, "更新失败", error.message ?: "请稍后重试")
+                            } finally {
+                                downloading = false
+                            }
+                        }
+                    }
+                }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColorsPrimary())
+            }
         }
     }
 }
