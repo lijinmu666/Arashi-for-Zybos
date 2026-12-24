@@ -336,6 +336,7 @@ internal fun HookPage(
     val ignoreHookRestrictions by rememberIgnoreHookRestrictions(a)
     var query by rememberSaveable { mutableStateOf("") }
     var showHookHelp by rememberSaveable { mutableStateOf(false) }
+    var featureNotice by rememberSaveable { mutableStateOf<FeatureNotice?>(null) }
     var hookHelpKey by rememberSaveable { mutableStateOf(HookConfig.KEY_DISABLE_PADMS_WATCHDOG) }
     var showRestartScopes by rememberSaveable { mutableStateOf(false) }
     val rootAvailable = rememberRootAvailable(a)
@@ -523,7 +524,18 @@ internal fun HookPage(
                 },
                 checked = checked,
                 onCheckedChange = { enabled ->
-                    if (available) saveHook(enabled)
+                    if (available) {
+                        saveHook(enabled)
+                        if (enabled) {
+                            val notice = when (entry.key) {
+                                HookConfig.KEY_DEV_OPTIONS -> FeatureNotice.RESTRICTED_SETTINGS
+                                HookConfig.KEY_FIX_FREEFORM -> FeatureNotice.FREEFORM
+                                HookConfig.KEY_LAUNCHER_NOTIFICATION_COUNT -> FeatureNotice.NOTIFICATION_DOTS
+                                else -> null
+                            }
+                            featureNotice = notice?.takeUnless { it.isSuppressed(a) }
+                        }
+                    }
                 },
                 title = entry.title,
                 summary = hookSummary(entry.key),
@@ -574,6 +586,7 @@ internal fun HookPage(
     ListPage(if (searchPage) "搜索 Hook" else category?.let { appearances.getValue(it).label } ?: "Hook 设置", { if (categoryKey == null && selectedCategory != null) closeCategory() else back() },
         snackbarHost = { SnackbarHost(snackbar) },
         overlay = {
+            FeatureNoticeDialog(a, featureNotice) { featureNotice = null }
             OverlayDialog(
                 show = showRestartScopes && rootAvailable,
                 title = "重启作用域应用",
