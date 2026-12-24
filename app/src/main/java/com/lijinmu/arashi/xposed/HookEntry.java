@@ -14,10 +14,8 @@ import com.lijinmu.arashi.xposed.hooks.AppNotificationHooks;
 import com.lijinmu.arashi.xposed.hooks.InstallHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherWallpaperHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherLongPressHooks;
-import com.lijinmu.arashi.xposed.hooks.LauncherIconMenuHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherDrawerHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherSystemMaskHooks;
-import com.lijinmu.arashi.xposed.hooks.LauncherShortcutBadgeHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherFolderHooks;
 import com.lijinmu.arashi.xposed.hooks.LauncherUninstallHooks;
 import com.lijinmu.arashi.xposed.hooks.RecentsTaskMenuHooks;
@@ -102,14 +100,12 @@ public final class HookEntry extends XposedModule {
             ConfigManager.init(pkg);
             LauncherWallpaperHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherSystemMaskHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
-            LauncherShortcutBadgeHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherFolderHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherUninstallHooks.hookLauncher(this, param.getClassLoader());
             com.lijinmu.arashi.xposed.hooks.QuickstepOverviewHooks.hookLauncher(this, param.getClassLoader());
             RecentsTaskMenuHooks.hookLauncher(this, param.getClassLoader());
             com.lijinmu.arashi.xposed.hooks.LauncherShortcutRemovalHooks.hookLauncher(this, param.getClassLoader());
             LauncherLongPressHooks.hookLauncher(this, param.getClassLoader());
-            LauncherIconMenuHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherDrawerHooks.hookLauncher(this, param.getClassLoader());
             NavigationAccessHooks.hookLauncher(this, param.getClassLoader(), "com.android.launcher3".equals(pkg));
         } else if ("com.zuoyebang.iot.zptcpservice".equals(pkg)) {
