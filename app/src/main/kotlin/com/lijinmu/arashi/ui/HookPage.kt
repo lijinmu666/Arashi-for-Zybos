@@ -299,21 +299,6 @@ private val hookGroups = listOf(
     )),
 )
 
-// Show a subtitle only where the title leaves out scope, compatibility or behavior.
-private fun hookSummary(key: String): String? = when (key) {
-    HookConfig.KEY_DEV_OPTIONS -> "可直接打开无障碍、开发者选项、VPN、证书、代理等受限页面"
-    HookConfig.KEY_PACKAGE_UPDATE -> "解除厂商对更新发起方的限制"
-    HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT -> "恢复解析失败和 APK 无效时的错误文案"
-    HookConfig.KEY_KEEP_NAVIGATION -> "需要系统框架、系统界面和桌面作用域"
-    HookConfig.KEY_LEGACY_POWER_MENU -> "需要系统框架和系统界面作用域"
-    HookConfig.KEY_ALLOW_WALLPAPER -> "涉及系统框架和桌面，锁屏动态壁纸需要系统提供选择器"
-    HookConfig.KEY_IOS_SYSTEM_ICON_MASK -> "修改系统全局图标遮罩，需要 Android 14 及以上"
-    HookConfig.KEY_RESTORE_OVERVIEW -> "恢复 Quickstep 平板网格与原生清除操作，重启桌面后生效"
-    HookConfig.KEY_BOOT_ANIMATION_NO_WAIT -> "取消开机动画对原桌面的等待，适用于 Android 14"
-    HookConfig.KEY_BLOCK_TCP_LOGIN_FAIL -> "拦截 ZpTcpService 的 login.fail 广播"
-    else -> null
-}
-
 @Composable
 internal fun HookPage(
     a: ComponentActivity,
@@ -484,7 +469,7 @@ internal fun HookPage(
                 items = listOf("默认", "中", "小"),
                 selectedIndex = size,
                 title = entry.title,
-                summary = if (available) entry.summary else scopes.unavailableReason(entry.key),
+                summary = if (available) null else scopes.unavailableReason(entry.key),
                 enabled = available,
                 onSelectedIndexChange = { index ->
                     if (available && index != size) {
@@ -538,7 +523,6 @@ internal fun HookPage(
                     }
                 },
                 title = entry.title,
-                summary = hookSummary(entry.key),
                 enabled = available,
             )
             if (!available && !hasHelp) {
