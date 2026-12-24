@@ -71,13 +71,17 @@ internal fun LaunchPage(a: Main) {
 }
 
 @Composable
-private fun SetupWizard(a: Main, finish: () -> Unit) {
+internal fun SetupWizard(a: Main, replay: Boolean = false, finish: () -> Unit) {
     val prefs = remember(a) { a.getSharedPreferences("first_run", Context.MODE_PRIVATE) }
     var step by rememberSaveable {
-        mutableStateOf(Step.entries.find { it.name == prefs.getString("step", null) } ?: Step.Welcome)
+        mutableStateOf(if (replay) Step.Welcome
+            else Step.entries.find { it.name == prefs.getString("step", null) } ?: Step.Welcome)
     }
-    LaunchedEffect(step) { prefs.edit().putString("step", step.name).apply() }
-    var skippedModule by rememberSaveable { mutableStateOf(prefs.getBoolean("skip_module", false)) }
+    // A manually opened wizard is a fresh session, separate from first-launch progress.
+    LaunchedEffect(step) {
+        if (!replay) prefs.edit().putString("step", step.name).apply()
+    }
+    var skippedModule by rememberSaveable { mutableStateOf(!replay && prefs.getBoolean("skip_module", false)) }
     var snapshot by remember { mutableStateOf<HookScopes.Snapshot?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var resumed by remember { mutableStateOf(false) }
@@ -122,7 +126,7 @@ private fun SetupWizard(a: Main, finish: () -> Unit) {
         if (step != current || requesting) return
         if (current == Step.Activation) {
             skippedModule = next == Step.Permission
-            prefs.edit().putBoolean("skip_module", skippedModule).apply()
+            if (!replay) prefs.edit().putBoolean("skip_module", skippedModule).apply()
         }
         step = next
     }

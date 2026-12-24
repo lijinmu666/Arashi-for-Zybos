@@ -69,6 +69,8 @@ jobs:
         run: python3 tests/check_update_package_installer.py
       - name: 验证自动检查更新
         run: python3 tests/check_online_update.py
+      - name: 验证设置向导重复运行
+        run: python3 tests/check_setup_wizard.py
       - name: 验证模块运行状态
         run: |
           javac -d "$RUNNER_TEMP/module-status-tests" app/src/main/java/com/lijinmu/arashi/xposed/ModuleRuntimeStatus.java tests/ModuleRuntimeStatusCheck.java

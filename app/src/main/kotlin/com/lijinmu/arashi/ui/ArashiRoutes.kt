@@ -26,7 +26,7 @@ internal enum class ArashiRoute : NavKey {
     Main, HookSettings, BackgroundWhitelist, TcpHistory, UninstallSettings,
     UninstallWhitelist, UninstallBlacklist, UninstallBlockedTargets, UninstallUnmanagedTargets,
     UninstallHistory, Notifications, About, ZybosEnv, DeviceControl, FreezeApps,
-    SettingsEditor, WorkModeSettings, FreezeModeSettings, Console,
+    SettingsEditor, WorkModeSettings, FreezeModeSettings, Console, SetupWizard,
     HookFramework, HookInstaller, HookSettingsApp, HookSystemUi, HookLauncher, HookOther, HookSearch,
 }
 
@@ -109,6 +109,7 @@ internal fun MainNavigationPage(a: Main) {
                 ArashiRoute.FreezeModeSettings -> FreezeModePage(a, back)
                 ArashiRoute.Notifications -> NotificationSettingsPage(a, back)
                 ArashiRoute.About -> AboutPage(a, back)
+                ArashiRoute.SetupWizard -> SetupWizard(a, replay = true, finish = back)
                 ArashiRoute.Console -> ZybosConsolePage(a, back)
                 ArashiRoute.Main -> ArashiNavigation(a) { tab ->
                     when (tab) {
@@ -124,6 +125,7 @@ internal fun MainNavigationPage(a: Main) {
                             onWorkMode = { open(ArashiRoute.WorkModeSettings) },
                             onFreezeMode = { open(ArashiRoute.FreezeModeSettings) },
                             onNotifications = { open(ArashiRoute.Notifications) },
+                            onSetupWizard = { open(ArashiRoute.SetupWizard) },
                             onAbout = { open(ArashiRoute.About) })
                     }
                 }

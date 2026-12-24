@@ -193,6 +193,7 @@ internal fun SettingsPage(
     onWorkMode: () -> Unit,
     onFreezeMode: () -> Unit,
     onNotifications: () -> Unit,
+    onSetupWizard: () -> Unit,
     onAbout: () -> Unit,
 ) = Page(a, "设置") {
     val updatePackagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -343,6 +344,9 @@ internal fun SettingsPage(
             ManualUpdatePreference(a)
             Link("本地更新", "选择 Arashi 安装包") {
                 updatePackagePicker.launch(arrayOf("application/vnd.android.package-archive"))
+            }
+            Link("重新运行设置向导") {
+                onSetupWizard()
             }
             Link("关于 Arashi", "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") {
                 onAbout()
