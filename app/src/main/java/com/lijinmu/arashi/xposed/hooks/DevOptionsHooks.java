@@ -89,6 +89,44 @@ public final class DevOptionsHooks {
         return null;
     }
 
+    private static List<?> filterSettingsHeaders(Context context, List<?> headers) {
+        boolean hideManual = ConfigManager.isEnabled(HookConfig.KEY_HIDE_SETTINGS_USER_MANUAL);
+        boolean hideFeedback = ConfigManager.isEnabled(HookConfig.KEY_HIDE_SETTINGS_FEEDBACK);
+        if (!hideManual && !hideFeedback) return headers;
+
+        try {
+            // Resolve vendor labels in Chinese even when Settings is displayed in another language.
+            android.content.res.Configuration configuration =
+                    new android.content.res.Configuration(context.getResources().getConfiguration());
+            configuration.setLocale(java.util.Locale.SIMPLIFIED_CHINESE);
+            Context chinese = context.createConfigurationContext(configuration);
+            List<Object> filtered = new ArrayList<>(headers.size());
+            for (Object header : headers) {
+                boolean hidden = false;
+                if (header != null) {
+                    Method titleGetter = Reflect.findMethodExact(header.getClass(), "getTitleResId");
+                    if (titleGetter != null) {
+                        Object value = titleGetter.invoke(header);
+                        if (value instanceof Integer && (Integer) value != 0) {
+                            try {
+                                String title = chinese.getText((Integer) value).toString().trim();
+                                hidden = (hideManual && "用户手册".equals(title))
+                                        || (hideFeedback && "问题反馈".equals(title));
+                            } catch (android.content.res.Resources.NotFoundException ignored) {
+                                // Keep headers with no resolvable title.
+                            }
+                        }
+                    }
+                }
+                if (!hidden) filtered.add(header);
+            }
+            return filtered.size() == headers.size() ? headers : filtered;
+        } catch (Exception error) {
+            Log.w(TAG, "could not filter Settings side menu", error);
+            return headers;
+        }
+    }
+
     private static void hookSettingsSideMenu(XposedModule mod, ClassLoader cl) {
         try {
             Class<?> headListClass = Class.forName("com.android.settings.zyb.ui.ZybHeadList", false, cl);
@@ -113,6 +151,9 @@ public final class DevOptionsHooks {
             }
             mod.hook(method).intercept(chain -> {
                 Object original = chain.proceed();
+                if (original instanceof List && chain.getArg(0) instanceof Context) {
+                    original = filterSettingsHeaders((Context) chain.getArg(0), (List<?>) original);
+                }
                 if (!(original instanceof List)
                         || !ConfigManager.isEnabled(HookConfig.KEY_DEV_OPTIONS)
                         || !ConfigManager.isEnabled(HookConfig.KEY_DEV_OPTIONS_MENU)) {

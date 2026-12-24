@@ -263,6 +263,8 @@ private val hookGroups = listOf(
     HookCategory("设置", MiuixIcons.Settings, listOf(
         HookItem("允许打开受限页面", "允许直接打开无障碍、开发者选项、VPN、证书、代理等受限页面", HookConfig.KEY_DEV_OPTIONS),
         HookItem("注入开发者选项入口", "在系统设置左侧添加「开发者选项」入口", HookConfig.KEY_DEV_OPTIONS_MENU),
+        HookItem("移除用户手册", "隐藏系统设置侧边栏的「用户手册」入口", HookConfig.KEY_HIDE_SETTINGS_USER_MANUAL),
+        HookItem("移除问题反馈", "隐藏系统设置侧边栏的「问题反馈」入口", HookConfig.KEY_HIDE_SETTINGS_FEEDBACK),
         HookItem("原版应用详情页设置", "恢复完整的 AOSP 原版应用信息页及应用通知设置，沿用系统控制器", HookConfig.KEY_AOSP_APP_DETAILS),
     ), packages = listOf("com.android.settings")),
     HookCategory("系统界面", MiuixIcons.GridView, listOf(
