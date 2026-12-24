@@ -12,6 +12,7 @@ import com.lijinmu.arashi.xposed.ModuleRuntimeStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal fun isLsposedActive(context: Context): Boolean {
