@@ -52,6 +52,7 @@ jobs:
           python3 tests/check_launcher_icon_updates.py
           python3 tests/check_ios_icon.py
           python3 tests/check_system_icon_mask.py
+          python3 tests/check_system_icon_shapes.py
       - name: 验证反射重载匹配与类加载器隔离
         run: python3 tests/check_reflect.py
       - name: 验证失效应用选择清理规则

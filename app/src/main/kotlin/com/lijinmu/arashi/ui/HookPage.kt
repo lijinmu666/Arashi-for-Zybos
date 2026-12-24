@@ -109,6 +109,8 @@ private fun hookDescription(key: String): String? = when (key) {
     else -> null
 }
 
+private const val SYSTEM_ICON_SHAPE_ENTRY = "system_icon_shape_selector"
+
 private data class HookItem(val title: String, val summary: String, val key: String)
 
 private data class HookCategory(
@@ -287,6 +289,7 @@ private val hookGroups = listOf(
         HookItem("登录到网络", "允许连接到认证型 WiFi 并正常跳转到 “登录到网络” 登录验证网页", HookConfig.KEY_CAPTIVE_PORTAL),
         HookItem("阻止禁用下拉面板和导航栏", "拦截返回、主页、最近任务及下拉面板的禁用限制。需要系统框架、系统界面和桌面的作用域", HookConfig.KEY_KEEP_NAVIGATION),
         HookItem("解除应用详情页限制", "允许打开 WebView、 ZpReport 和 PadMs 的应用设置详情页", HookConfig.KEY_CLEAR_DETAIL_BLACK),
+        HookItem("系统图标遮罩", "选择系统预装的图标形状", SYSTEM_ICON_SHAPE_ENTRY),
         HookItem("iOS 样式图标遮罩", "修改系统全局自适应图标遮罩，需要 Android 14 及更新版本", HookConfig.KEY_IOS_SYSTEM_ICON_MASK),
         HookItem("壁纸设置支持", "解除应用设置壁纸的限制，让桌面显示系统壁纸，并启用 Android 14 锁屏动态壁纸支持。动态壁纸需系统提供壁纸选择器", HookConfig.KEY_ALLOW_WALLPAPER),
         HookItem("状态栏显示日期", "仿 iPadOS 在状态栏左侧时间后显示月日与星期，如 16:40  10月17日周六", HookConfig.KEY_STATUS_BAR_DATE),
@@ -433,7 +436,22 @@ internal fun HookPage(
     fun isChecked(entry: HookItem) =
         isAvailable(entry) && HookConfig.isEnabled(hookValues, entry.key, ignoreHookRestrictions)
 
-    val renderEntry: @Composable ColumnScope.(HookItem) -> Unit = { entry ->
+    val renderEntry: @Composable ColumnScope.(HookItem) -> Unit = render@{ entry ->
+        if (entry.key == SYSTEM_ICON_SHAPE_ENTRY) {
+            SystemIconShapePreference(
+                activity = a,
+                rootAvailable = rootAvailable,
+                iosEnabled = android.os.Build.VERSION.SDK_INT >= 34 &&
+                    HookConfig.isEnabled(hookValues, HookConfig.KEY_IOS_SYSTEM_ICON_MASK, ignoreHookRestrictions),
+                onMessage = { message ->
+                    coroutineScope.launch {
+                        snackbar.newestSnackbarData()?.dismiss()
+                        snackbar.showSnackbar(message)
+                    }
+                },
+            )
+            return@render
+        }
         val available = isAvailable(entry)
         val checked = isChecked(entry)
         fun saveHook(enabled: Boolean) {
