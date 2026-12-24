@@ -19,8 +19,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
@@ -116,16 +114,7 @@ internal fun HomePage(a: Main) {
         }
         ModuleStatus(moduleStatus, compact = landscape)
         Group("当前设备") {
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val twoColumns = landscape && maxWidth >= 600.dp && LocalDensity.current.fontScale <= 1.3f
-                if (twoColumns) {
-                    DeviceGrid(entries)
-                } else {
-                    Column {
-                        entries.forEach { DeviceRow(it) }
-                    }
-                }
-            }
+            entries.forEach { DeviceRow(it) }
         }
     }
 }
@@ -199,29 +188,7 @@ private data class DeviceOverviewItem(
 )
 
 @Composable
-private fun DeviceGrid(entries: List<DeviceOverviewItem>) {
-    val divider = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-    val rows = (entries.size + 1) / 2
-    Column(Modifier.fillMaxWidth().drawBehind {
-        val x = size.width / 2f
-        val inset = 12.dp.toPx()
-        drawLine(divider, Offset(x, inset), Offset(x, size.height - inset), strokeWidth = 1.dp.toPx())
-    }.padding(vertical = 6.dp)) {
-        // Keep each pair aligned even when a long kernel version or serial wraps.
-        repeat(rows) { index ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DeviceRow(entries[index], Modifier.weight(1f), compact = true)
-                val right = entries.getOrNull(index + rows)
-                if (right != null) DeviceRow(right, Modifier.weight(1f), compact = true)
-                else Spacer(Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeviceRow(info: DeviceOverviewItem, modifier: Modifier = Modifier, compact: Boolean = false) {
+private fun DeviceRow(info: DeviceOverviewItem) {
     val (icon, label, value, copyable, sensitive, onClick) = info
     val clipboard = LocalContext.current.getSystemService(ClipboardManager::class.java)
     val copy: () -> Unit = {
@@ -242,8 +209,8 @@ private fun DeviceRow(info: DeviceOverviewItem, modifier: Modifier = Modifier, c
             .semantics { onLongClick(label = "复制${label}") { copy(); true } }
         else -> Modifier
     }
-    Row(modifier.fillMaxWidth().then(interaction).semantics(mergeDescendants = true) {}
-        .padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 12.dp else 14.dp),
+    Row(Modifier.fillMaxWidth().then(interaction).semantics(mergeDescendants = true) {}
+        .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         MonochromePreferenceIcon(icon)
         Text(label, style = MiuixTheme.textStyles.body1)
