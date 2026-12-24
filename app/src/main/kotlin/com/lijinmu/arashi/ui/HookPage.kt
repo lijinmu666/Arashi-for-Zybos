@@ -636,7 +636,12 @@ internal fun HookPage(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(SectionGap),
-                contentPadding = PaddingValues(top = 12.dp, bottom = 28.dp),
+                contentPadding = PaddingValues(
+                    start = if (searchPage) 0.dp else 16.dp,
+                    end = if (searchPage) 0.dp else 16.dp,
+                    top = 12.dp,
+                    bottom = 28.dp,
+                ),
             ) {
                 if (!searchPage && category == null && searchQuery.isEmpty()) {
                     item(key = "categories") {
