@@ -128,7 +128,7 @@ Log.w(TAG, "reject untrusted caller uid=" + Binder.getCallingUid());
             policy.putString(UninstallConfig.DENIAL_MESSAGE,
                     uninstall.getString(UninstallConfig.DENIAL_MESSAGE, ""));
             policy.putBoolean(UninstallConfig.KEEP_DATA,
-                    uninstall.getBoolean(UninstallConfig.KEEP_DATA, true));
+                    uninstall.getBoolean(UninstallConfig.KEEP_DATA, false));
             policy.putInt(UninstallConfig.TIMEOUT_SECONDS,
                     UninstallConfig.normalizeTimeoutSeconds(uninstall.getInt(
                             UninstallConfig.TIMEOUT_SECONDS, UninstallConfig.DEFAULT_TIMEOUT)));

@@ -79,7 +79,7 @@ internal fun UninstallPage(
     }
     var editResponse by remember { mutableStateOf(false) }
     var denialMessage by remember { mutableStateOf("") }
-    var keepData by remember { mutableStateOf(prefs.getBoolean(UninstallConfig.KEEP_DATA, true)) }
+    var keepData by remember { mutableStateOf(prefs.getBoolean(UninstallConfig.KEEP_DATA, false)) }
     val durations = listOf(5, 10, 15, 20, 30)
     var duration by remember {
         mutableIntStateOf(durations.indexOf(UninstallConfig.normalizeTimeoutSeconds(
