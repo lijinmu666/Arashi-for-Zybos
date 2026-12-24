@@ -39,6 +39,7 @@ internal fun SettingsEditorPage(
     val commands = remember(a) { QuickCommandController(a) }
     var selected by remember { mutableStateOf<EditorToggle?>(null) }
     var showToggle by remember { mutableStateOf(false) }
+    var showLearningAppsNotice by remember { mutableStateOf(false) }
     var checked by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
     var running by remember { mutableStateOf(false) }
@@ -62,10 +63,16 @@ internal fun SettingsEditorPage(
         ready = false
         checked = false
         selected = EditorToggle(title, key, system)
-        showToggle = true
+        val learningApps = key == "zyb_suyang_enabled" || key == "zyb_selected_app_enabled"
+        showLearningAppsNotice = learningApps && !FeatureNotice.LEARNING_APPS.isSuppressed(a)
+        showToggle = !showLearningAppsNotice
     }
 
     Page(a, "设置编辑器", back, overlay = {
+        FeatureNoticeDialog(a, FeatureNotice.LEARNING_APPS.takeIf { showLearningAppsNotice }) {
+            showLearningAppsNotice = false
+            showToggle = true
+        }
         QuickActionDialog(commandAction, running, { commandAction = null }) { option ->
             if (!running) {
                 running = true
