@@ -194,12 +194,16 @@ internal fun UpdateVersionDialog(
 @Composable
 private fun UpdateNotice(info: OnlineUpdateChecker.UpdateInfo, onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
+    val dark = colors.background.luminance() < 0.4f
+    val noticeBackground = if (dark) Color(0xFFFFE36A) else Color(0xFFFFF3B0)
+    val noticeForeground = Color(0xFF3B3000)
+    val noticeIcon = if (dark) Color(0xFFB58A00) else Color(0xFFD6AB00)
     Card(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
         pressFeedbackType = PressFeedbackType.Tilt,
         colors = CardDefaults.defaultColors(
-            color = colors.primary.copy(alpha = 0.10f), contentColor = colors.onSurface,
+            color = noticeBackground, contentColor = noticeForeground,
         ),
     ) {
         Row(
@@ -207,12 +211,13 @@ private fun UpdateNotice(info: OnlineUpdateChecker.UpdateInfo, onClick: () -> Un
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Icon(MiuixIcons.Update, contentDescription = null, tint = colors.primary,
+            Icon(MiuixIcons.Update, contentDescription = null, tint = noticeIcon,
                 modifier = Modifier.size(22.dp))
             Text("发现新版本：${info.versionName} (${info.versionCode})",
-                modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body2)
+                modifier = Modifier.weight(1f), style = MiuixTheme.textStyles.body2,
+                color = noticeForeground)
             Icon(RowChevron, contentDescription = null,
-                modifier = Modifier.size(10.dp, 16.dp), tint = colors.onSurfaceVariantActions)
+                modifier = Modifier.size(10.dp, 16.dp), tint = noticeForeground.copy(alpha = 0.70f))
         }
     }
 }
