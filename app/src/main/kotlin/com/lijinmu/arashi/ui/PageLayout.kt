@@ -11,6 +11,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -154,7 +155,8 @@ internal fun SearchListPane(
     ReadingPane(modifier.imePadding()) {
         Column(Modifier.fillMaxSize().padding(horizontal = PageGutter)) {
             AppSearchBar(query, onQueryChange, label)
-            Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()) { content() }
         }
     }
 }
