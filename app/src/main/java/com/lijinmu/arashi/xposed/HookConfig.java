@@ -50,6 +50,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
     public static final String KEY_IOS_SYSTEM_ICON_MASK = "hook_ios_system_icon_mask";
     public static final String KEY_LAUNCHER_DRAWER = "hook_launcher_drawer";
     public static final String KEY_LAUNCHER_LONG_PRESS = "hook_launcher_long_press";
+    public static final String KEY_LAUNCHER_ICON_MENU = "hook_launcher_icon_menu";
     public static final String KEY_LAUNCHER_SHORTCUT_REMOVAL = "hook_launcher_shortcut_removal";
     public static final String KEY_ALLOW_WALLPAPER = "hook_allow_wallpaper";
     public static final String KEY_AOSP_APP_DETAILS = "hook_aosp_app_details";
@@ -130,6 +131,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
                 || KEY_ALLOW_USB.equals(key)) return true;
         return !KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
                 && !KEY_LAUNCHER_LONG_PRESS.equals(key)
+                && !KEY_LAUNCHER_ICON_MENU.equals(key)
                 && !KEY_LAUNCHER_DRAWER.equals(key)
                 && !KEY_BOOT_ANIMATION_NO_WAIT.equals(key)
                 && !KEY_AOSP_APP_DETAILS.equals(key)
@@ -159,6 +161,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
 
     public static String[] keys() {
         return new String[] {
+                KEY_LAUNCHER_ICON_MENU,
                 KEY_DISABLE_FORCED_FREEZE, KEY_DISABLE_PADMS_WATCHDOG, KEY_DISABLE_INSTALLER_AUTH, KEY_ALLOW_WIRELESS_DEBUGGING, KEY_BLOCK_APP_UNINSTALL,
                 KEY_ALLOW_ZYB_SYSTEM_API, KEY_DISABLE_SN_PACKAGE_FILTER,
                 KEY_BOOT_ANIMATION_NO_WAIT, KEY_AOSP_APP_DETAILS, KEY_BLOCK_TCP_LOGIN_FAIL, KEY_EXTERNAL_INSTALL,

@@ -278,6 +278,7 @@ private val hookGroups = listOf(
     HookCategory("桌面", MiuixIcons.Home, listOf(
         HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
         HookItem("恢复桌面空白长按", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
+        HookItem("恢复桌面图标长按菜单", "长按应用图标打开应用信息和卸载菜单", HookConfig.KEY_LAUNCHER_ICON_MENU),
         HookItem("恢复桌面移除操作", "允许将桌面快捷方式和小组件拖至移除区域删除", HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL),
         HookItem("恢复系统图标遮罩", "移除桌面自定义图标裁剪，使普通应用图标跟随系统遮罩。重启桌面后生效", HookConfig.KEY_RESTORE_SYSTEM_ICON_MASK),
         HookItem("隐藏应用快捷方式角标", "隐藏桌面快捷方式右下角的来源应用图标", HookConfig.KEY_HIDE_SHORTCUT_BADGE),
@@ -299,6 +300,7 @@ private val hookGroups = listOf(
 
 // Show a subtitle only where the title leaves out scope, compatibility or behavior.
 private fun hookSummary(key: String): String? = when (key) {
+    HookConfig.KEY_LAUNCHER_ICON_MENU -> "长按桌面应用图标查看应用信息或卸载",
     HookConfig.KEY_DEV_OPTIONS -> "可直接打开无障碍、开发者选项、VPN、证书、代理等受限页面"
     HookConfig.KEY_PACKAGE_UPDATE -> "解除厂商对更新发起方的限制"
     HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT -> "恢复解析失败和 APK 无效时的错误文案"

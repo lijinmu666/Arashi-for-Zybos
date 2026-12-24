@@ -148,6 +148,7 @@ public final class HookScopes {
     private static boolean usesSystemServer(String key) {
         return !HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
                 && !HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key)
+                && !HookConfig.KEY_LAUNCHER_ICON_MENU.equals(key)
                 && !HookConfig.KEY_LAUNCHER_DRAWER.equals(key)
                 && !HookConfig.KEY_AOSP_APP_DETAILS.equals(key)
                 && !HookConfig.KEY_UNLIMITED_NOTIFICATION_ICONS.equals(key)
@@ -215,6 +216,7 @@ public final class HookScopes {
         if (HookConfig.KEY_RESTORE_OVERVIEW.equals(key)
                 || HookConfig.KEY_RECENTS_TASK_MENU.equals(key)
                 || HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL.equals(key)
+                || HookConfig.KEY_LAUNCHER_ICON_MENU.equals(key)
                 || HookConfig.KEY_ALLOW_WALLPAPER.equals(key)
                 || HookConfig.KEY_RESTORE_SYSTEM_ICON_MASK.equals(key)
                 || HookConfig.KEY_IOS_ICONS.equals(key)
