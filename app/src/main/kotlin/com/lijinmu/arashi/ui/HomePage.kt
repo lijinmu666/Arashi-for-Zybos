@@ -8,8 +8,6 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.PersistableBundle
 import android.system.Os
-import android.widget.ProgressBar
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -22,7 +20,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
@@ -149,17 +146,18 @@ internal fun UpdateVersionDialog(
                     progress < 0 -> "正在下载…"
                     else -> "已下载 ${progress}%"
                 })
-                AndroidView(
-                    factory = { context -> ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal) },
-                    modifier = Modifier.fillMaxWidth().height(6.dp),
-                    update = { bar ->
-                        bar.progressTintList = android.content.res.ColorStateList.valueOf(tint.toArgb())
-                        bar.indeterminateTintList = android.content.res.ColorStateList.valueOf(tint.toArgb())
-                        bar.isIndeterminate = progress < 0
-                        bar.max = 100
-                        if (progress >= 0) bar.progress = progress
-                    },
-                )
+                if (progress < 0) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 6.dp,
+                    )
+                } else {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        progress = progress / 100f,
+                        height = 6.dp,
+                    )
+                }
             }
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
