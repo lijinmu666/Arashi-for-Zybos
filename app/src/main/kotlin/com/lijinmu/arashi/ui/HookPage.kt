@@ -563,7 +563,7 @@ internal fun HookPage(
             OverlayDialog(
                 show = showRestartScopes && rootAvailable,
                 title = "重启作用域应用",
-                summary = "将会立即杀死作用域应用的后台进程，包括设置、桌面等。同时会杀死 SystemUI，短暂黑屏几秒钟是正常现象。相应进程会自动恢复，你的后台应用不会受影响",
+                summary = "立即杀死作用域应用的后台进程。会短暂黑屏几秒，后台应用不受影响",
                 onDismissRequest = { showRestartScopes = false },
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
