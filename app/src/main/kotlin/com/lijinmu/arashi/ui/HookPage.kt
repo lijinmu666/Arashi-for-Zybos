@@ -11,6 +11,7 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
+import android.widget.ProgressBar
 import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -561,6 +562,23 @@ internal fun HookPage(
                         { restartScopes(true) },
                         Modifier.weight(1f),
                         colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+            }
+            OverlayDialog(
+                show = stoppingScopes,
+                title = "正在重启作用域应用",
+                onDismissRequest = {},
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("正在重启作用域应用，请稍候…")
+                    AndroidView(
+                        factory = { context ->
+                            ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+                                isIndeterminate = true
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth().height(6.dp),
                     )
                 }
             }
