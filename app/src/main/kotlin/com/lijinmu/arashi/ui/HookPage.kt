@@ -74,6 +74,7 @@ import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Observe the initial pass so a row's switch does not swallow long presses. */
@@ -280,6 +281,7 @@ private val hookGroups = listOf(
         HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
         HookItem("恢复桌面空白长按", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
         HookItem("恢复桌面移除操作", "允许将桌面快捷方式和小组件拖至移除区域删除", HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL),
+        HookItem("桌面图标大小", "调整主屏和底栏的应用图标，重启桌面后生效", HookConfig.KEY_LAUNCHER_ICON_SIZE),
         HookItem("恢复系统图标遮罩", "移除桌面自定义图标裁剪，使普通应用图标跟随系统遮罩。重启桌面后生效", HookConfig.KEY_RESTORE_SYSTEM_ICON_MASK),
         HookItem("恢复原版最近任务页面", "恢复 Quickstep 平板网格任务卡片、截图操作及原生全部清除，移除厂商标题和底部清理按钮。重启桌面后生效", HookConfig.KEY_RESTORE_OVERVIEW),
         HookItem("恢复最近任务菜单", "恢复最近任务图标菜单，并解除分屏菜单的卡片位置限制", HookConfig.KEY_RECENTS_TASK_MENU),
@@ -435,7 +437,7 @@ internal fun HookPage(
     fun isChecked(entry: HookItem) =
         isAvailable(entry) && HookConfig.isEnabled(hookValues, entry.key, ignoreHookRestrictions)
 
-    val renderEntry: @Composable ColumnScope.(HookItem) -> Unit = { entry ->
+    val renderEntry: @Composable ColumnScope.(HookItem) -> Unit = render@{ entry ->
         val available = isAvailable(entry)
         val checked = isChecked(entry)
         fun saveHook(enabled: Boolean) {
@@ -469,6 +471,33 @@ internal fun HookPage(
                 com.lijinmu.arashi.notifications.NotificationPreferences.enabled(a, com.lijinmu.arashi.notifications.NotificationPreferences.TCP)) {
                 com.lijinmu.arashi.notifications.AppNotifications.requestPermissionIfNeeded(a)
             }
+        }
+        if (entry.key == HookConfig.KEY_LAUNCHER_ICON_SIZE) {
+            val size = when {
+                !HookConfig.isEnabled(hookValues, entry.key) -> 0
+                HookConfig.isEnabled(hookValues, HookConfig.KEY_LAUNCHER_ICON_SIZE_SMALL) -> 2
+                else -> 1
+            }
+            OverlayDropdownPreference(
+                items = listOf("默认", "中", "小"),
+                selectedIndex = size,
+                title = entry.title,
+                summary = if (available) entry.summary else scopes.unavailableReason(entry.key),
+                enabled = available,
+                onSelectedIndexChange = { index ->
+                    if (available && index != size) {
+                        prefs.edit()
+                            .putBoolean(entry.key, index != 0)
+                            .putBoolean(HookConfig.KEY_LAUNCHER_ICON_SIZE_SMALL, index == 2)
+                            .apply()
+                        coroutineScope.launch {
+                            snackbar.newestSnackbarData()?.dismiss()
+                            snackbar.showSnackbar("重启桌面后生效")
+                        }
+                    }
+                },
+            )
+            return@render
         }
         val hasHelp = hookDescription(entry.key) != null
         Box(if (hasHelp) Modifier.hookHelpLongPress {
