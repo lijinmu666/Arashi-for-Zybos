@@ -109,7 +109,7 @@ public final class HookEntry extends XposedModule {
             RecentsTaskMenuHooks.hookLauncher(this, param.getClassLoader());
             com.lijinmu.arashi.xposed.hooks.LauncherShortcutRemovalHooks.hookLauncher(this, param.getClassLoader());
             LauncherLongPressHooks.hookLauncher(this, param.getClassLoader());
-            LauncherIconMenuHooks.hookLauncher(this, param.getClassLoader());
+            LauncherIconMenuHooks.hookLauncher(this, param.getClassLoader(), param.getApplicationInfo());
             LauncherDrawerHooks.hookLauncher(this, param.getClassLoader());
             NavigationAccessHooks.hookLauncher(this, param.getClassLoader(), "com.android.launcher3".equals(pkg));
         } else if ("com.zuoyebang.iot.zptcpservice".equals(pkg)) {

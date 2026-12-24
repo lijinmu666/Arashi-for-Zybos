@@ -2,6 +2,9 @@ package com.lijinmu.arashi.xposed.hooks;
 
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.Intent;
 import android.content.pm.LauncherApps;
 import android.os.UserHandle;
 import android.util.Log;
@@ -16,6 +19,8 @@ import com.lijinmu.arashi.xposed.HookConfig;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.HashSet;
+import java.util.Set;
 
 import io.github.libxposed.api.XposedModule;
 
@@ -24,74 +29,70 @@ public final class LauncherIconMenuHooks {
     private static final String TAG = "[Arashi-LauncherIconMenu]";
     private static final String PREFIX = "com.android.launcher3.";
 
-    // These helpers are called after the firmware's long-press and launcher-state checks.
-    private static final Layout[] LAYOUTS = {
-            new Layout("e9.i", "y1", "k8.e", "l", "views.q", "K", "s"),
-            new Layout("n9.p", "m2", "n8.g", "k", "views.r", "M", "t"),
-            new Layout("h9.o", "e2", "i8.g", "k", "views.r", "M", "t"),
-    };
-
-    private record Layout(String helper, String launcher, String item, String options,
-                          String listener, String component, String user) {}
-
     private LauncherIconMenuHooks() {}
 
-    public static void hookLauncher(XposedModule module, ClassLoader loader) {
-        for (Layout layout : LAYOUTS) {
-            try {
-                install(module, loader, layout);
-                return;
-            } catch (ClassNotFoundException | NoSuchMethodException | NoSuchFieldException mismatch) {
-                // Another sampled firmware layout may match this launcher.
-            } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
-                Log.w(TAG, "Unable to hook workspace app actions", error);
+    public static void hookLauncher(XposedModule module, ClassLoader loader, Object appInfo) {
+        try {
+            var features = LauncherDexFeatures.find(appInfo);
+            if (features == null || features.iconMenu() == null) {
+                Log.w(TAG, "Workspace listener or app metadata fingerprint unavailable");
                 return;
             }
+            install(module, loader, features.iconMenu());
+        } catch (java.io.IOException | ReflectiveOperationException | RuntimeException | LinkageError error) {
+            Log.w(TAG, "Unable to hook workspace app actions", error);
         }
-        Log.w(TAG, "No matching workspace app-action signature");
     }
 
-    private static void install(XposedModule module, ClassLoader loader, Layout layout)
+    private static void install(XposedModule module, ClassLoader loader, LauncherMaskLocator.IconMenu layout)
             throws ReflectiveOperationException {
-        Class<?> launcher = loader.loadClass(PREFIX + layout.launcher());
-        Class<?> item = loader.loadClass(layout.item());
-        Class<?> options = loader.loadClass(PREFIX + "dragndrop." + layout.options());
-        Method press = method(loader.loadClass(layout.helper()), "a", void.class,
-                View.class, launcher, item, options);
-        Method listener = method(loader.loadClass(PREFIX + layout.listener()), "onLongClick",
-                boolean.class, View.class);
-        if (!Modifier.isStatic(press.getModifiers()) || !Activity.class.isAssignableFrom(launcher)
-                || !View.OnLongClickListener.class.isAssignableFrom(listener.getDeclaringClass())) {
+        Field binding = loader.loadClass(layout.listenerOwner()).getDeclaredField(layout.listenerField());
+        if (!Modifier.isStatic(binding.getModifiers())) throw new NoSuchFieldException(binding.getName());
+        binding.setAccessible(true);
+        Object workspaceListener = binding.get(null);
+        if (!(workspaceListener instanceof View.OnLongClickListener)) {
             throw new NoSuchMethodException("Workspace long-press signature");
         }
+        Method listener = workspaceListener.getClass().getMethod("onLongClick", View.class);
+        if (listener.getReturnType() != boolean.class) throw new NoSuchMethodException("onLongClick(View)");
+        listener.setAccessible(true);
 
-        Class<?> bubble = loader.loadClass(PREFIX + "BubbleTextView");
+        Class<?> item = loader.loadClass(layout.itemOwner());
         Class<?> workspace = loader.loadClass(PREFIX + "Workspace");
         Class<?> hotseat = loader.loadClass(PREFIX + "Hotseat");
         Class<?> uninstallTarget = loader.loadClass(PREFIX + "SecondaryDropTarget");
-        Method component = method(item, layout.component(), ComponentName.class);
-        Field user = field(item, layout.user(), UserHandle.class);
-        Field itemType = field(item, "b", int.class);
+        Method launchIntent = method(item, layout.intentMethod(), Intent.class);
+        Field user = field(item, layout.userField(), UserHandle.class);
+        Field itemType = field(item, layout.typeField(), int.class);
         Method canUninstall = method(uninstallTarget, "supportsAccessibilityDrop",
                 boolean.class, item, View.class);
         Method uninstall = method(uninstallTarget, "onAccessibilityDrop",
                 void.class, View.class, item);
 
-        module.hook(press).intercept(chain -> {
-            if (enabled()) {
+        Set<String> reported = new HashSet<>();
+        module.hook(listener).intercept(chain -> {
+            // Some builds share this generated class between workspace and all-apps actions.
+            if (chain.getThisObject() == workspaceListener) {
                 try {
                     View icon = (View) chain.getArg(0);
-                    Activity activity = (Activity) chain.getArg(1);
-                    Object info = chain.getArg(2);
-                    if (bubble.isInstance(icon) && item.isInstance(info) && icon.getTag() == info
+                    Object info = icon == null ? null : icon.getTag();
+                    if (!enabled()) {
+                        report(reported, "Workspace callback reached while icon menu is off");
+                    } else if (icon != null && item.isInstance(info)
                             && itemType.getInt(info) == 0 && icon.isShown() && icon.hasWindowFocus()
                             && isOnHome(icon, workspace, hotseat)) {
-                        ComponentName target = (ComponentName) component.invoke(info);
+                        Activity activity = findActivity(icon.getContext());
+                        Intent intent = (Intent) launchIntent.invoke(info);
+                        ComponentName target = intent == null ? null : intent.getComponent();
                         UserHandle profile = (UserHandle) user.get(info);
-                        if (target != null && profile != null && showMenu(activity, icon, info, target,
+                        if (activity != null && target != null && profile != null && showMenu(activity, icon, info, target,
                                 profile, uninstallTarget, canUninstall, uninstall)) {
-                            return null;
+                            report(reported, "Workspace app menu opened");
+                            return true;
                         }
+                        report(reported, "Workspace icon is missing its activity, component, or user");
+                    } else {
+                        report(reported, "Workspace callback reached without an eligible app icon");
                     }
                 } catch (ReflectiveOperationException | RuntimeException error) {
                     Log.w(TAG, "Unable to show app actions", error);
@@ -99,8 +100,21 @@ public final class LauncherIconMenuHooks {
             }
             return chain.proceed();
         });
-        module.deoptimize(listener);
-        Log.i(TAG, "Workspace app actions installed for " + layout.launcher());
+        Log.i(TAG, "Workspace app actions installed: " + listener.getDeclaringClass().getName());
+    }
+
+    private static void report(Set<String> reported, String message) {
+        if (reported.add(message)) Log.i(TAG, message);
+    }
+
+    private static Activity findActivity(Context context) {
+        while (context instanceof ContextWrapper wrapper) {
+            if (context instanceof Activity activity) return activity;
+            Context base = wrapper.getBaseContext();
+            if (base == context) break;
+            context = base;
+        }
+        return null;
     }
 
     private static boolean showMenu(Activity activity, View icon, Object info, ComponentName component,

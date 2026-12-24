@@ -37,9 +37,13 @@ final class LauncherMaskLocator {
     record Renderer(String owner, String drawMethod, String paintField, boolean primary) {}
     record Folder(String owner, String drawMethod, String sizeField, String leftField,
                   String topField, String viewField, String scaleField) {}
+    record IconMenu(String listenerOwner, String listenerField, String itemOwner,
+                    String intentMethod, String userField, String typeField) {}
     record Features(Target mask, List<Renderer> renderers, String iconFactory,
                     Folder folder, String wallpaperSnapshot, String wallpaperCaller,
-                    String itemTypeOwner, String itemTypeField) {}
+                    String itemTypeOwner, String itemTypeField, IconMenu iconMenu) {}
+
+    private record MenuItem(String owner, String intent, String user, String type) {}
 
     private static final class Accumulator {
         final List<String> wrappers = new ArrayList<>();
@@ -50,6 +54,8 @@ final class LauncherMaskLocator {
         final List<String> wallpaperSnapshots = new ArrayList<>();
         final List<String> wallpaperCallers = new ArrayList<>();
         final List<DexField> itemTypes = new ArrayList<>();
+        final List<DexField> workspaceListeners = new ArrayList<>();
+        final List<MenuItem> menuItems = new ArrayList<>();
     }
 
     static Target find(String... apks) throws IOException {
@@ -92,12 +98,17 @@ final class LauncherMaskLocator {
         String snapshot = unique(out.wallpaperSnapshots);
         String caller = unique(out.wallpaperCallers);
         DexField item = unique(out.itemTypes);
+        DexField listener = unique(out.workspaceListeners);
+        MenuItem menuItem = unique(out.menuItems);
+        IconMenu iconMenu = listener == null || menuItem == null ? null
+                : new IconMenu(binary(listener.owner()), listener.name(), binary(menuItem.owner()),
+                        menuItem.intent(), menuItem.user(), menuItem.type());
         return new Features(mask, renderers,
                 factory == null ? null : binary(factory), folder,
                 snapshot == null ? null : binary(snapshot),
                 caller == null ? null : binary(caller),
                 item == null ? null : binary(item.owner()),
-                item == null ? null : item.name());
+                item == null ? null : item.name(), iconMenu);
     }
 
     private static <T> T unique(Collection<T> values) {
@@ -194,11 +205,46 @@ final class LauncherMaskLocator {
             throw new IllegalArgumentException("Bad ULEB128");
         }
 
+        void collectIconMenu(Definition def, Accumulator out) {
+            if (def.owner().equals("Lcom/android/launcher3/Workspace;")) {
+                for (Body body : def.bodies()) {
+                    Method m = body.method();
+                    if (!m.name().equals("getWorkspaceChildOnLongClickListener") || !m.args().isEmpty()) continue;
+                    DexField listener = unique(fieldRefs(body).stream()
+                            .filter(f -> f.type().startsWith("L"))
+                            .collect(java.util.stream.Collectors.toList()));
+                    if (listener != null) out.workspaceListeners.add(listener);
+                }
+            }
+            if (!def.owner().equals("Lcom/android/launcher3/SecondaryDropTarget;")) return;
+            for (Body body : def.bodies()) {
+                Method m = body.method();
+                if (!m.name().equals("getUninstallTarget") || !m.args().matches("L[^;]+;")
+                        || !m.result().equals("Landroid/content/ComponentName;")) continue;
+                Set<Method> calls = calls(body);
+                if (!has(calls, "Landroid/content/pm/LauncherApps;", "resolveActivity")) continue;
+                Method intent = unique(calls.stream().filter(c -> c.owner().equals(m.args())
+                        && c.args().isEmpty() && c.result().equals("Landroid/content/Intent;"))
+                        .collect(java.util.stream.Collectors.toList()));
+                List<DexField> modelFields = fieldRefs(body).stream()
+                        .filter(f -> f.owner().equals(m.args())).collect(java.util.stream.Collectors.toList());
+                DexField user = unique(modelFields.stream()
+                        .filter(f -> f.type().equals("Landroid/os/UserHandle;"))
+                        .collect(java.util.stream.Collectors.toList()));
+                DexField type = unique(modelFields.stream().filter(f -> f.type().equals("I"))
+                        .collect(java.util.stream.Collectors.toList()));
+                if (intent != null && user != null && type != null) {
+                    out.menuItems.add(new MenuItem(m.args(), intent.name(), user.name(), type.name()));
+                }
+            }
+        }
+
         void collect(Accumulator out) {
             Map<String, Definition> byName = new HashMap<>();
             for (Definition def : definitions) byName.put(def.owner(), def);
             Set<String> candidates = new HashSet<>();
             for (Definition def : definitions) {
+                collectIconMenu(def, out);
                 if (WRAPPER.equals(def.parent())) {
                     boolean ctor = false, draw = false, bounds = false;
                     for (Body body : def.bodies()) {

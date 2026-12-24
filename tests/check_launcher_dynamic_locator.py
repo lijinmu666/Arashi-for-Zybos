@@ -1,6 +1,6 @@
 """Validate the fail-closed Quickstep DEX locator against supplied launcher APKs.
 
-Usage: python3 tests/check_launcher_dynamic_locator.py <android12-launcher.apk> <android14-launcher.apk>
+Usage: python3 tests/check_launcher_dynamic_locator.py <launcher.apk> [launcher.apk ...]
 """
 from pathlib import Path
 import shutil
@@ -9,8 +9,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-if len(sys.argv) != 3:
-    raise SystemExit("usage: check_launcher_dynamic_locator.py <android12.apk> <android14.apk>")
+if len(sys.argv) < 2:
+    raise SystemExit("usage: check_launcher_dynamic_locator.py <launcher.apk> [launcher.apk ...]")
 
 probe = r'''
 package com.lijinmu.arashi.xposed.hooks;
@@ -27,6 +27,9 @@ public final class LocatorProbe {
         "missing wallpaper coroutine targets");
     require(found.itemTypeOwner() != null && found.itemTypeField() != null,
         "missing item-type target");
+    require(found.iconMenu() != null, "missing workspace app-menu listener target");
+    require(!found.iconMenu().listenerOwner().isEmpty(), "missing listener owner");
+    require(!found.iconMenu().itemOwner().isEmpty(), "missing app model owner");
     boolean hasPrimary = false;
     for (LauncherMaskLocator.Renderer renderer : found.renderers()) {
       require(renderer.owner().indexOf('.') > 0 && !renderer.drawMethod().isEmpty(),
@@ -38,7 +41,7 @@ public final class LocatorProbe {
       }
     }
     require(hasPrimary, "missing primary renderer");
-    System.out.println("dynamic launcher locator passed: " + path);
+    System.out.println("dynamic launcher locator passed: " + path + " -> " + found.iconMenu());
   }
   public static void main(String[] paths) throws Exception {
     for (String path : paths) check(path);
