@@ -5,7 +5,6 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
@@ -86,7 +85,8 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
     }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var railExpanded by rememberSaveable { mutableStateOf(false) }
-    val floating = !landscape && style == 1
+    val floating = style == 1
+    val showRail = landscape && !floating
     val pages = ArashiTab.entries
     val pager = rememberPagerState { pages.size }
     val scope = rememberCoroutineScope()
@@ -110,7 +110,7 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (!landscape && !floating) NavigationBar {
+            if (!showRail && !floating) NavigationBar {
                 labels.forEachIndexed { index, label ->
                     NavigationBarItem(
                         selected = pager.targetPage == index, onClick = { select(index) },
@@ -124,7 +124,7 @@ internal fun ArashiNavigation(a: ComponentActivity, content: @Composable (Arashi
         // draws dialogs and dimming above both navigation styles.
         Box(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxSize()) {
-                if (landscape) {
+                if (showRail) {
                     LandscapeNavigationRail(
                         expanded = railExpanded,
                         onToggle = { railExpanded = !railExpanded },
@@ -253,15 +253,15 @@ private fun LandscapeNavigationRail(
     onSelected: (Int) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    val width by animateDpAsState(
-        targetValue = if (expanded) 192.dp else 80.dp,
+    val expansion by animateFloatAsState(
+        targetValue = if (expanded) 1f else 0f,
         animationSpec = tween(220),
-        label = "Navigation rail width",
+        label = "Navigation rail expansion",
     )
     Column(
         Modifier.fillMaxHeight()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
-            .width(width)
+            .width(80.dp + 112.dp * expansion)
             .clip(RectangleShape)
             .padding(top = 12.dp),
     ) {
@@ -277,14 +277,14 @@ private fun LandscapeNavigationRail(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             tabs.forEachIndexed { index, tab ->
-                LandscapeRailItem(tab, expanded, selected == index) { onSelected(index) }
+                LandscapeRailItem(tab, expansion, selected == index) { onSelected(index) }
             }
         }
     }
 }
 
 @Composable
-private fun LandscapeRailItem(tab: ArashiTab, expanded: Boolean, selected: Boolean, onClick: () -> Unit) {
+private fun LandscapeRailItem(tab: ArashiTab, expansion: Float, selected: Boolean, onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -301,27 +301,31 @@ private fun LandscapeRailItem(tab: ArashiTab, expanded: Boolean, selected: Boole
         selected = selected, interactionSource = interaction, indication = null,
         role = Role.Tab, onClick = onClick,
     )
-    if (expanded) {
-        Row(
-            Modifier.width(120.dp).height(48.dp).clip(CircleShape)
-                .background(indicator).then(click).padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    Box(
+        Modifier.width(56.dp + 64.dp * expansion)
+            .height(60.dp - 12.dp * expansion)
+            .clip(CircleShape)
+            .then(click),
+    ) {
+        Box(
+            Modifier.offset(x = 2.dp * (1f - expansion), y = 6.dp * (1f - expansion))
+                .size(52.dp + 68.dp * expansion, 30.dp + 18.dp * expansion)
+                .background(indicator, CircleShape),
+        )
+        Icon(
+            tab.icon, contentDescription = null, tint = tint,
+            modifier = Modifier.offset(x = 16.dp, y = 9.dp + 3.dp * expansion).size(24.dp),
+        )
+        Box(
+            Modifier.offset(x = 4.dp + 46.dp * expansion, y = 36.dp - 24.dp * expansion)
+                .size(48.dp, 24.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
-            Text(tab.label, color = tint, fontSize = 14.sp, maxLines = 1, softWrap = false)
-        }
-    } else {
-        Column(
-            Modifier.fillMaxWidth().height(60.dp).clip(CircleShape).then(click),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Box(Modifier.size(52.dp, 30.dp).background(indicator, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(24.dp))
-            }
-            Spacer(Modifier.height(3.dp))
-            Text(tab.label, color = tint, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 1, softWrap = false)
+            Text(
+                tab.label, color = tint,
+                fontSize = (11f + 3f * expansion).sp, lineHeight = 18.sp,
+                maxLines = 1, softWrap = false,
+            )
         }
     }
 }
