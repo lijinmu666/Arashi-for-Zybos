@@ -30,6 +30,9 @@ public final class LocatorProbe {
     require(found.iconMenu() != null, "missing workspace app-menu listener target");
     require(!found.iconMenu().listenerOwner().isEmpty(), "missing listener owner");
     require(!found.iconMenu().itemOwner().isEmpty(), "missing app model owner");
+    require(!found.iconMenu().dragOwner().isEmpty() && !found.iconMenu().dragMethod().isEmpty(),
+        "missing native drag entry target");
+    require(!found.iconMenu().preDragField().isEmpty(), "missing native pre-drag condition");
     boolean hasPrimary = false;
     for (LauncherMaskLocator.Renderer renderer : found.renderers()) {
       require(renderer.owner().indexOf('.') > 0 && !renderer.drawMethod().isEmpty(),
