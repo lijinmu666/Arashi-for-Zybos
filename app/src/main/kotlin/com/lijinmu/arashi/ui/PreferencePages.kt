@@ -291,6 +291,10 @@ internal fun SettingsPage(
         }
     }, second = {
         Group("高级设置") {
+            Link("重置不再提示", "重新显示已关闭的功能提示") {
+                FeatureNotice.reset(a)
+                MiuixPages.showMessage(a, "已重置", "下次使用相关功能时会再次显示提示。")
+            }
             var ignoreHookRestrictions by rememberIgnoreHookRestrictions(a)
             SwitchPreference(
                 title = "关闭 Hook 版本限制",
