@@ -41,9 +41,12 @@ final class LauncherMaskLocator {
                     String itemOwner, String intentMethod, String userField, String typeField,
                     String dragOwner, String dragMethod, String dragOptionsOwner,
                     String preDragField) {}
+    record NotificationDot(String dispatch, String infoField, String countMethod,
+                           Method draw, DexField bounds, DexField scale, DexField color,
+                           List<DexField> positions) {}
     record Features(Target mask, List<Renderer> renderers, String iconFactory,
                     Folder folder, String wallpaperSnapshot, String wallpaperCaller,
-                    String itemTypeOwner, String itemTypeField, IconMenu iconMenu) {}
+                    String itemTypeOwner, String itemTypeField, IconMenu iconMenu, NotificationDot notificationDot) {}
 
     private record MenuItem(String owner, String intent, String user, String type) {}
 
@@ -59,6 +62,7 @@ final class LauncherMaskLocator {
         final List<DexField> workspaceListeners = new ArrayList<>();
         final List<MenuItem> menuItems = new ArrayList<>();
         final List<Method> dragEntries = new ArrayList<>();
+        final List<NotificationDot> notificationDots = new ArrayList<>();
         final List<DexField> preDragFields = new ArrayList<>();
     }
 
@@ -117,7 +121,7 @@ final class LauncherMaskLocator {
                 snapshot == null ? null : binary(snapshot),
                 caller == null ? null : binary(caller),
                 item == null ? null : binary(item.owner()),
-                item == null ? null : item.name(), iconMenu);
+                item == null ? null : item.name(), iconMenu, unique(out.notificationDots));
     }
 
     private static <T> T unique(Collection<T> values) {
@@ -129,7 +133,7 @@ final class LauncherMaskLocator {
         return List.copyOf(new LinkedHashSet<>(values));
     }
 
-    private static String binary(String descriptor) {
+    static String binary(String descriptor) {
         return descriptor.substring(1, descriptor.length() - 1).replace('/', '.');
     }
 
@@ -319,6 +323,7 @@ final class LauncherMaskLocator {
                 }
             }
 
+            collectNotificationDot(out, byName);
             collectRenderers(out, byName);
             collectFolder(out, byName);
             collectWallpaper(out);
@@ -354,6 +359,67 @@ final class LauncherMaskLocator {
                     }
                 }
             }
+        }
+
+        private void collectNotificationDot(Accumulator out, Map<String, Definition> byName) {
+            Definition bubble = byName.get(BUBBLE);
+            if (bubble == null) return;
+            for (Body dispatch : bubble.bodies()) {
+                if (!dispatch.method().args().equals(CANVAS) || !dispatch.method().result().equals("V")
+                        || !has(calls(dispatch), BUBBLE, "getIconBounds")) continue;
+                List<DexField> dispatchFields = fieldRefs(dispatch);
+                for (Method draw : calls(dispatch)) {
+                    if (!draw.args().startsWith(CANVAS) || !draw.result().equals("V")) continue;
+                    String params = draw.args().substring(CANVAS.length());
+                    if (!params.matches("L[^;]+;")) continue;
+                    Definition renderer = byName.get(draw.owner());
+                    if (renderer == null || dispatchFields.stream().noneMatch(f ->
+                            f.owner().equals(BUBBLE) && f.type().equals(draw.owner()))) continue;
+                    Body body = renderer.bodies().stream().filter(b -> b.method().equals(draw))
+                            .findFirst().orElse(null);
+                    if (body == null || !has(calls(body), CANVAS, "drawCircle")
+                            || !has(calls(body), CANVAS, "scale")) continue;
+
+                    List<DexField> fields = fieldRefs(body);
+                    DexField bounds = referencedField(fields, params, RECT);
+                    DexField scale = referencedField(fields, params, "F");
+                    DexField color = referencedField(fields, params, "I");
+                    List<DexField> positions = fields.stream()
+                            .filter(f -> f.owner().equals(draw.owner()) && f.type().equals("[F"))
+                            .distinct().collect(java.util.stream.Collectors.toList());
+                    if (bounds == null || scale == null || color == null || positions.isEmpty()
+                            || positions.size() > 2) continue;
+                    for (Body update : bubble.bodies()) {
+                        if (!has(calls(update), "Landroid/widget/TextView;", "setContentDescription")
+                                && !has(calls(update), VIEW, "setContentDescription")
+                                && !has(calls(update), BUBBLE, "setContentDescription")) continue;
+                        List<DexField> updateFields = fieldRefs(update);
+                        for (Method count : calls(update)) {
+                            if (!count.args().isEmpty() || !count.result().equals("I")
+                                    || !byName.containsKey(count.owner())) continue;
+                            DexField info = referencedField(updateFields, BUBBLE, count.owner());
+                            if (info == null || !isDotCount(byName.get(count.owner()), count)) continue;
+                            out.notificationDots.add(new NotificationDot(dispatch.method().name(),
+                                    info.name(), count.name(), draw, bounds, scale, color, positions));
+                        }
+                    }
+                }
+            }
+        }
+
+        private boolean isDotCount(Definition info, Method count) {
+            for (Body body : info.bodies()) {
+                if (!body.method().equals(count)) continue;
+                return referencedField(fieldRefs(body), info.owner(), "I") != null
+                        && (count.name().equals("getNotificationCount")
+                            || has(calls(body), "Ljava/lang/Math;", "min"));
+            }
+            return false;
+        }
+
+        private DexField referencedField(List<DexField> fields, String owner, String type) {
+            return unique(fields.stream().filter(f -> f.owner().equals(owner) && f.type().equals(type))
+                    .collect(java.util.stream.Collectors.toList()));
         }
 
         private void collectRenderers(Accumulator out, Map<String, Definition> byName) {
