@@ -2,6 +2,7 @@ package com.lijinmu.arashi.xposed.hooks;
 
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.util.Log;
 import android.view.View;
@@ -60,9 +61,62 @@ public final class LauncherIconSizeHooks {
             });
             activeSize = small ? 2 : 1;
             Log.i(TAG, "Workspace icon renderer: " + draw.getDeclaringClass().getName());
+            hookHomeAnimation(module, loader, bubble, workspace, hotseat, folderPage, getIcon);
         } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
             Log.w(TAG, "Workspace icon drawing hook unavailable", error);
         }
+    }
+
+    private static void hookHomeAnimation(XposedModule module, ClassLoader loader, Class<?> bubble,
+                                          Class<?> workspace, Class<?> hotseat, Class<?> folderPage,
+                                          Method getIcon) throws ReflectiveOperationException {
+        Class<?> floating = loader.loadClass(PREFIX + "views.FloatingIconView");
+        Method boundsMethod = null;
+        for (Method method : floating.getDeclaredMethods()) {
+            Class<?>[] parameters = method.getParameterTypes();
+            if (!method.getName().equals("getLocationBoundsForView")
+                    || method.getReturnType() != void.class || !Modifier.isStatic(method.getModifiers())
+                    || parameters.length != 5 || parameters[1] != View.class
+                    || parameters[2] != boolean.class || parameters[3] != RectF.class
+                    || parameters[4] != Rect.class) continue;
+            if (boundsMethod != null) throw new NoSuchMethodException("Ambiguous floating icon bounds");
+            boundsMethod = method;
+        }
+        if (boundsMethod == null) throw new NoSuchMethodException("Floating icon bounds");
+        boundsMethod.setAccessible(true);
+        module.hook(boundsMethod).intercept(chain -> {
+            Object result = chain.proceed();
+            if (!Boolean.FALSE.equals(chain.getArg(2))
+                    || !(chain.getArg(1) instanceof View target)
+                    || !isWorkspaceIcon(target, workspace, hotseat, folderPage)
+                    || !(chain.getArg(3) instanceof RectF bounds) || bounds.isEmpty()) return result;
+            try {
+                View icon = target;
+                if (!bubble.isInstance(icon)) {
+                    Method getBubbleText = target.getClass().getMethod("getBubbleText");
+                    Object child = getBubbleText.invoke(target);
+                    if (!bubble.isInstance(child)) return result;
+                    icon = (View) child;
+                }
+                if (getIcon.invoke(icon) instanceof Drawable drawable) {
+                    float scale = scaleFor(icon, drawable.getBounds(), folderPage);
+                    bounds.inset(bounds.width() * (1f - scale) / 2f,
+                            bounds.height() * (1f - scale) / 2f);
+                }
+            } catch (ReflectiveOperationException | RuntimeException unavailable) {
+                // A folder preview or an unrecognized wrapper keeps its native animation bounds.
+            }
+            return result;
+        });
+        Class<?> launcher = boundsMethod.getParameterTypes()[0];
+        for (String name : new String[] { "getLocationBoundsForView", "matchPositionOf" }) {
+            try {
+                module.deoptimize(floating.getDeclaredMethod(name, launcher, View.class, boolean.class, RectF.class));
+            } catch (NoSuchMethodException ignored) {
+                // Some builds call the five-argument bounds method directly.
+            }
+        }
+        Log.i(TAG, "Return-to-home animation uses workspace icon size");
     }
 
     static float scaleFor(View view, Rect bounds, Class<?> folderPage) {
