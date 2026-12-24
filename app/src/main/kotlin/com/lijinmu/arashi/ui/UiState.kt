@@ -10,6 +10,7 @@ import com.lijinmu.arashi.tools.QuickCommandController
 import com.lijinmu.arashi.xposed.HookScopes
 import com.lijinmu.arashi.xposed.ModuleRuntimeStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
@@ -33,18 +34,29 @@ internal fun rememberSystemServerActivation(a: androidx.activity.ComponentActivi
 
 @Composable
 internal fun rememberModuleRuntimeStatus(a: ComponentActivity): State<ModuleRuntimeStatus?> {
-    return produceState<ModuleRuntimeStatus?>(null, a) {
-        while (true) {
-            if (a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                value = withContext(Dispatchers.IO) {
-                    // Preserve the existing remote settings and system activation synchronization.
-                    HookScopes.read(a)
-                    HookScopes.readModuleStatus(a)
-                }
+    val status = remember(a) { mutableStateOf<ModuleRuntimeStatus?>(null) }
+    LaunchedEffect(a) {
+        suspend fun refresh() {
+            status.value = withContext(Dispatchers.IO) {
+                // Preserve the existing remote settings and system activation synchronization.
+                HookScopes.read(a)
+                HookScopes.readModuleStatus(a)
             }
-            delay(2000)
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                launch { refresh() }
+            }
+        }
+        a.lifecycle.addObserver(observer)
+        if (a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) refresh()
+        try {
+            awaitCancellation()
+        } finally {
+            a.lifecycle.removeObserver(observer)
         }
     }
+    return status
 }
 
 internal const val IGNORE_HOOK_VERSION_LIMITS = "ignore_hook_version_limits"
