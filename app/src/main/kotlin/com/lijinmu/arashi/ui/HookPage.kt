@@ -11,7 +11,6 @@ import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
-import android.widget.ProgressBar
 import androidx.activity.compose.BackHandler
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
@@ -34,6 +33,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -277,10 +277,8 @@ private val hookGroups = listOf(
     HookCategory("桌面", MiuixIcons.Home, listOf(
         HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
         HookItem("恢复桌面空白长按", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
-        HookItem("恢复桌面图标长按菜单", "长按应用图标打开应用信息和卸载菜单", HookConfig.KEY_LAUNCHER_ICON_MENU),
         HookItem("恢复桌面移除操作", "允许将桌面快捷方式和小组件拖至移除区域删除", HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL),
         HookItem("恢复系统图标遮罩", "移除桌面自定义图标裁剪，使普通应用图标跟随系统遮罩。重启桌面后生效", HookConfig.KEY_RESTORE_SYSTEM_ICON_MASK),
-        HookItem("隐藏应用快捷方式角标", "隐藏桌面快捷方式右下角的来源应用图标", HookConfig.KEY_HIDE_SHORTCUT_BADGE),
         HookItem("恢复原版最近任务页面", "恢复 Quickstep 平板网格任务卡片、截图操作及原生全部清除，移除厂商标题和底部清理按钮。重启桌面后生效", HookConfig.KEY_RESTORE_OVERVIEW),
         HookItem("恢复最近任务菜单", "恢复最近任务图标菜单，并解除分屏菜单的卡片位置限制", HookConfig.KEY_RECENTS_TASK_MENU),
     ), packages = listOf("com.zuoyebang.iot.pad.launcher14", "com.android.launcher3")),
@@ -298,7 +296,6 @@ private val hookGroups = listOf(
 
 // Show a subtitle only where the title leaves out scope, compatibility or behavior.
 private fun hookSummary(key: String): String? = when (key) {
-    HookConfig.KEY_LAUNCHER_ICON_MENU -> "长按桌面应用图标查看应用信息或卸载"
     HookConfig.KEY_DEV_OPTIONS -> "可直接打开无障碍、开发者选项、VPN、证书、代理等受限页面"
     HookConfig.KEY_PACKAGE_UPDATE -> "解除厂商对更新发起方的限制"
     HookConfig.KEY_PACKAGE_INSTALLER_ERROR_TEXT -> "恢复解析失败和 APK 无效时的错误文案"
@@ -572,13 +569,9 @@ internal fun HookPage(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("正在重启作用域应用，请稍候…")
-                    AndroidView(
-                        factory = { context ->
-                            ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
-                                isIndeterminate = true
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 6.dp,
                     )
                 }
             }
