@@ -36,7 +36,7 @@ final class LauncherMaskLocator {
     record Cache(String owner, String name) {}
     record Renderer(String owner, String drawMethod, String paintField, boolean primary) {}
     record Folder(String owner, String drawMethod, String sizeField, String leftField,
-                  String topField, String viewField, String scaleField) {}
+                  String topField, String viewField, String scaleField, Method setup) {}
     record IconMenu(String listenerOwner, String listenerField, String listenerType,
                     String itemOwner, String intentMethod, String userField, String typeField,
                     String dragOwner, String dragMethod, String dragOptionsOwner,
@@ -44,9 +44,10 @@ final class LauncherMaskLocator {
     record NotificationDot(String dispatch, String infoField, String countMethod,
                            Method draw, DexField bounds, DexField scale, DexField color,
                            List<DexField> positions) {}
+    record FolderDot(String dispatch, String infoField, String countField) {}
     record Features(Target mask, List<Renderer> renderers, String iconFactory,
                     Folder folder, String wallpaperSnapshot, String wallpaperCaller,
-                    String itemTypeOwner, String itemTypeField, IconMenu iconMenu, NotificationDot notificationDot) {}
+                    String itemTypeOwner, String itemTypeField, IconMenu iconMenu, NotificationDot notificationDot, FolderDot folderDot) {}
 
     private record MenuItem(String owner, String intent, String user, String type) {}
 
@@ -62,6 +63,7 @@ final class LauncherMaskLocator {
         final List<DexField> workspaceListeners = new ArrayList<>();
         final List<MenuItem> menuItems = new ArrayList<>();
         final List<Method> dragEntries = new ArrayList<>();
+        final List<FolderDot> folderDots = new ArrayList<>();
         final List<NotificationDot> notificationDots = new ArrayList<>();
         final List<DexField> preDragFields = new ArrayList<>();
     }
@@ -121,7 +123,7 @@ final class LauncherMaskLocator {
                 snapshot == null ? null : binary(snapshot),
                 caller == null ? null : binary(caller),
                 item == null ? null : binary(item.owner()),
-                item == null ? null : item.name(), iconMenu, unique(out.notificationDots));
+                item == null ? null : item.name(), iconMenu, unique(out.notificationDots), unique(out.folderDots));
     }
 
     private static <T> T unique(Collection<T> values) {
@@ -401,7 +403,29 @@ final class LauncherMaskLocator {
                             if (info == null || !isDotCount(byName.get(count.owner()), count)) continue;
                             out.notificationDots.add(new NotificationDot(dispatch.method().name(),
                                     info.name(), count.name(), draw, bounds, scale, color, positions));
+                            collectFolderDot(out, byName, draw);
                         }
+                    }
+                }
+            }
+        }
+
+        private void collectFolderDot(Accumulator out, Map<String, Definition> byName, Method draw) {
+            Definition folder = byName.get(FOLDER_ICON);
+            if (folder == null) return;
+            for (Body dispatch : folder.bodies()) {
+                if (!dispatch.method().args().equals(CANVAS) || !calls(dispatch).contains(draw)) continue;
+                List<DexField> fields = fieldRefs(dispatch);
+                for (Method call : calls(dispatch)) {
+                    if (!call.args().isEmpty() || !call.result().equals("Z")) continue;
+                    Definition info = byName.get(call.owner());
+                    DexField state = referencedField(fields, FOLDER_ICON, call.owner());
+                    if (state == null || info == null) continue;
+                    for (Body predicate : info.bodies()) {
+                        if (!predicate.method().equals(call)) continue;
+                        DexField count = referencedField(fieldRefs(predicate), info.owner(), "I");
+                        if (count != null) out.folderDots.add(new FolderDot(
+                                dispatch.method().name(), state.name(), count.name()));
                     }
                 }
             }
@@ -490,10 +514,17 @@ final class LauncherMaskLocator {
                 }
                 DexField scale = unique(scales);
                 if (scale == null) continue;
+                Method setup = unique(def.bodies().stream().filter(b -> {
+                    Method candidate = b.method();
+                    if (!candidate.args().startsWith("Landroid/content/Context;")
+                            || !candidate.args().endsWith(VIEW + "II") || !candidate.result().equals("V")) return false;
+                    List<DexField> writes = fieldRefs(b);
+                    return writes.containsAll(ints.subList(0, 3));
+                }).map(Body::method).collect(java.util.stream.Collectors.toList()));
                 // The native path is built from top, left and the unscaled side in that order.
                 out.folders.add(new Folder(binary(def.owner()), m.name(),
                         ints.get(2).name(), ints.get(1).name(), ints.get(0).name(),
-                        view, scale.name()));
+                        view, scale.name(), setup));
             }
         }
 

@@ -1,5 +1,6 @@
 package com.lijinmu.arashi.xposed.hooks;
 
+import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -14,7 +15,7 @@ import io.github.libxposed.api.XposedModule;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-/** Folder preview background; leaves child previews and notification dots intact. */
+/** Adjusts the native folder preview geometry and optionally its background shape. */
 public final class LauncherFolderHooks {
     private LauncherFolderHooks() {}
 
@@ -34,6 +35,39 @@ public final class LauncherFolderHooks {
             Field top = declared(background, found.topField());
             Field owner = declared(background, found.viewField());
             Field scale = declared(background, found.scaleField());
+            if (found.setup() != null && ConfigManager.isEnabled(HookConfig.KEY_LAUNCHER_ICON_SIZE)) {
+                Class<?> icon = loader.loadClass("com.android.launcher3.folder.FolderIcon");
+                String contextType = "Landroid/content/Context;";
+                String setupArgs = found.setup().args();
+                int contextEnd = setupArgs.indexOf(';', contextType.length()) + 1;
+                Class<?> activityContext = loader.loadClass(LauncherMaskLocator.binary(
+                        setupArgs.substring(contextType.length(), contextEnd)));
+                for (Method candidate : background.getDeclaredMethods()) {
+                    Class<?>[] args = candidate.getParameterTypes();
+                    if (!candidate.getName().equals(found.setup().name()) || args.length != 5
+                            || args[0] != Context.class || args[1] != activityContext || args[2] != View.class
+                            || args[3] != int.class || args[4] != int.class
+                            || candidate.getReturnType() != void.class) continue;
+                    candidate.setAccessible(true);
+                    module.hook(candidate).intercept(chain -> {
+                        Object result = chain.proceed();
+                        float factor = LauncherIconSizeHooks.folderScale();
+                        if (factor != 1f && icon.isInstance(chain.getArg(2))) {
+                            Object target = chain.getThisObject();
+                            int original = size.getInt(target);
+                            if (original > 0) {
+                                int resized = Math.max(1, Math.round(original * factor));
+                                int inset = (original - resized) / 2;
+                                size.setInt(target, resized);
+                                left.setInt(target, left.getInt(target) + inset);
+                                top.setInt(target, top.getInt(target) + inset);
+                            }
+                        }
+                        return result;
+                    });
+                    break;
+                }
+            }
             module.hook(draw).intercept(chain -> {
                 if (!ConfigManager.isEnabledCached(HookConfig.KEY_IOS_ICONS)) return chain.proceed();
                 Object target = chain.getThisObject();

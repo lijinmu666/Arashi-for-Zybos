@@ -30,17 +30,18 @@ public final class LauncherNotificationCountHooks {
                 Log.i(TAG, "No unique notification dot renderer; keeping original dots");
                 return;
             }
-            install(module, loader, features.notificationDot());
+            install(module, loader, features.notificationDot(), features.folderDot());
         } catch (java.io.IOException | ReflectiveOperationException | RuntimeException | LinkageError e) {
             Log.w(TAG, "Notification badge hook unavailable", e);
         }
     }
 
-    private static void install(XposedModule module, ClassLoader loader, LauncherMaskLocator.NotificationDot dot)
+    private static void install(XposedModule module, ClassLoader loader, LauncherMaskLocator.NotificationDot dot, LauncherMaskLocator.FolderDot folderDot)
             throws ReflectiveOperationException {
         Class<?> bubble = loader.loadClass(PREFIX + "BubbleTextView");
         Class<?> workspace = loader.loadClass(PREFIX + "Workspace");
         Class<?> hotseat = loader.loadClass(PREFIX + "Hotseat");
+        Class<?> folderPage = loader.loadClass(PREFIX + "folder.FolderPagedView");
         Class<?> renderer = loader.loadClass(LauncherMaskLocator.binary(dot.draw().owner()));
         Class<?> params = loader.loadClass(LauncherMaskLocator.binary(dot.bounds().owner()));
         Method dispatch = method(bubble, dot.dispatch(), void.class, Canvas.class);
@@ -55,15 +56,14 @@ public final class LauncherNotificationCountHooks {
             positions[i] = field(renderer, dot.positions().get(i).name());
         }
 
-        ThreadLocal<View> drawingIcon = new ThreadLocal<>();
+        ThreadLocal<BadgeOwner> drawingIcon = new ThreadLocal<>();
         ThreadLocal<BadgePaint> paint = ThreadLocal.withInitial(BadgePaint::new);
         module.hook(draw).intercept(chain -> {
-            View view = drawingIcon.get();
+            BadgeOwner owner = drawingIcon.get();
             try {
-                if (view != null) {
-                    Object state = info.get(view);
+                if (owner != null) {
                     Object args = chain.getArg(1);
-                    int number = state == null ? 0 : (int) count.invoke(state);
+                    int number = owner.count();
                     if (args != null && number > 0) {
                         Rect iconBounds = (Rect) bounds.get(args);
                         float animation = scale.getFloat(args);
@@ -76,7 +76,8 @@ public final class LauncherNotificationCountHooks {
                         }
                         if (iconBounds != null && !iconBounds.isEmpty() && animation > 0 && right != null
                                 && paint.get().draw((Canvas) chain.getArg(0), iconBounds, right, animation,
-                                        LauncherIconSizeHooks.scaleFor(view, iconBounds), color.getInt(args), number)) {
+                                        owner.folder() ? 1f : LauncherIconSizeHooks.scaleFor(
+                                                owner.view(), iconBounds, folderPage), color.getInt(args), number)) {
                             return null;
                         }
                     }
@@ -86,16 +87,55 @@ public final class LauncherNotificationCountHooks {
             }
             return chain.proceed();
         });
-        module.hook(dispatch).intercept(chain -> {
-            View prior = drawingIcon.get();
-            if (ConfigManager.isEnabledCached(HookConfig.KEY_LAUNCHER_NOTIFICATION_COUNT)
-                    && chain.getThisObject() instanceof View view
-                    && LauncherIconSizeHooks.isWorkspaceIcon(view, workspace, hotseat)) {
-                drawingIcon.set(view);
-            } else {
-                drawingIcon.remove();
-            }
+        hookDispatch(module, dispatch, drawingIcon, workspace, hotseat, folderPage, false, view -> {
+            Object state = info.get(view);
+            return state == null ? 0 : (int) count.invoke(state);
+        });
+        keepDotVisible(module, bubble, workspace, hotseat, folderPage);
+        deoptimizeDrawEntry(module, bubble, "onDraw");
+
+        if (folderDot != null) {
             try {
+                Class<?> folder = loader.loadClass(PREFIX + "folder.FolderIcon");
+                Field folderInfo = field(folder, folderDot.infoField());
+                Field folderCount = field(folderInfo.getType(), folderDot.countField());
+                hookDispatch(module, method(folder, folderDot.dispatch(), void.class, Canvas.class),
+                        drawingIcon, workspace, hotseat, folderPage, true, view -> {
+                            Object state = folderInfo.get(view);
+                            return state == null ? 0 : folderCount.getInt(state);
+                        });
+                keepDotVisible(module, folder, workspace, hotseat, folderPage);
+                deoptimizeDrawEntry(module, folder, "dispatchDraw");
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError error) {
+                Log.w(TAG, "Folder count hook unavailable", error);
+            }
+        }
+        Log.i(TAG, "Notification count renderer: " + renderer.getName());
+    }
+
+    private record BadgeOwner(View view, int count, boolean folder) {}
+
+    private interface Counter {
+        int count(View view) throws ReflectiveOperationException;
+    }
+
+    private static void hookDispatch(XposedModule module, Method dispatch, ThreadLocal<BadgeOwner> drawingIcon,
+                                     Class<?> workspace, Class<?> hotseat, Class<?> folderPage,
+                                     boolean folder, Counter counter) {
+        module.hook(dispatch).intercept(chain -> {
+            BadgeOwner prior = drawingIcon.get();
+            drawingIcon.remove();
+            try {
+                if (ConfigManager.isEnabledCached(HookConfig.KEY_LAUNCHER_NOTIFICATION_COUNT)
+                        && chain.getThisObject() instanceof View view
+                        && LauncherIconSizeHooks.isWorkspaceIcon(view, workspace, hotseat, folderPage)) {
+                    try {
+                        int count = counter.count(view);
+                        if (count > 0) drawingIcon.set(new BadgeOwner(view, count, folder));
+                    } catch (ReflectiveOperationException | RuntimeException error) {
+                        Log.w(TAG, "Keeping original notification dot", error);
+                    }
+                }
                 return chain.proceed();
             } finally {
                 if (prior == null) drawingIcon.remove();
@@ -103,13 +143,33 @@ public final class LauncherNotificationCountHooks {
             }
         });
         module.deoptimize(dispatch);
-        // Vendor profiles can inline the dot dispatch into BubbleTextView.onDraw.
+    }
+
+    private static void keepDotVisible(XposedModule module, Class<?> owner,
+                                       Class<?> workspace, Class<?> hotseat, Class<?> folderPage) {
+        Method setter;
         try {
-            module.deoptimize(bubble.getDeclaredMethod("onDraw", Canvas.class));
-        } catch (NoSuchMethodException ignored) {
-            // The dispatch itself is still hooked on builds with a different draw entry.
+            setter = method(owner, "setForceHideDot", void.class, boolean.class);
+        } catch (NoSuchMethodException missing) {
+            return;
         }
-        Log.i(TAG, "Notification count renderer: " + renderer.getName());
+        module.hook(setter).intercept(chain -> {
+            if (Boolean.TRUE.equals(chain.getArg(0))
+                    && ConfigManager.isEnabledCached(HookConfig.KEY_LAUNCHER_NOTIFICATION_COUNT)
+                    && chain.getThisObject() instanceof View view
+                    && LauncherIconSizeHooks.isWorkspaceIcon(view, workspace, hotseat, folderPage)) {
+                return chain.proceed(new Object[] { false });
+            }
+            return chain.proceed();
+        });
+    }
+
+    private static void deoptimizeDrawEntry(XposedModule module, Class<?> owner, String name) {
+        try {
+            module.deoptimize(owner.getDeclaredMethod(name, Canvas.class));
+        } catch (NoSuchMethodException ignored) {
+            // The dispatch is still hooked on builds with a different draw entry.
+        }
     }
 
     private static Field field(Class<?> owner, String name) throws NoSuchFieldException {

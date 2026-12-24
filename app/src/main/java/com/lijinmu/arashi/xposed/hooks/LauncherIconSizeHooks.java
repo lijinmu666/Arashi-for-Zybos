@@ -32,6 +32,7 @@ public final class LauncherIconSizeHooks {
             Class<?> bubble = loader.loadClass(PREFIX + "BubbleTextView");
             Class<?> workspace = loader.loadClass(PREFIX + "Workspace");
             Class<?> hotseat = loader.loadClass(PREFIX + "Hotseat");
+            Class<?> folderPage = loader.loadClass(PREFIX + "folder.FolderPagedView");
             Method getIcon = bubble.getMethod("getIcon");
             Class<?> renderer = getIcon.getReturnType();
             if (!Drawable.class.isAssignableFrom(renderer) || renderer == Drawable.class) return;
@@ -44,9 +45,9 @@ public final class LauncherIconSizeHooks {
             module.hook(draw).intercept(chain -> {
                 Drawable icon = (Drawable) chain.getThisObject();
                 if (!(icon.getCallback() instanceof View view) || !bubble.isInstance(view)
-                        || !isWorkspaceIcon(view, workspace, hotseat)) return chain.proceed();
+                        || !isWorkspaceIcon(view, workspace, hotseat, folderPage)) return chain.proceed();
                 Rect bounds = icon.getBounds();
-                float scale = scaleFor(view, bounds);
+                float scale = scaleFor(view, bounds, folderPage);
                 if (scale == 1f) return chain.proceed();
                 Canvas canvas = (Canvas) chain.getArg(0);
                 int save = canvas.save();
@@ -64,17 +65,29 @@ public final class LauncherIconSizeHooks {
         }
     }
 
-    static float scaleFor(View view, Rect bounds) {
+    static float scaleFor(View view, Rect bounds, Class<?> folderPage) {
         int size = activeSize;
         int originalPx = Math.max(bounds.width(), bounds.height());
         if (size == 0 || originalPx <= 0) return 1f;
+        if (hasParent(view, folderPage)) return folderScale();
         float smallPx = QUICKSTEP_TABLET_ICON_DP * view.getResources().getDisplayMetrics().density;
         return (size == 2 ? smallPx : (originalPx + smallPx) / 2f) / originalPx;
     }
 
-    static boolean isWorkspaceIcon(View view, Class<?> workspace, Class<?> hotseat) {
+    static float folderScale() {
+        return activeSize == 2 ? 0.82f : activeSize == 1 ? 0.91f : 1f;
+    }
+
+    private static boolean hasParent(View view, Class<?> type) {
         for (ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
-            if (workspace.isInstance(parent) || hotseat.isInstance(parent)) return true;
+            if (type.isInstance(parent)) return true;
+        }
+        return false;
+    }
+
+    static boolean isWorkspaceIcon(View view, Class<?> workspace, Class<?> hotseat, Class<?> folderPage) {
+        for (ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
+            if (workspace.isInstance(parent) || hotseat.isInstance(parent) || folderPage.isInstance(parent)) return true;
         }
         return false;
     }
