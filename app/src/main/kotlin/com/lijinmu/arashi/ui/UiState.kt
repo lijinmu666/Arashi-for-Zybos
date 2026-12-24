@@ -42,7 +42,7 @@ internal fun rememberModuleRuntimeStatus(a: ComponentActivity): State<ModuleRunt
                     HookScopes.readModuleStatus(a)
                 }
             }
-            delay(1000)
+            delay(2000)
         }
     }
 }
