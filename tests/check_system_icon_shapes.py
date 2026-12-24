@@ -57,6 +57,16 @@ class TestShapes {
     static void add(String n,String c,String p,boolean m,boolean f,String t) {
         RootShell.data.put(n,new RootShell.Data(c,p,m,f,t));
     }
+    static class MemoryStore implements SystemIconShapes.Store {
+        final Map<String,String> values = new HashMap<>();
+        int saves;
+        public String load(String user) { return values.get(user); }
+        public boolean save(String user,String value) {
+            saves++;
+            if(value==null) values.remove(user); else values.put(user,value);
+            return true;
+        }
+    }
     static void check(boolean b) { if(!b) throw new AssertionError(); }
     public static void main(String[] args) {
         add(CIRCLE,C,"/product/overlay/Circle.apk",true,false,"android");
@@ -67,27 +77,44 @@ class TestShapes {
         add("third.fabricated",C,"/product/overlay/Fake.apk",true,true,"android");
         add("vendor.other",C,"/product/overlay/Other.apk",true,false,"com.other");
         RootShell.enabled.addAll(List.of(CIRCLE,"vendor.color","vendor.fixed","third.party"));
-        var first=SystemIconShapes.read();
+        var store=new MemoryStore();
+        var first=SystemIconShapes.read(store);
+        check(first.selectedPackage()==null);
+        SystemIconShapes.select(store,"10",null);
+        check(RootShell.writes.isEmpty() && store.saves==0 && RootShell.enabled.contains(CIRCLE));
         check(first.user().equals("10") && first.shapes().size()==2);
         check(first.shapes().get(0).enabled() && !first.shapes().get(1).enabled());
-        var after=SystemIconShapes.select("10",DROP);
+        var after=SystemIconShapes.select(store,"10",DROP);
         check(!after.shapes().get(0).enabled() && after.shapes().get(1).enabled());
+        check(DROP.equals(SystemIconShapes.read(store).selectedPackage()));
+        check(store.load("10")!=null && store.load("0")==null);
         check(RootShell.enabled.containsAll(List.of("vendor.color","vendor.fixed","third.party")));
         RootShell.fail=DROP;
-        try { SystemIconShapes.select("10",CIRCLE); throw new AssertionError("expected failure"); }
+        try { SystemIconShapes.select(store,"10",CIRCLE); throw new AssertionError("expected failure"); }
         catch(IllegalStateException expected) {}
         check(RootShell.enabled.contains(DROP) && !RootShell.enabled.contains(CIRCLE));
-        SystemIconShapes.select("10",null);
-        check(!RootShell.enabled.contains(DROP) && !RootShell.enabled.contains(CIRCLE));
+        SystemIconShapes.select(store,"10",null);
+        check(!RootShell.enabled.contains(DROP) && RootShell.enabled.contains(CIRCLE));
+        check(store.load("10")==null && SystemIconShapes.read(store).selectedPackage()==null);
+        // An externally enabled original shape is never automatically disabled at default.
+        RootShell.enabled.add(DROP);
+        int noOpWrites=RootShell.writes.size();
+        SystemIconShapes.select(store,"10",null);
+        check(RootShell.writes.size()==noOpWrites && RootShell.enabled.contains(DROP));
+        // Selecting a shape after default captures the newly observed state.
+        SystemIconShapes.select(store,"10",CIRCLE);
+        check(!RootShell.enabled.contains(DROP));
+        SystemIconShapes.select(store,"10",null);
+        check(RootShell.enabled.contains(CIRCLE) && RootShell.enabled.contains(DROP));
         int count=RootShell.writes.size();
-        try { SystemIconShapes.select("10","third.party"); throw new AssertionError("expected failure"); }
+        try { SystemIconShapes.select(store,"10","third.party"); throw new AssertionError("expected failure"); }
         catch(IllegalStateException expected) {}
-        try { SystemIconShapes.select("0",CIRCLE); throw new AssertionError("expected failure"); }
+        try { SystemIconShapes.select(store,"0",CIRCLE); throw new AssertionError("expected failure"); }
         catch(IllegalStateException expected) {}
         check(RootShell.writes.size()==count);
         check(RootShell.writes.stream().allMatch(s -> s.endsWith(CIRCLE) || s.endsWith(DROP)));
         RootShell.data.remove(CIRCLE); RootShell.data.remove(DROP);
-        check(SystemIconShapes.read().shapes().isEmpty());
+        check(SystemIconShapes.read(store).shapes().isEmpty());
         System.out.println("Stock shape discovery, selection, default, rollback and exclusions passed");
     }
 }
