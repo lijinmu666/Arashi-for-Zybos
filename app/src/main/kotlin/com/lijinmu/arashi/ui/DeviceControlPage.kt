@@ -290,7 +290,7 @@ internal fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding),
         ) {
             if (query.isBlank()) item {
-                IntroCard("这里包括了作业帮的系统组件，你可以选择冻结或解冻它们。请选择要操作的应用")
+                IntroCard("冻结或解冻作业帮系统组件")
             }
             item {
                 AppPickerFilterTags(listOf("全部", "已冻结", "未冻结"), filter) { filter = it }
