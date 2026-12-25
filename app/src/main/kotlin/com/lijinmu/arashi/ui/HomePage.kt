@@ -186,7 +186,7 @@ internal fun UpdateVersionDialog(
                             } catch (error: Exception) {
                                 android.util.Log.w("Arashi-Update", "Online update failed", error)
                                 onDismiss()
-                                MiuixPages.showMessage(a, "更新失败", error.message ?: "请稍后重试")
+                                MiuixPages.showMessage(a, "更新失败：${error.message ?: "请稍后重试"}")
                             } finally {
                                 downloading = false
                             }

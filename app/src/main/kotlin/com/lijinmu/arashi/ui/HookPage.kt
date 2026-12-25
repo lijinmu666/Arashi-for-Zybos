@@ -337,11 +337,11 @@ internal fun HookPage(
                 val result = withContext(Dispatchers.IO) {
                     ScopedAppStopper.stop(a, restartSystemUi)
                 }
-                MiuixPages.showMessage(
-                    a,
-                    if (result.ok) "已快速重启作用域" else "重启作用域失败",
-                    if (result.ok) "" else result.output,
-                )
+                if (result.ok) {
+                    MiuixPages.showMessage(a, "已快速重启作用域")
+                } else {
+                    MiuixPages.showMessage(a, "重启作用域失败", result.output)
+                }
             } finally {
                 stoppingScopes = false
             }

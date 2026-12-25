@@ -288,6 +288,6 @@ private fun openExternalLink(a: ComponentActivity, url: String) {
     try {
         a.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
     } catch (_: android.content.ActivityNotFoundException) {
-        MiuixPages.showMessage(a, "无法打开链接", "请先安装可打开网页的应用")
+        MiuixPages.showMessage(a, "无法打开链接，请先安装可打开网页的应用")
     }
 }

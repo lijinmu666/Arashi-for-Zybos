@@ -90,12 +90,12 @@ internal fun TcpHistoryPage(a: androidx.activity.ComponentActivity, back: () -> 
                 records = batch.take(100)
                 hasMore = batch.size > 100
                 error = null
-                MiuixPages.showMessage(a, "清空完成", "已清空 $count 条 TCP 拦截记录")
+                MiuixPages.showMessage(a, "已清空 $count 条 TCP 拦截记录")
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
                 error = failure.message ?: "清空记录失败"
-                MiuixPages.showMessage(a, "清空失败", error.orEmpty())
+                MiuixPages.showMessage(a, "清空失败：${error.orEmpty()}")
             } finally {
                 clearing = false
                 loading = false
@@ -152,7 +152,7 @@ internal fun TcpHistoryPage(a: androidx.activity.ComponentActivity, back: () -> 
                                             "进程：${record.process} (${record.pid})\n" +
                                             record.details.orEmpty() + "\n\n" + record.stack.orEmpty()),
                                     )
-                                    MiuixPages.showMessage(a, "已复制详情", "")
+                                    MiuixPages.showMessage(a, "已复制详情")
                                 })
                             }
                         }

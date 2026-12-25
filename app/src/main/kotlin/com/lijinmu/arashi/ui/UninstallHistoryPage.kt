@@ -83,12 +83,12 @@ internal fun UninstallHistoryPage(a: ComponentActivity, back: () -> Unit = a::fi
                 hasMore = batch.size > 100
                 loadError = null
                 clearError = null
-                MiuixPages.showMessage(a, "清空完成", "已清空 $count 条管控记录")
+                MiuixPages.showMessage(a, "已清空 $count 条管控记录")
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 clearError = error.message ?: "清空记录失败"
-                MiuixPages.showMessage(a, "清空失败", clearError.orEmpty())
+                MiuixPages.showMessage(a, "清空失败：${clearError.orEmpty()}")
             } finally {
                 clearing = false
                 loading = false

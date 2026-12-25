@@ -114,7 +114,7 @@ internal fun WorkModePage(a: ComponentActivity, back: () -> Unit) {
                             android.net.Uri.fromParts("package", a.packageName, null),
                         ))
                     } catch (_: android.content.ActivityNotFoundException) {
-                        MiuixPages.showMessage(a, "无法打开设置", "此系统未提供修改系统设置的授权页面")
+                        MiuixPages.showMessage(a, "无法打开设置，系统未提供授权页面")
                     }
                 },
             )
@@ -143,14 +143,14 @@ internal fun WorkModePage(a: ComponentActivity, back: () -> Unit) {
                     try {
                         when {
                             !Shizuku.pingBinder() || Shizuku.isPreV11() ->
-                                MiuixPages.showMessage(a, "服务不可用", "请启动受支持的 Shizuku 或 Sui")
+                                MiuixPages.showMessage(a, "服务不可用，请启动 Shizuku 或 Sui")
                             WorkMode.shellReady() -> shellReady = true
                             Shizuku.shouldShowRequestPermissionRationale() ->
-                                MiuixPages.showMessage(a, "需要授权", "请在 Shizuku 或 Sui 的应用管理中授权 Arashi")
+                                MiuixPages.showMessage(a, "请在 Shizuku 或 Sui 中授权 Arashi")
                             else -> Shizuku.requestPermission(1302)
                         }
                     } catch (_: RuntimeException) {
-                        MiuixPages.showMessage(a, "无法请求授权", "请检查 Shizuku 或 Sui 是否正在运行")
+                        MiuixPages.showMessage(a, "无法请求授权，请检查 Shizuku 或 Sui 是否在运行")
                     }
                 }
             }
@@ -315,7 +315,7 @@ internal fun SettingsPage(
         Group("高级设置") {
             Link("重置不再提示", "重新显示已关闭的功能提示") {
                 FeatureNotice.reset(a)
-                MiuixPages.showMessage(a, "已重置", "下次使用相关功能时会再次显示提示。")
+                MiuixPages.showMessage(a, "已重置，下次使用时会再次提示")
             }
             var ignoreHookRestrictions by rememberIgnoreHookRestrictions(a)
             SwitchPreference(
@@ -343,7 +343,7 @@ internal fun SettingsPage(
                             hidden = requested
 
                         } catch (error: RuntimeException) {
-                            MiuixPages.showMessage(a, "切换失败", "无法更改桌面图标状态：${error.message}")
+                            MiuixPages.showMessage(a, "无法更改桌面图标状态：${error.message}")
                         }
                     }
                 },
@@ -377,12 +377,12 @@ private fun ManualUpdatePreference(a: ComponentActivity) {
                     }
                     checking = false
                     when {
-                        result == null -> MiuixPages.showMessage(a, "检查更新失败", "请检查网络连接后重试")
+                        result == null -> MiuixPages.showMessage(a, "检查更新失败，请检查网络连接后重试")
                         result.versionCode > BuildConfig.VERSION_CODE -> {
                             update = result
                             showUpdate = true
                         }
-                        else -> MiuixPages.showMessage(a, "已是最新版本", "")
+                        else -> MiuixPages.showMessage(a, "已是最新版本")
                     }
                 }
             }

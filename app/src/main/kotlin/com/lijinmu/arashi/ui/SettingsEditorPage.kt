@@ -277,12 +277,12 @@ internal fun ZybosEnvPage(a: ComponentActivity, back: () -> Unit = a::finish) = 
                 scope.launch {
                     try {
                         accept(withContext(Dispatchers.IO) { com.lijinmu.arashi.tools.ZybosEnvController.applyConfig(a, base, selectedEnv, selectedTools, selectedTips) })
-                        MiuixPages.showMessage(a, "", "写入完毕")
+                        MiuixPages.showMessage(a, "写入完毕")
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
                         error = failure.message ?: "写入失败"
-                        MiuixPages.showMessage(a, "写入失败", error.orEmpty())
+                        MiuixPages.showMessage(a, "写入失败：${error.orEmpty()}")
                     } finally {
                         busy = false
                     }
@@ -305,7 +305,7 @@ internal fun ZybosEnvPage(a: ComponentActivity, back: () -> Unit = a::finish) = 
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
-                        MiuixPages.showMessage(a, "读取失败", failure.message ?: "无法读取环境配置")
+                        MiuixPages.showMessage(a, "读取失败：${failure.message ?: "无法读取环境配置"}")
                     } finally {
                         busy = false
                     }
@@ -325,12 +325,12 @@ internal fun ZybosEnvPage(a: ComponentActivity, back: () -> Unit = a::finish) = 
                         accept(withContext(Dispatchers.IO) { com.lijinmu.arashi.tools.ZybosEnvController.resetConfig(a) })
                         showTools = false
                         tips = false
-                        MiuixPages.showMessage(a, "", "已重置为默认")
+                        MiuixPages.showMessage(a, "已重置为默认")
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
                         error = failure.message ?: "重置失败"
-                        MiuixPages.showMessage(a, "重置失败", error.orEmpty())
+                        MiuixPages.showMessage(a, "重置失败：${error.orEmpty()}")
                     } finally {
                         busy = false
                     }

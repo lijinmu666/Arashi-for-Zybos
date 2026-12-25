@@ -248,6 +248,10 @@ object MiuixPages {
 
 
     @JvmStatic fun renderUnsupportedDevice(a: Main) = render(a) { UnsupportedDevicePage(a) }
+    @JvmStatic fun showMessage(a: Activity, message: String) {
+        a.runOnUiThread { messageState(a).value = Message(message, "", feedback = true) }
+    }
+
     @JvmStatic fun showMessage(a: Activity, title: String, body: String) {
         a.runOnUiThread { messageState(a).value = Message(title, body, feedback = true) }
     }
@@ -364,15 +368,18 @@ object MiuixPages {
             val result = current ?: return@LaunchedEffect
             if (!result.feedback) return@LaunchedEffect
             val body = result.body.trim()
+            val singleLine = body.replace(Regex("\\s+"), " ")
             val detailed = body.length > 80 || body.lines().size > 2
             val preview = body.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
             val summary = if (detailed) {
                 (if (result.title.isBlank()) "" else result.title + if (preview.isEmpty()) "" else "：") +
                     preview.take(70) + if (body.length > preview.take(70).length) "…" else ""
             } else if (result.title.isBlank()) {
-                body
+                singleLine
+            } else if (singleLine.isEmpty() || singleLine == result.title) {
+                result.title
             } else {
-                result.title + if (body.isEmpty() || body == result.title) "" else "\n" + body
+                result.title + "：" + singleLine
             }
             val response = feedbackHost.showSnackbar(
                 message = summary,
