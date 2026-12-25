@@ -26,9 +26,9 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 
 internal enum class FeatureNotice(val message: String) {
-    LEARNING_APPS("从初中年级开始，桌面默认不显示「素养」和「精选应用」，在这里启用也不会显示。"),
+    LEARNING_APPS("从初中年级开始，桌面默认不显示「素养」和「精选应用」，在这里打开也没用。"),
     RESTRICTED_SETTINGS("这个功能不会在设置主页面添加入口。自行打开对应的活动后才能看到效果，例如使用 ActivityManager。"),
-    FREEFORM("先在「设置编辑器」中打开「启用自由窗口模式」，再在「Hook 设置 → 桌面」中打开「恢复最近任务菜单」。长按最近任务中的应用图标即可看到效果。"),
+    FREEFORM("先在「设置编辑器」中打开「启用自由窗口模式」，再打开「Hook 设置 → 桌面」的「恢复最近任务菜单」。长按最近任务中的应用图标才能看到效果。"),
     NOTIFICATION_DOTS("先打开「主屏幕设置」中的「通知圆点」，桌面才能显示数字角标。"),
     ;
 
