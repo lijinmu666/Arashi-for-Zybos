@@ -84,7 +84,7 @@ internal fun SettingsEditorPage(
                     running = false
                     val message = if (success && commandAction?.successMessageOnly == true) "" else output
                     commandAction = null
-                    MiuixPages.showMessage(a, if (success) "执行完毕" else "执行失败", message)
+                    MiuixPages.showCommandResult(a, success, message)
                 })
             }
         }
@@ -144,7 +144,7 @@ internal fun SettingsEditorPage(
                                 commands.writeSettingsToggle(setting.title, setting.key, setting.system, checked) { success, output ->
                                     running = false
                                     showToggle = false
-                                    MiuixPages.showMessage(a, if (success) "执行完毕" else "执行失败", output)
+                                    MiuixPages.showCommandResult(a, success, output)
                                 }
                             }
                         },

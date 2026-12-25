@@ -260,6 +260,16 @@ object MiuixPages {
         a.runOnUiThread { messageState(a).value = Message(title, body) }
     }
 
+    /** Feedback for a shell/command result: status follows the exit code, details stay in the dialog. */
+    @JvmStatic fun showCommandResult(a: Activity, success: Boolean, output: String) {
+        val title = when {
+            !success -> "执行异常"
+            output.isBlank() -> "执行成功"
+            else -> "执行完成"
+        }
+        a.runOnUiThread { messageState(a).value = Message(title, output, feedback = true) }
+    }
+
     @JvmStatic fun showSignatureWarning(a: Activity) {
         a.runOnUiThread {
             messageState(a).value = Message(
@@ -372,8 +382,9 @@ object MiuixPages {
             val detailed = body.length > 80 || body.lines().size > 2
             val preview = body.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty()
             val summary = if (detailed) {
-                (if (result.title.isBlank()) "" else result.title + if (preview.isEmpty()) "" else "：") +
-                    preview.take(70) + if (body.length > preview.take(70).length) "…" else ""
+                // Keep long output out of the snackbar; the status line is enough,
+                // and the full text stays available through "查看详情".
+                result.title.ifBlank { preview.take(70) + if (body.length > preview.take(70).length) "…" else "" }
             } else if (result.title.isBlank()) {
                 singleLine
             } else if (singleLine.isEmpty() || singleLine == result.title) {

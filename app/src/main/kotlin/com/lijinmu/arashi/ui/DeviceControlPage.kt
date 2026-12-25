@@ -154,7 +154,7 @@ internal fun DeviceControlPage(a: ComponentActivity, back: () -> Unit, onFreezeA
                 option.execute(QuickCommandController.Completion { success, output ->
                     running = false
                     selected = null
-                    MiuixPages.showMessage(a, if (success) "执行完毕" else "执行失败", output)
+                    MiuixPages.showCommandResult(a, success, output)
                 })
             }
         }
@@ -244,7 +244,7 @@ internal fun FreezeAppsPage(a: ComponentActivity, back: () -> Unit) {
             if (success) {
                 scope.launch { snackbar.showSnackbar("已${action} ${count} 个应用") }
             } else {
-                MiuixPages.showMessage(a, "执行失败", output)
+                MiuixPages.showCommandResult(a, false, output)
             }
         })
     }
