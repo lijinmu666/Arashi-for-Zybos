@@ -28,7 +28,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 private const val SHOW_EXTRA_SETTINGS_EDITOR_ITEMS = false
 internal const val SETTINGS_EDITOR_DESCRIPTION = "系统设置和属性修改"
 
-private data class EditorToggle(val title: String, val key: String, val system: Boolean)
+private data class EditorToggle(val title: String, val key: String, val system: Boolean, val warning: String? = null)
 
 @Composable
 internal fun SettingsEditorPage(
@@ -59,10 +59,10 @@ internal fun SettingsEditorPage(
         }
     }
 
-    fun openToggle(title: String, key: String, system: Boolean = false) {
+    fun openToggle(title: String, key: String, system: Boolean = false, warning: String? = null) {
         ready = false
         checked = false
-        selected = EditorToggle(title, key, system)
+        selected = EditorToggle(title, key, system, warning)
         val learningApps = key == "zyb_suyang_enabled" || key == "zyb_selected_app_enabled"
         showLearningAppsNotice = learningApps && !FeatureNotice.LEARNING_APPS.isSuppressed(a)
         showToggle = !showLearningAppsNotice
@@ -90,6 +90,14 @@ internal fun SettingsEditorPage(
             onDismissRequest = { if (!running) showToggle = false },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val warning = setting?.warning
+                if (warning != null) {
+                    Text(
+                        warning,
+                        style = MiuixTheme.textStyles.body2,
+                        color = warningColor(),
+                    )
+                }
                 if (setting != null) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -195,7 +203,10 @@ internal fun SettingsEditorPage(
                     openToggle("截屏音效", "zyb_screenshot_sounds_enabled")
                 }
                 QuickCommandItem("认证型 WLAN") {
-                    openToggle("认证型 WLAN", "zyb_captiveportal_enabled", system = true)
+                    openToggle(
+                        "认证型 WLAN", "zyb_captiveportal_enabled", system = true,
+                        warning = "该设置跟随家长端「认证型 WiFi」管控，如果在这里干预可能会稍后被管控服务写回原值。",
+                    )
                 }
                 QuickCommandItem("禁用下拉面板") {
                     openToggle("禁用下拉面板", "control_panelbar")
