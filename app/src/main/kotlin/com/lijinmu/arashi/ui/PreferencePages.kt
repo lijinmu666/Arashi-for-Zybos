@@ -289,6 +289,28 @@ internal fun SettingsPage(
             }
         }
     }, second = {
+        Group("应用信息") {
+            val updatePrefs = remember(a) { OnlineUpdateChecker.preferences(a) }
+            var autoCheck by remember(updatePrefs) { mutableStateOf(OnlineUpdateChecker.isEnabled(updatePrefs)) }
+            SwitchPreference(
+                title = "自动检查更新",
+
+                checked = autoCheck,
+                onCheckedChange = { enabled ->
+                    autoCheck = enabled
+                    updatePrefs.edit().putBoolean(OnlineUpdateChecker.ENABLED, enabled).apply()
+                    if (enabled) OnlineUpdateChecker.checkIfDue(a)
+                },
+            )
+            ManualUpdatePreference(a)
+            Link("本地更新", "选择 Arashi 安装包") {
+                updatePackagePicker.launch(arrayOf("application/vnd.android.package-archive"))
+            }
+            Link("重新运行设置向导") {
+                onSetupWizard()
+            }
+        }
+
         Group("高级设置") {
             Link("重置不再提示", "重新显示已关闭的功能提示") {
                 FeatureNotice.reset(a)
@@ -330,27 +352,6 @@ internal fun SettingsPage(
                 enabled = moduleActive,
             )
 
-        }
-        Group("应用信息") {
-            val updatePrefs = remember(a) { OnlineUpdateChecker.preferences(a) }
-            var autoCheck by remember(updatePrefs) { mutableStateOf(OnlineUpdateChecker.isEnabled(updatePrefs)) }
-            SwitchPreference(
-                title = "自动检查更新",
-
-                checked = autoCheck,
-                onCheckedChange = { enabled ->
-                    autoCheck = enabled
-                    updatePrefs.edit().putBoolean(OnlineUpdateChecker.ENABLED, enabled).apply()
-                    if (enabled) OnlineUpdateChecker.checkIfDue(a)
-                },
-            )
-            ManualUpdatePreference(a)
-            Link("本地更新", "选择 Arashi 安装包") {
-                updatePackagePicker.launch(arrayOf("application/vnd.android.package-archive"))
-            }
-            Link("重新运行设置向导") {
-                onSetupWizard()
-            }
         }
     })
 
