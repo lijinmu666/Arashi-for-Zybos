@@ -30,6 +30,7 @@ internal enum class FeatureNotice(val message: String) {
     RESTRICTED_SETTINGS("这个功能不会在设置主页面添加入口。自行打开对应的活动后才能看到效果，例如使用 ActivityManager。"),
     FREEFORM("先在「设置编辑器」中打开「启用自由窗口模式」，再打开「Hook 设置 → 桌面」的「恢复最近任务菜单」。长按最近任务中的应用图标才能看到效果。"),
     NOTIFICATION_DOTS("先打开「主屏幕设置」中的「通知圆点」，桌面才能显示数字角标。"),
+    CAPTIVE_PORTAL("该设置跟随家长端「认证型 WiFi」管控，如果在这里干预可能会稍后被管控服务写回原值。"),
     ;
 
     fun isSuppressed(context: Context): Boolean = preferences(context).getBoolean(name, false)
