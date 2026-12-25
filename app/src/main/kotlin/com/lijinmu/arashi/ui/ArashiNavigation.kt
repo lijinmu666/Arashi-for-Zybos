@@ -26,8 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Menu
-import top.yukonga.miuix.kmp.icon.symbol.SidebarCollapse
+import top.yukonga.miuix.kmp.icon.symbol.Sidebar
 import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.icon.extended.All
 import top.yukonga.miuix.kmp.icon.extended.Home
@@ -332,10 +331,7 @@ private fun LandscapeRailItem(tab: ArashiTab, expansion: Float, selected: Boolea
 
 @Composable
 private fun RailToggleIcon(expanded: Boolean, tint: Color) {
-    val icon = remember(expanded) {
-        if (expanded) MiuixIcons.Symbol.SidebarCollapse.toImageVector()
-        else MiuixIcons.Symbol.Menu.toImageVector()
-    }
+    val icon = remember { MiuixIcons.Symbol.Sidebar.toImageVector() }
     Icon(
         imageVector = icon,
         contentDescription = if (expanded) "收起侧边栏" else "展开侧边栏",
