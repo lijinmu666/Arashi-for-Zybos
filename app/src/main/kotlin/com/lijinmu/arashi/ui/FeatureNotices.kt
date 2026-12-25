@@ -3,20 +3,27 @@ package com.lijinmu.arashi.ui
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
-import top.yukonga.miuix.kmp.preference.CheckboxPreference
 
 internal enum class FeatureNotice(val message: String) {
     LEARNING_APPS("从初中年级开始，桌面默认不显示「素养」和「精选应用」，在这里启用也不会显示。"),
@@ -47,11 +54,20 @@ internal fun FeatureNoticeDialog(context: Context, notice: FeatureNotice?, onClo
         OverlayDialog(show = true, onDismissRequest = {}) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(notice.message)
-                CheckboxPreference(
-                    title = "不再提示",
-                    checked = suppress,
-                    onCheckedChange = { suppress = it },
-                )
+                Row(
+                    Modifier.fillMaxWidth()
+                        .toggleable(value = suppress, role = Role.Checkbox) { suppress = it }
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Checkbox(
+                        state = ToggleableState(suppress),
+                        onClick = null,
+                        modifier = Modifier.scale(0.8f),
+                    )
+                    Text("不再提示")
+                }
                 TextButton(
                     "知道了",
                     {
