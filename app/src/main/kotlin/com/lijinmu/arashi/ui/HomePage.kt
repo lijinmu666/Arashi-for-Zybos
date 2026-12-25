@@ -119,7 +119,7 @@ internal fun HomePage(a: Main, onAbout: () -> Unit) {
             entries.forEach { DeviceRow(it) }
         }
         Group("关于") {
-            Link("关于 Arashi", "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") {
+            Link("关于 Arashi", "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", ArashiSymbols.Help) {
                 onAbout()
             }
         }
