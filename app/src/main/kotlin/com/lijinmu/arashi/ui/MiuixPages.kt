@@ -175,8 +175,31 @@ private val RedPalette = AccentPalette(
     ),
 )
 
+private val PinkPalette = AccentPalette(
+    light = AccentColors(
+        primary = 0xFFDB4A87,
+        primaryVariant = 0xFFC1336F,
+        onPrimaryVariant = 0xFFFFD9E8,
+        disabledPrimary = 0xFFF5C6DB,
+        disabledPrimarySlider = 0xFFEAAFC9,
+        primaryContainer = 0xFFE86199,
+        tertiaryContainer = 0xFFFFE6F0,
+        onTertiaryContainer = 0xFFC1336F,
+    ),
+    dark = AccentColors(
+        primary = 0xFFFF8AB8,
+        primaryVariant = 0xFFF06AA0,
+        onPrimaryVariant = 0xFFFFDCEB,
+        disabledPrimary = 0xFF5A2740,
+        disabledPrimarySlider = 0xFF7A3557,
+        primaryContainer = 0xFFD43F7F,
+        tertiaryContainer = 0xFF3D1E2E,
+        onTertiaryContainer = 0xFFFFA8CB,
+    ),
+)
+
 // Persisted values: 0 = deep purple, 1 = blue (Miuix default), 2 = Monet,
-// 3 = green, 4 = orange, 5 = red, 6 = teal.
+// 3 = green, 4 = orange, 5 = red, 6 = teal, 7 = pink.
 private fun arashiColorScheme(value: Int, dark: Boolean): Colors {
     val palette = when (value) {
         0 -> DeepPurplePalette
@@ -184,6 +207,7 @@ private fun arashiColorScheme(value: Int, dark: Boolean): Colors {
         4 -> OrangePalette
         5 -> RedPalette
         6 -> TealPalette
+        7 -> PinkPalette
         else -> return if (dark) darkColorScheme() else lightColorScheme()
     }
     return (if (dark) palette.dark else palette.light).toColorScheme(dark)
