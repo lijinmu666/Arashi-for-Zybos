@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
@@ -67,7 +68,7 @@ internal fun FeatureNoticeDialog(context: Context, notice: FeatureNotice?, onClo
                         onClick = null,
                         modifier = Modifier.scale(0.8f),
                     )
-                    Text("不再提示")
+                    Text("不再提示", fontWeight = FontWeight.Bold)
                 }
                 TextButton(
                     "知道了",
