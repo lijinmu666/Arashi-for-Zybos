@@ -5,7 +5,11 @@ ui = Path(__file__).resolve().parents[1] / "app/src/main/kotlin/com/lijinmu/aras
 wizard = (ui / "SetupWizard.kt").read_text()
 routes = (ui / "ArashiRoutes.kt").read_text()
 settings = (ui / "PreferencePages.kt").read_text()
-assert settings.index('Link("重新运行设置向导")') < settings.index('Link("关于 Arashi"')
+home = (ui / "HomePage.kt").read_text()
+assert 'Link("重新运行设置向导")' in settings
+assert 'Link("关于 Arashi"' not in settings
+assert 'Link("关于 Arashi"' in home
+assert 'onAbout = { open(ArashiRoute.About) }' in routes
 assert 'onSetupWizard = { open(ArashiRoute.SetupWizard) }' in routes
 assert 'ArashiRoute.SetupWizard -> SetupWizard(a, replay = true, finish = back)' in routes
 assert 'else SetupWizard(a) {' in wizard

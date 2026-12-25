@@ -113,7 +113,7 @@ internal fun MainNavigationPage(a: Main) {
                 ArashiRoute.Console -> ZybosConsolePage(a, back)
                 ArashiRoute.Main -> ArashiNavigation(a) { tab ->
                     when (tab) {
-                        ArashiTab.Home -> HomePage(a)
+                        ArashiTab.Home -> HomePage(a, onAbout = { open(ArashiRoute.About) })
                         ArashiTab.Features -> FeaturesPage(a,
                             onHookSettings = { open(ArashiRoute.HookSettings) },
                             onUninstallSettings = { open(ArashiRoute.UninstallSettings) })
@@ -125,8 +125,7 @@ internal fun MainNavigationPage(a: Main) {
                             onWorkMode = { open(ArashiRoute.WorkModeSettings) },
                             onFreezeMode = { open(ArashiRoute.FreezeModeSettings) },
                             onNotifications = { open(ArashiRoute.Notifications) },
-                            onSetupWizard = { open(ArashiRoute.SetupWizard) },
-                            onAbout = { open(ArashiRoute.About) })
+                            onSetupWizard = { open(ArashiRoute.SetupWizard) })
                     }
                 }
             }

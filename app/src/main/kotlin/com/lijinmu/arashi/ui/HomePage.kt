@@ -64,7 +64,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 @Composable
-internal fun HomePage(a: Main) {
+internal fun HomePage(a: Main, onAbout: () -> Unit) {
     val prefs = remember(a) { OnlineUpdateChecker.preferences(a) }
     var update by remember(prefs) { mutableStateOf(OnlineUpdateChecker.available(prefs)) }
     DisposableEffect(prefs) {
@@ -117,6 +117,11 @@ internal fun HomePage(a: Main) {
         ModuleStatus(moduleStatus, compact = landscape)
         Group("当前设备") {
             entries.forEach { DeviceRow(it) }
+        }
+        Group("关于") {
+            Link("关于 Arashi", "版本 ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") {
+                onAbout()
+            }
         }
     }
 }
