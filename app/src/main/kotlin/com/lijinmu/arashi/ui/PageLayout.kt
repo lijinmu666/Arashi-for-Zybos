@@ -182,9 +182,9 @@ internal fun SectionTitle(title: String, trailing: String? = null) {
 }
 
 @Composable
-internal fun Group(title: String, trailing: String? = null, body: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionTitle(title, trailing)
+internal fun Group(title: String? = null, trailing: String? = null, body: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(if (title != null) 8.dp else 0.dp)) {
+        if (title != null) SectionTitle(title, trailing)
         Card(Modifier.fillMaxWidth()) { Column(content = body) }
     }
 }
