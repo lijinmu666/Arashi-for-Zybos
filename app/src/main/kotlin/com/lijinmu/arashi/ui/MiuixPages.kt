@@ -28,11 +28,167 @@ import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.Colors
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
+
+private data class AccentColors(
+    val primary: Long,
+    val primaryVariant: Long,
+    val onPrimaryVariant: Long,
+    val disabledPrimary: Long,
+    val disabledPrimarySlider: Long,
+    val primaryContainer: Long,
+    val tertiaryContainer: Long,
+    val onTertiaryContainer: Long,
+) {
+    fun toColorScheme(dark: Boolean): Colors = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+        primary = Color(primary),
+        primaryVariant = Color(primaryVariant),
+        onPrimaryVariant = Color(onPrimaryVariant),
+        disabledPrimary = Color(disabledPrimary),
+        disabledPrimaryButton = Color(disabledPrimary),
+        disabledPrimarySlider = Color(disabledPrimarySlider),
+        primaryContainer = Color(primaryContainer),
+        tertiaryContainer = Color(tertiaryContainer),
+        onTertiaryContainer = Color(onTertiaryContainer),
+    )
+}
+
+private data class AccentPalette(val light: AccentColors, val dark: AccentColors)
+
+private val DeepPurplePalette = AccentPalette(
+    light = AccentColors(
+        primary = 0xFF5B3FC4,
+        primaryVariant = 0xFF4A2FA8,
+        onPrimaryVariant = 0xFFD8CCFF,
+        disabledPrimary = 0xFFCFC4EE,
+        disabledPrimarySlider = 0xFFB8A8E0,
+        primaryContainer = 0xFF6A4BD4,
+        tertiaryContainer = 0xFFEAE3FF,
+        onTertiaryContainer = 0xFF4A2FA8,
+    ),
+    dark = AccentColors(
+        primary = 0xFF9E7DFF,
+        primaryVariant = 0xFF8663F0,
+        onPrimaryVariant = 0xFFE0D6FF,
+        disabledPrimary = 0xFF3A2D5E,
+        disabledPrimarySlider = 0xFF4C3B78,
+        primaryContainer = 0xFF5B3FC4,
+        tertiaryContainer = 0xFF2B2150,
+        onTertiaryContainer = 0xFFB7A0FF,
+    ),
+)
+
+private val GreenPalette = AccentPalette(
+    light = AccentColors(
+        primary = 0xFF2F9E63,
+        primaryVariant = 0xFF24824F,
+        onPrimaryVariant = 0xFFC9F2D8,
+        disabledPrimary = 0xFFC2E8D0,
+        disabledPrimarySlider = 0xFFAEDCC0,
+        primaryContainer = 0xFF3CB371,
+        tertiaryContainer = 0xFFE3F6EA,
+        onTertiaryContainer = 0xFF24824F,
+    ),
+    dark = AccentColors(
+        primary = 0xFF6FD69A,
+        primaryVariant = 0xFF52C184,
+        onPrimaryVariant = 0xFFD6F5E1,
+        disabledPrimary = 0xFF24452F,
+        disabledPrimarySlider = 0xFF325F42,
+        primaryContainer = 0xFF2F9E63,
+        tertiaryContainer = 0xFF1F3A2B,
+        onTertiaryContainer = 0xFF8FE0B0,
+    ),
+)
+
+private val TealPalette = AccentPalette(
+    light = AccentColors(
+        primary = 0xFF0F9AA8,
+        primaryVariant = 0xFF0A7F8C,
+        onPrimaryVariant = 0xFFC5F1F5,
+        disabledPrimary = 0xFFBFE6EA,
+        disabledPrimarySlider = 0xFFA9D9DE,
+        primaryContainer = 0xFF25ADBA,
+        tertiaryContainer = 0xFFE0F6F8,
+        onTertiaryContainer = 0xFF0A7F8C,
+    ),
+    dark = AccentColors(
+        primary = 0xFF5FD3DE,
+        primaryVariant = 0xFF3BBCC9,
+        onPrimaryVariant = 0xFFD3F6FA,
+        disabledPrimary = 0xFF1F454A,
+        disabledPrimarySlider = 0xFF2C5E65,
+        primaryContainer = 0xFF128E9B,
+        tertiaryContainer = 0xFF1B363A,
+        onTertiaryContainer = 0xFF8AE2EB,
+    ),
+)
+
+private val OrangePalette = AccentPalette(
+    light = AccentColors(
+        primary = 0xFFE07818,
+        primaryVariant = 0xFFC46710,
+        onPrimaryVariant = 0xFFFFE3C2,
+        disabledPrimary = 0xFFF5D9BC,
+        disabledPrimarySlider = 0xFFEBC7A3,
+        primaryContainer = 0xFFEE8A2E,
+        tertiaryContainer = 0xFFFFF0DF,
+        onTertiaryContainer = 0xFFC46710,
+    ),
+    dark = AccentColors(
+        primary = 0xFFFFA94D,
+        primaryVariant = 0xFFF08A2A,
+        onPrimaryVariant = 0xFFFFE6CC,
+        disabledPrimary = 0xFF5A3A1C,
+        disabledPrimarySlider = 0xFF7A4E26,
+        primaryContainer = 0xFFC96A16,
+        tertiaryContainer = 0xFF3D2A17,
+        onTertiaryContainer = 0xFFFFC285,
+    ),
+)
+
+private val RedPalette = AccentPalette(
+    light = AccentColors(
+        primary = 0xFFE0433C,
+        primaryVariant = 0xFFC22F29,
+        onPrimaryVariant = 0xFFFFD9D6,
+        disabledPrimary = 0xFFF5C7C4,
+        disabledPrimarySlider = 0xFFEAB1AD,
+        primaryContainer = 0xFFEB5A52,
+        tertiaryContainer = 0xFFFFECEA,
+        onTertiaryContainer = 0xFFC22F29,
+    ),
+    dark = AccentColors(
+        primary = 0xFFFF7B72,
+        primaryVariant = 0xFFF05A50,
+        onPrimaryVariant = 0xFFFFDCD8,
+        disabledPrimary = 0xFF5C2623,
+        disabledPrimarySlider = 0xFF7A3430,
+        primaryContainer = 0xFFD43C34,
+        tertiaryContainer = 0xFF3E1F1D,
+        onTertiaryContainer = 0xFFFFA39C,
+    ),
+)
+
+// Persisted values: 0 = deep purple, 1 = blue (Miuix default), 2 = Monet,
+// 3 = green, 4 = orange, 5 = red, 6 = teal.
+private fun arashiColorScheme(value: Int, dark: Boolean): Colors {
+    val palette = when (value) {
+        0 -> DeepPurplePalette
+        3 -> GreenPalette
+        4 -> OrangePalette
+        5 -> RedPalette
+        6 -> TealPalette
+        else -> return if (dark) darkColorScheme() else lightColorScheme()
+    }
+    return (if (dark) palette.dark else palette.light).toColorScheme(dark)
+}
+
 
 object MiuixPages {
     private data class Message(
@@ -111,7 +267,6 @@ object MiuixPages {
                     uiPrefs.registerOnSharedPreferenceChangeListener(listener)
                     onDispose { uiPrefs.unregisterOnSharedPreferenceChangeListener(listener) }
                 }
-                val usePurple = colorScheme != 1
                 val dark = when (mode) {
                     1 -> false
                     2 -> true
@@ -132,32 +287,8 @@ object MiuixPages {
                         onTertiaryContainer = dynamic.onPrimaryContainer,
                         tertiaryContainerVariant = dynamic.onPrimaryContainer,
                     )
-                } else if (!usePurple) {
-                    if (dark) darkColorScheme() else lightColorScheme()
-                } else if (dark) {
-                    darkColorScheme(
-                        primary = Color(0xFFB69CFF),
-                        primaryVariant = Color(0xFF9B7BFA),
-                        onPrimaryVariant = Color(0xFFE6DEFF),
-                        disabledPrimary = Color(0xFF493F66),
-                        disabledPrimaryButton = Color(0xFF493F66),
-                        disabledPrimarySlider = Color(0xFF5B5078),
-                        primaryContainer = Color(0xFF7655D9),
-                        tertiaryContainer = Color(0xFF382D57),
-                        onTertiaryContainer = Color(0xFFC8B6FF),
-                    )
                 } else {
-                    lightColorScheme(
-                        primary = Color(0xFF7655D9),
-                        primaryVariant = Color(0xFF6845CC),
-                        onPrimaryVariant = Color(0xFFE3D9FF),
-                        disabledPrimary = Color(0xFFD9CEF5),
-                        disabledPrimaryButton = Color(0xFFD9CEF5),
-                        disabledPrimarySlider = Color(0xFFC8BAEA),
-                        primaryContainer = Color(0xFF8768E7),
-                        tertiaryContainer = Color(0xFFF0EBFF),
-                        onTertiaryContainer = Color(0xFF6845CC),
-                    )
+                    arashiColorScheme(colorScheme, dark)
                 }
 
                 SideEffect {

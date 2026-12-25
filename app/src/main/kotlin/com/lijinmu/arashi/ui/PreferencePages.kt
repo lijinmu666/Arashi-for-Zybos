@@ -204,8 +204,9 @@ internal fun SettingsPage(
     var selectedTheme by remember {
         mutableIntStateOf(themeModes.indexOf(prefs.getInt("mode", 0)).coerceAtLeast(0))
     }
-    // Keep persisted values: 0 = purple, 1 = blue, 2 = system Monet.
-    val colorSchemeValues = listOf(1, 0, 2)
+    // Keep persisted values: 0 = deep purple, 1 = blue, 2 = system Monet,
+    // 3 = green, 4 = orange, 5 = red, 6 = teal.
+    val colorSchemeValues = listOf(1, 0, 3, 6, 4, 5, 2)
     var selectedColorScheme by remember {
         mutableIntStateOf(colorSchemeValues.indexOf(prefs.getInt("color_scheme", 1)).coerceAtLeast(0))
     }
@@ -241,7 +242,7 @@ internal fun SettingsPage(
     AdaptiveSections(first = {
         Group("外观") {
             OverlayDropdownPreference(
-                items = listOf("蓝色", "紫色", "Monet"),
+                items = listOf("蓝色", "深紫", "绿色", "青色", "橙色", "红色", "Monet"),
                 selectedIndex = selectedColorScheme,
                 title = "主题色",
 
