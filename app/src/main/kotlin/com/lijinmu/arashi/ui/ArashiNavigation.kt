@@ -67,7 +67,7 @@ internal enum class ArashiTab(
 ) {
     Home(0, "主页", ArashiSymbols.HomeScreen),
     Features(5, "功能", MiuixIcons.All),
-    Tools(4, "工具", ArashiSymbols.Maintenance),
+    Tools(4, "工具", ArashiSymbols.RepairMode),
     Settings(3, "设置", ArashiSymbols.AppSettings),
 }
 
