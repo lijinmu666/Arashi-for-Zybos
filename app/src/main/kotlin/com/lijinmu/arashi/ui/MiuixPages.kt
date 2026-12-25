@@ -327,7 +327,12 @@ object MiuixPages {
                         page()
                     } else {
                         // Paint behind transparent system bars as well as the page.
-                        Box(Modifier.fillMaxSize().background(colors.background)) { page() }
+                        Box(Modifier.fillMaxSize().background(colors.background)) {
+                            page()
+                            // Keep the snackbar host at the Activity root so switching
+                            // pages cannot replay or restart an in-flight message.
+                            FeedbackSnackbar(a)
+                        }
                     }
                 }
             }
@@ -351,7 +356,7 @@ object MiuixPages {
     }
 
     @Composable
-    fun MessageDialog(a: Activity) {
+    private fun FeedbackSnackbar(a: Activity) {
         val message = messageState(a)
         val current = message.value
         val feedbackHost = remember(current?.id) { SnackbarHostState() }
@@ -380,9 +385,18 @@ object MiuixPages {
                     result.copy(feedback = false, id = System.nanoTime()) else null
             }
         }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+        Box(
+            Modifier.fillMaxSize().navigationBarsPadding().imePadding(),
+            contentAlignment = Alignment.BottomCenter,
+        ) {
             SnackbarHost(feedbackHost)
         }
+    }
+
+    @Composable
+    fun MessageDialog(a: Activity) {
+        val message = messageState(a)
+        val current = message.value
         // Visibility can change immediately, but the overlay still draws its
         // content during the exit animation. Retain the last displayed message
         // until replacement or composition disposal rather than blanking it.
