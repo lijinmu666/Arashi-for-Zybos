@@ -22,8 +22,8 @@ android {
         applicationId 'com.lijinmu.arashi'
         minSdk = 31
         targetSdk = 34
-        versionCode = 421
-        versionName = '1.6.0'
+        versionCode = 429
+        versionName = '1.6.1'
     }
     if (hasSigningConfig) {
         signingConfigs {
