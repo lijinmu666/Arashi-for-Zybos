@@ -63,18 +63,7 @@ public final class LauncherIconMenuHooks {
         }
         itemType.setAccessible(true);
 
-        Field preDrag = layout.preDragField() == null ? null : dragOptions.getDeclaredField(layout.preDragField());
-        Method createPreDrag = preDrag == null ? null : popup.getDeclaredMethod("createPreDragCondition", boolean.class);
-        if (preDrag != null && (Modifier.isStatic(preDrag.getModifiers()) || !preDrag.getType().isInterface()
-                || Modifier.isStatic(createPreDrag.getModifiers())
-                || createPreDrag.getReturnType() != preDrag.getType())) {
-            throw new NoSuchFieldException("native pre-drag condition");
-        }
-        if (preDrag != null) {
-            preDrag.setAccessible(true);
-            createPreDrag.setAccessible(true);
-        }
-        DeferredDrag deferred = preDrag == null ? new DeferredDrag(module, loader, closePopup, dragEntry) : null;
+        DeferredDrag deferred = new DeferredDrag(module, loader, closePopup, dragEntry);
 
         module.hook(dragEntry).intercept(chain -> {
             View icon = (View) chain.getArg(0);
@@ -85,36 +74,14 @@ public final class LauncherIconMenuHooks {
                     || options == null) return chain.proceed();
 
             try {
-                if (itemType.getInt(info) == 0) {
-                    if (deferred != null) {
-                        if (deferred.show(icon, showPopup, chain.getArgs().toArray())) return null;
-                    } else if (preDrag.get(options) == null) {
-                        attachNativePopup(icon, options, showPopup, closePopup, createPreDrag, preDrag);
-                    }
-                }
+                if (itemType.getInt(info) == 0
+                        && deferred.show(icon, showPopup, chain.getArgs().toArray())) return null;
             } catch (ReflectiveOperationException | RuntimeException error) {
                 Log.w(TAG, "App popup setup failed", error);
             }
             return chain.proceed();
         });
         Log.i(TAG, "Workspace app popup hook installed: " + dragEntry.getDeclaringClass().getName());
-    }
-
-    private static void attachNativePopup(View icon, Object options, Method showPopup, Method closePopup,
-                                          Method createPreDrag, Field preDrag) throws ReflectiveOperationException {
-        Object popup = showPopup.invoke(null, icon);
-        if (popup == null) return;
-        try {
-            Object condition = createPreDrag.invoke(popup, true);
-            if (condition != null) {
-                preDrag.set(options, condition);
-                return;
-            }
-        } catch (ReflectiveOperationException | RuntimeException error) {
-            closePopup.invoke(popup, false);
-            throw error;
-        }
-        closePopup.invoke(popup, false);
     }
 
     private static boolean isOnHome(View icon, Class<?> workspace, Class<?> hotseat) {
@@ -128,7 +95,7 @@ public final class LauncherIconMenuHooks {
         return ConfigManager.isEnabledCached(HookConfig.KEY_LAUNCHER_ICON_MENU);
     }
 
-    /** Older builds narrow the options field to the pinned-widget drag condition. */
+    /** Delays the workspace drag callback until the pointer moves after the popup opens. */
     private static final class DeferredDrag {
         private final Class<?> dragLayer;
         private final Method dragEntry;
@@ -161,7 +128,8 @@ public final class LauncherIconMenuHooks {
             while (parent != null && !dragLayer.isInstance(parent)) parent = parent.getParent();
             if (parent == null) return false;
             Gesture gesture = gestures.get((View) parent);
-            if (gesture == null || gesture.dragArgs != null) return false;
+            if (gesture == null) return false;
+            if (gesture.dragArgs != null) return gesture.dragArgs[0] == icon;
             int thresholdId = icon.getResources().getIdentifier("deep_shortcuts_start_drag_threshold",
                     "dimen", icon.getContext().getPackageName());
             int touchSlop = ViewConfiguration.get(icon.getContext()).getScaledTouchSlop();
@@ -189,8 +157,12 @@ public final class LauncherIconMenuHooks {
                 if (action != MotionEvent.ACTION_UP) dismiss(gesture);
                 return;
             }
-            if (action != MotionEvent.ACTION_MOVE || gesture.dragArgs == null
-                    || Math.hypot(event.getX() - gesture.x, event.getY() - gesture.y) <= gesture.threshold) {
+            if (action != MotionEvent.ACTION_MOVE) return;
+            if (gesture.dragArgs == null) {
+                gesture.updatePosition(event);
+                return;
+            }
+            if (Math.hypot(event.getX() - gesture.x, event.getY() - gesture.y) <= gesture.threshold) {
                 return;
             }
             View icon = (View) gesture.dragArgs[0];
@@ -217,15 +189,19 @@ public final class LauncherIconMenuHooks {
     }
 
     private static final class Gesture {
-        final float x;
-        final float y;
+        float x;
+        float y;
         int threshold;
         Object popup;
         Object[] dragArgs;
 
         Gesture(MotionEvent down) {
-            x = down.getX();
-            y = down.getY();
+            updatePosition(down);
+        }
+
+        void updatePosition(MotionEvent event) {
+            x = event.getX();
+            y = event.getY();
         }
     }
 }

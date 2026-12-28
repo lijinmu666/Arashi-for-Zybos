@@ -32,8 +32,6 @@ public final class LocatorProbe {
     require(!found.iconMenu().dragOwner().isEmpty() && !found.iconMenu().dragMethod().isEmpty(),
         "missing native drag entry target");
     require(!found.iconMenu().dragOptionsOwner().isEmpty(), "missing drag options type");
-    require(found.iconMenu().preDragField() == null || !found.iconMenu().preDragField().isEmpty(),
-        "invalid native pre-drag condition");
     boolean hasPrimary = false;
     for (LauncherMaskLocator.Renderer renderer : found.renderers()) {
       require(renderer.owner().indexOf('.') > 0 && !renderer.drawMethod().isEmpty(),

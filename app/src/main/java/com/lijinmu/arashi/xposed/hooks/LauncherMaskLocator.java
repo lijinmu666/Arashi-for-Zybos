@@ -38,9 +38,8 @@ final class LauncherMaskLocator {
     record Folder(String owner, String drawMethod, String sizeField, String leftField,
                   String topField, String viewField, String scaleField, Method setup) {}
     record IconMenu(String dragOwner, String dragMethod, String launcherOwner, String itemOwner,
-                    String typeField, String dragOptionsOwner, String preDragField) {}
+                    String typeField, String dragOptionsOwner) {}
     private record WorkspaceDrag(Method entry, String launcher, String item, String options) {}
-    private record PopupDrag(String options, DexField preDrag) {}
     record NotificationDot(String dispatch, String infoField, String countMethod,
                            Method draw, DexField bounds, DexField scale, DexField color,
                            List<DexField> positions) {}
@@ -61,7 +60,7 @@ final class LauncherMaskLocator {
         final List<DexField> workspaceListeners = new ArrayList<>();
         final List<DexField> menuItemTypes = new ArrayList<>();
         final List<WorkspaceDrag> dragEntries = new ArrayList<>();
-        final List<PopupDrag> popupDrags = new ArrayList<>();
+        final List<String> popupDragOptions = new ArrayList<>();
         final List<FolderDot> folderDots = new ArrayList<>();
         final List<NotificationDot> notificationDots = new ArrayList<>();
     }
@@ -108,18 +107,18 @@ final class LauncherMaskLocator {
         DexField item = unique(out.itemTypes);
         DexField listener = unique(out.workspaceListeners);
         DexField menuItem = unique(out.menuItemTypes);
-        PopupDrag popup = unique(out.popupDrags);
+        String popupOptions = unique(out.popupDragOptions);
         IconMenu iconMenu = null;
-        if (listener != null && menuItem != null && popup != null) {
+        if (listener != null && menuItem != null && popupOptions != null) {
             WorkspaceDrag drag = unique(out.dragEntries.stream()
                     .filter(entry -> entry.entry().owner().equals(listener.owner())
                             && entry.item().equals(menuItem.owner())
-                            && entry.options().equals(popup.options()))
+                            && entry.options().equals(popupOptions))
                     .collect(java.util.stream.Collectors.toList()));
             if (drag != null) {
                 iconMenu = new IconMenu(binary(drag.entry().owner()), drag.entry().name(),
                         binary(drag.launcher()), binary(menuItem.owner()), menuItem.name(),
-                        binary(drag.options()), popup.preDrag() == null ? null : popup.preDrag().name());
+                        binary(drag.options()));
             }
         }
         return new Features(mask, renderers,
@@ -341,26 +340,11 @@ final class LauncherMaskLocator {
             String popup = "Lcom/android/launcher3/popup/PopupContainerWithArrow;";
             Definition popupClass = byName.get(popup);
             if (popupClass != null) {
-                List<String> conditions = new ArrayList<>();
-                List<String> options = new ArrayList<>();
                 for (Body body : popupClass.bodies()) {
                     Method method = body.method();
-                    if (method.name().equals("createPreDragCondition")
-                            && (method.args().isEmpty() || method.args().equals("Z"))
-                            && method.result().startsWith("L")) conditions.add(method.result());
-                    if (method.name().equals("onDragStart") && method.result().equals("V")) {
-                        String[] args = splitTypes(method.args());
-                        if (args.length == 2 && args[1].startsWith("L")) options.add(args[1]);
-                    }
-                }
-                String condition = unique(conditions);
-                String option = unique(options);
-                if (condition != null && option != null && byName.containsKey(option)) {
-                    Definition optionsClass = byName.get(option);
-                    List<DexField> fields = optionsClass.fields().stream()
-                            .filter(field -> field.type().equals(condition))
-                            .collect(java.util.stream.Collectors.toList());
-                    if (fields.size() <= 1) out.popupDrags.add(new PopupDrag(option, unique(fields)));
+                    if (!method.name().equals("onDragStart") || !method.result().equals("V")) continue;
+                    String[] args = splitTypes(method.args());
+                    if (args.length == 2 && args[1].startsWith("L")) out.popupDragOptions.add(args[1]);
                 }
             }
 
