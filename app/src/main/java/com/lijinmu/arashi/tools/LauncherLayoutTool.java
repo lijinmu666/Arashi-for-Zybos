@@ -43,14 +43,19 @@ public final class LauncherLayoutTool {
     private LauncherLayoutTool() {}
 
     public record Target(String packageName, String versionName, long versionCode, int userId,
-                         String dataDir, List<String> databases, String suggestedDatabase) {}
+                         String dataDir, List<String> databases, String suggestedDatabase,
+                         boolean globalMountNamespace) {}
     public record Result(int changed, int skipped, String message) {}
     private record GridInfo(Grid grid, boolean confirmed) {}
     private record Backup(String packageName, long versionCode, int userId, String deviceKey,
                           String database, Grid grid, boolean confirmedGrid, List<Item> items) {}
 
     private static String checked(String command) throws IOException {
-        RootShell.Result result = RootShell.run("set -e\n[ \"$(id -u)\" = 0 ] || { echo '需要 Root 权限'; exit 1; }\n" + command);
+        return checked(false, command);
+    }
+    private static String checked(boolean globalMountNamespace, String command) throws IOException {
+        String script = "set -e\n[ \"$(id -u)\" = 0 ] || { echo '需要 Root 权限'; exit 1; }\n" + command;
+        RootShell.Result result = globalMountNamespace ? RootShell.runInGlobalMountNamespace(script) : RootShell.run(script);
         if (!result.ok) throw new IOException(result.output.trim());
         return result.output.trim();
     }
@@ -90,10 +95,10 @@ public final class LauncherLayoutTool {
                 && !(user == 0 && dataDir.equals("/data/data/" + pkg)))
             throw new IOException("桌面数据目录异常");
         String dir = dataDir + "/databases";
-        String output = checked("d=" + quote(dir) + "\n"
+        String probe = "d=" + quote(dir) + "\n"
                 // On newer Android releases /data/user/.../databases may be a symlink into
                 // data_mirror. Validate the resolved path instead of rejecting that layout.
-                + "[ -d \"$d\" ] || { echo '桌面数据目录不存在或异常'; exit 1; }\n"
+                + "[ -d \"$d\" ] || { echo '当前 Root 进程无法看到桌面数据目录'; ls -ld \"$d\"; exit 1; }\n"
                 + "canonical=$(readlink -f \"$d\")\n"
                 + "case \"$canonical\" in "
                 + quote("/data/user/" + user + "/" + pkg + "/databases")
@@ -104,7 +109,23 @@ public final class LauncherLayoutTool {
                 + "for f in \"$d\"/launcher*.db; do [ -f \"$f\" ] && [ ! -L \"$f\" ] && basename \"$f\" || :; done\n"
                 + "echo --OPEN--\n"
                 + "for pid in $(pidof " + quote(pkg) + " 2>/dev/null || :); do "
-                + "for f in /proc/$pid/fd/*; do readlink \"$f\" 2>/dev/null || :; done; done");
+                + "for f in /proc/$pid/fd/*; do readlink \"$f\" 2>/dev/null || :; done; done";
+        String output;
+        boolean globalMountNamespace = false;
+        try {
+            output = checked(probe);
+        } catch (IOException appNamespaceFailure) {
+            // App-launched Root can inherit a restricted view of /data/user. Select
+            // the working namespace with a read-only probe before any DB operation.
+            try {
+                output = checked(true, probe);
+                globalMountNamespace = true;
+            } catch (IOException globalNamespaceFailure) {
+                throw new IOException("桌面数据库检测失败：" + dir
+                        + "\n普通 Root：" + appNamespaceFailure.getMessage()
+                        + "\n全局挂载 Root：" + globalNamespaceFailure.getMessage(), globalNamespaceFailure);
+            }
+        }
         List<String> available = new ArrayList<>();
         Set<String> opened = new HashSet<>();
         boolean open = false;
@@ -120,7 +141,7 @@ public final class LauncherLayoutTool {
         if (available.isEmpty()) throw new IOException("没有找到可识别的布局数据库，请先打开一次桌面");
         String suggested = opened.size() == 1 ? opened.iterator().next() : available.size() == 1 ? available.get(0) : "";
         return new Target(pkg, selected.versionName, selected.getLongVersionCode(), user, dataDir,
-                Collections.unmodifiableList(new ArrayList<>(available)), suggested);
+                Collections.unmodifiableList(new ArrayList<>(available)), suggested, globalMountNamespace);
     }
 
     private static Target recheck(Context context, Target expected, String database) throws Exception {
@@ -172,7 +193,7 @@ public final class LauncherLayoutTool {
             try {
                 // Do not touch the source database with SQLite; copy the coherent raw set while
                 // the package is stopped. SQLite in Arashi performs recovery on the copy only.
-                state = checked("target=" + quote(path) + "\n"
+                state = checked(target.globalMountNamespace, "target=" + quote(path) + "\n"
                         + "tx=\"$target.arashi-transaction\"\n"
                         + "[ ! -e \"$tx\" ] || { echo '存在中断的桌面写入，请先恢复中断事务'; exit 1; }\n"
                         + stop(target) + fingerprint()
@@ -316,7 +337,7 @@ public final class LauncherLayoutTool {
         // files; if no reliable current dimensions are available, never guess unused edge cells.
         int cols = 0, rows = 0;
         if (s.name.equals(s.target.suggestedDatabase)) {
-            String prefs = checked("for f in " + quote(s.target.dataDir + "/shared_prefs/com.android.launcher3.prefs.xml")
+            String prefs = checked(s.target.globalMountNamespace, "for f in " + quote(s.target.dataDir + "/shared_prefs/com.android.launcher3.prefs.xml")
                     + " " + quote(s.target.dataDir + "/shared_prefs/com.android.launcher3.device.prefs.xml")
                     + "; do if [ -f \"$f\" ]; then grep -E 'name=\"grid_num_(columns|rows)\"' \"$f\" || :; fi; done");
             Matcher m = Pattern.compile("name=\"grid_num_(columns|rows)\"[^>]*value=\"([0-9]+)\"").matcher(prefs);
@@ -440,7 +461,9 @@ public final class LauncherLayoutTool {
         if (new File(session.copy + "-wal").exists() || new File(session.copy + "-journal").exists())
             throw new IOException("数据库副本仍有未合并日志");
         String hash = sha256(session.copy);
-        checked(LauncherLayoutTransaction.publishCommand(session.target.packageName,session.target.userId,session.path,session.copy.getAbsolutePath(),session.state,hash));
+        checked(session.target.globalMountNamespace,
+                LauncherLayoutTransaction.publishCommand(session.target.packageName,session.target.userId,
+                        session.path,session.copy.getAbsolutePath(),session.state,hash));
     }
 
     /** Recover the on-disk transaction marker left by a killed root process; never clears app data. */
@@ -448,7 +471,7 @@ public final class LauncherLayoutTool {
         synchronized (LOCK) {
             Target t = recheck(context,expected,database);
             String path = dbPath(t,database);
-            checked("target=" + quote(path) + "\ntx=\"$target.arashi-transaction\"\n"
+            checked(t.globalMountNamespace, "target=" + quote(path) + "\ntx=\"$target.arashi-transaction\"\n"
                     + "[ -d \"$tx\" ] && [ ! -L \"$tx\" ] || { echo '没有中断的事务'; exit 1; }\n"
                     + "[ \"$(stat -c '%u:%a' \"$tx\")\" = '0:700' ] || { echo '事务目录属主或权限异常'; exit 1; }\n"
                     + stop(t)
