@@ -100,6 +100,8 @@ public final class LauncherIconMenuHooks {
         private final Class<?> dragLayer;
         private final Method dragEntry;
         private final Method closePopup;
+        private final Field dragController;
+        private final Method handleDragTouch;
         private final WeakHashMap<View, Gesture> gestures = new WeakHashMap<>();
 
         DeferredDrag(XposedModule module, ClassLoader loader, Method closePopup, Method dragEntry)
@@ -107,19 +109,72 @@ public final class LauncherIconMenuHooks {
             this.dragEntry = dragEntry;
             dragLayer = loader.loadClass(PREFIX + "dragndrop.DragLayer");
             this.closePopup = closePopup;
-            Method dispatch = dragLayer.getMethod("dispatchTouchEvent", MotionEvent.class);
-            if (!View.class.isAssignableFrom(dragLayer) || dispatch.getDeclaringClass() == View.class
-                    || !dispatch.getDeclaringClass().getName().startsWith(PREFIX)
-                    || dispatch.getReturnType() != boolean.class) {
-                throw new NoSuchMethodException("launcher drag layer touch dispatch");
+            Class<?> baseDragLayer = loader.loadClass(PREFIX + "views.BaseDragLayer");
+            Method dispatch = baseDragLayer.getDeclaredMethod("dispatchTouchEvent", MotionEvent.class);
+            dragController = dragLayer.getDeclaredField("mDragController");
+            handleDragTouch = dragController.getType().getMethod("onControllerTouchEvent", MotionEvent.class);
+            if (!View.class.isAssignableFrom(baseDragLayer) || !baseDragLayer.isAssignableFrom(dragLayer)
+                    || dispatch.getReturnType() != boolean.class || handleDragTouch.getReturnType() != boolean.class
+                    || Modifier.isStatic(dragController.getModifiers())) {
+                throw new NoSuchMethodException("launcher drag touch dispatch");
             }
+            dragController.setAccessible(true);
+            handleDragTouch.setAccessible(true);
 
+            // BaseDragLayer receives coordinates after DragLayer applies its translation.
             module.hook(dispatch).intercept(chain -> {
-                if (dragLayer.isInstance(chain.getThisObject())) {
-                    View layer = (View) chain.getThisObject();
-                    onTouch(layer, (MotionEvent) chain.getArg(0));
+                if (!dragLayer.isInstance(chain.getThisObject())) return chain.proceed();
+                View layer = (View) chain.getThisObject();
+                MotionEvent event = (MotionEvent) chain.getArg(0);
+                Gesture gesture = trackTouch(layer, event);
+                if (gesture == null) return chain.proceed();
+                if (gesture.controller != null) {
+                    deliverDragTouch(gesture.controller, event);
+                    return true;
                 }
-                return chain.proceed();
+
+                // While the popup is waiting for a drag, keep MOVE away from the paging view.
+                if (Math.hypot(event.getX() - gesture.x, event.getY() - gesture.y) <= gesture.threshold) {
+                    return true;
+                }
+                View icon = (View) gesture.dragArgs[0];
+                gestures.remove(layer);
+                if (!icon.isAttachedToWindow() || icon.getTag() != gesture.dragArgs[2]) {
+                    dismiss(gesture);
+                    return chain.proceed();
+                }
+
+                Object controller;
+                try {
+                    controller = dragController.get(layer);
+                } catch (IllegalAccessException | RuntimeException error) {
+                    Log.w(TAG, "Unable to read workspace drag controller", error);
+                    controller = null;
+                }
+                if (controller == null) {
+                    dismiss(gesture);
+                    return chain.proceed();
+                }
+                // Release the workspace's original touch target before taking over the stream.
+                MotionEvent cancel = MotionEvent.obtain(event);
+                try {
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    chain.proceed(new Object[] { cancel });
+                } finally {
+                    cancel.recycle();
+                }
+                dismiss(gesture);
+                try {
+                    dragEntry.invoke(null, gesture.dragArgs);
+                    gesture.dragArgs = null;
+                    gesture.popup = null;
+                    gesture.controller = controller;
+                    gestures.put(layer, gesture);
+                    deliverDragTouch(controller, event);
+                } catch (ReflectiveOperationException | RuntimeException error) {
+                    Log.w(TAG, "Unable to resume workspace drag", error);
+                }
+                return true;
             });
         }
 
@@ -128,7 +183,7 @@ public final class LauncherIconMenuHooks {
             while (parent != null && !dragLayer.isInstance(parent)) parent = parent.getParent();
             if (parent == null) return false;
             Gesture gesture = gestures.get((View) parent);
-            if (gesture == null) return false;
+            if (gesture == null || gesture.controller != null) return false;
             if (gesture.dragArgs != null) return gesture.dragArgs[0] == icon;
             int thresholdId = icon.getResources().getIdentifier("deep_shortcuts_start_drag_threshold",
                     "dimen", icon.getContext().getPackageName());
@@ -142,39 +197,39 @@ public final class LauncherIconMenuHooks {
             return true;
         }
 
-        private void onTouch(View layer, MotionEvent event) {
+        private Gesture trackTouch(View layer, MotionEvent event) {
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
                 gestures.remove(layer);
                 if (enabled()) gestures.put(layer, new Gesture(event));
-                return;
+                return null;
             }
+
             Gesture gesture = gestures.get(layer);
-            if (gesture == null) return;
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
-                    || action == MotionEvent.ACTION_POINTER_DOWN) {
+            if (gesture == null) return null;
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
                 gestures.remove(layer);
-                if (action != MotionEvent.ACTION_UP) dismiss(gesture);
-                return;
+                if (gesture.controller != null) return gesture;
+                if (action == MotionEvent.ACTION_CANCEL) dismiss(gesture);
+                return null;
             }
-            if (action != MotionEvent.ACTION_MOVE) return;
-            if (gesture.dragArgs == null) {
-                gesture.updatePosition(event);
-                return;
+            if (gesture.controller != null) return gesture;
+            if (action == MotionEvent.ACTION_POINTER_DOWN) {
+                gestures.remove(layer);
+                dismiss(gesture);
+                return null;
             }
-            if (Math.hypot(event.getX() - gesture.x, event.getY() - gesture.y) <= gesture.threshold) {
-                return;
-            }
-            View icon = (View) gesture.dragArgs[0];
-            // Remove the pending gesture before re-entering the original workspace callback.
-            gestures.remove(layer);
-            dismiss(gesture);
+            if (action != MotionEvent.ACTION_MOVE) return null;
+            if (gesture.dragArgs != null) return gesture;
+            gesture.updatePosition(event);
+            return null;
+        }
+
+        private void deliverDragTouch(Object controller, MotionEvent event) {
             try {
-                if (icon.isAttachedToWindow() && icon.getTag() == gesture.dragArgs[2]) {
-                    dragEntry.invoke(null, gesture.dragArgs);
-                }
+                handleDragTouch.invoke(controller, event);
             } catch (ReflectiveOperationException | RuntimeException error) {
-                Log.w(TAG, "Unable to resume workspace drag", error);
+                Log.w(TAG, "Unable to deliver workspace drag touch", error);
             }
         }
 
@@ -194,6 +249,7 @@ public final class LauncherIconMenuHooks {
         int threshold;
         Object popup;
         Object[] dragArgs;
+        Object controller;
 
         Gesture(MotionEvent down) {
             updatePosition(down);
