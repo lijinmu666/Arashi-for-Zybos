@@ -12,8 +12,6 @@ import android.database.sqlite.SQLiteDatabase;
 import android.os.Process;
 import android.os.UserManager;
 import android.provider.Settings;
-import org.json.JSONArray;
-import org.json.JSONObject;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -34,8 +32,6 @@ public final class LauncherLayoutTool {
     private static final String A14 = "com.zuoyebang.iot.pad.launcher14";
     private static final Pattern DB_NAME = Pattern.compile("launcher(?:_pre_k12|_[1-9][0-9]?_by_[1-9][0-9]?)?\\.db");
     private static final Pattern GRID_NAME = Pattern.compile("launcher_([0-9]+)_by_([0-9]+)\\.db");
-    private static final int FORMAT_VERSION = 1;
-    private static final int MAX_JSON_BYTES = 16 * 1024 * 1024;
     private static final String[] COLUMNS = {"_id","itemType","profileId","container","screen",
             "cellX","cellY","spanX","spanY","rank","title","intent"};
     private static final Object LOCK = new Object();
@@ -52,8 +48,7 @@ public final class LauncherLayoutTool {
     }
     public record Result(int changed, int skipped, String message) {}
     private record GridInfo(Grid grid, boolean confirmed) {}
-    private record Backup(String packageName, long versionCode, int userId, String deviceKey,
-                          String database, Grid grid, boolean confirmedGrid, List<Item> items) {}
+
 
     private static String checked(String command) throws IOException {
         return checked(false, command);
@@ -375,90 +370,23 @@ public final class LauncherLayoutTool {
         return new GridInfo(observed, false);
     }
 
-    private static JSONObject encode(Context context, Target target, String db, GridInfo grid, List<Item> items) throws Exception {
-        JSONObject root = new JSONObject();
-        root.put("formatVersion", FORMAT_VERSION).put("launcherPackage", target.packageName)
-                .put("launcherVersion", target.versionName).put("versionCode", target.versionCode)
-                .put("userId", target.userId).put("deviceKey", deviceKey(context))
-                .put("database", db).put("createdAt", System.currentTimeMillis())
-                .put("columns", grid.grid.columns()).put("rows", grid.grid.rows()).put("confirmedGrid", grid.confirmed);
-        JSONArray array = new JSONArray();
-        for (Item i : items) {
-            array.put(new JSONObject().put("_id", i.id()).put("itemType", i.type()).put("profileId", i.profile())
-                    .put("container", i.container()).put("screen", i.screen()).put("cellX", i.x()).put("cellY", i.y())
-                    .put("spanX", i.spanX()).put("spanY", i.spanY()).put("rank", i.rank())
-                    .put("title", i.title()).put("intent", i.intent()));
-        }
-        return root.put("items", array);
-    }
-    private static long number(JSONObject o, String field) throws Exception {
-        Object value = o.get(field);
-        if (!(value instanceof Integer) && !(value instanceof Long)) throw new IOException("JSON 字段无效：" + field);
-        return ((Number)value).longValue();
-    }
-    private static int integer(JSONObject o, String field) throws Exception { return Math.toIntExact(number(o, field)); }
-    private static String string(JSONObject o, String field, int max) throws Exception {
-        Object value = o.get(field);
-        if (!(value instanceof String s) || s.length() > max) throw new IOException("JSON 字段无效：" + field);
-        return s;
-    }
-    private static Backup decode(String json) throws Exception {
-        if (json.getBytes(StandardCharsets.UTF_8).length > MAX_JSON_BYTES) throw new IOException("备份文件过大");
-        JSONObject o = new JSONObject(json);
-        if (number(o, "formatVersion") != FORMAT_VERSION) throw new IOException("不支持此备份版本");
-        JSONArray array = o.getJSONArray("items");
-        if (array.length() > MAX_ITEMS) throw new IOException("备份项目数量过多");
-        List<Item> items = new ArrayList<>();
-        for (int j = 0; j < array.length(); j++) {
-            JSONObject i = array.getJSONObject(j);
-            Item row = new Item(number(i,"_id"), integer(i,"itemType"), number(i,"profileId"),
-                    number(i,"container"), number(i,"screen"), integer(i,"cellX"), integer(i,"cellY"),
-                    integer(i,"spanX"), integer(i,"spanY"), integer(i,"rank"),
-                    string(i,"title",4096), string(i,"intent",65536), false);
-            if (row.id() < 0 || row.id() >= Integer.MAX_VALUE) throw new IOException("备份项目 ID 无效");
-            if ((row.container() == DESKTOP || row.container() == HOTSEAT)
-                    && (row.rank() < 0 || row.rank() > MAX_ITEMS || row.x() < -1 || row.x() > MAX_GRID
-                    || row.y() < -1 || row.y() > MAX_GRID || row.spanX() < 0 || row.spanX() > MAX_GRID
-                    || row.spanY() < 0 || row.spanY() > MAX_GRID))
-                throw new IOException("备份项目坐标无效");
-            items.add(row);
-        }
-        Grid g = new Grid(integer(o,"columns"), integer(o,"rows"));
-        validate(items,g);
-        return new Backup(string(o,"launcherPackage",256), number(o,"versionCode"), integer(o,"userId"),
-                string(o,"deviceKey",128), string(o,"database",128), g, o.getBoolean("confirmedGrid"), items);
-    }
-
-    /** JSON is the only user-facing format. The destination stream is supplied by SAF. */
-    public static Result exportJson(Context context, Target expected, String database, OutputStream output) throws Exception {
+    /** Export the coherent SQLite copy after merging its journal. */
+    public static Result exportDatabase(Context context, Target expected, String database, OutputStream output) throws Exception {
         synchronized (LOCK) {
-            Target t = recheck(context, expected, database);
-            String text;
-            int count;
-            try (Session session = new Session(context,t,database); SQLiteDatabase db = session.open()) {
-                checkIntegrity(db);
-                List<Item> items = readRows(context,db,profile(context));
-                count = items.size();
-                GridInfo g = grid(session, items);
-                validate(items, g.grid);
-                text = encode(context,t,database,g,items).toString(2);
-                // Ensure the generated JSON is accepted by the same decoder.
-                decode(text);
+            Target target = recheck(context, expected, database);
+            try (Session session = new Session(context, target, database)) {
+                int count;
+                try (SQLiteDatabase db = session.open()) {
+                    requireSchema(db);
+                    checkIntegrity(db);
+                    count = readRows(context, db, profile(context)).size();
+                    consolidate(db);
+                }
+                Files.copy(session.copy.toPath(), output);
+                output.flush();
+                return new Result(count, 0, "已备份桌面数据库，共 " + count + " 个项目");
             }
-            byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
-            if (bytes.length > MAX_JSON_BYTES) throw new IOException("备份文件过大");
-            output.write(bytes); output.flush();
-            return new Result(count, 0, "已导出 " + count + " 个桌面项目");
         }
-    }
-    public static String readJson(InputStream input) throws Exception {
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] buf = new byte[8192]; int n;
-        while ((n = input.read(buf)) != -1) {
-            if (out.size() + n > MAX_JSON_BYTES) throw new IOException("备份文件过大");
-            out.write(buf,0,n);
-        }
-        return out.toString(StandardCharsets.UTF_8.name());
     }
 
     private static File rollbackFile(Context context, Target t, String name) throws IOException {
@@ -602,178 +530,34 @@ public final class LauncherLayoutTool {
         throw new IOException(message);
     }
 
-    private static boolean validContainer(Item item, Set<Long> folderIds) {
-        return item.container() == DESKTOP || item.container() == HOTSEAT || folderIds.contains(item.container());
-    }
-    private static boolean standardIcon(Item i) {
-        return (i.type() == 0 || i.type() == 1 || i.type() == 6) && i.spanX() == 1 && i.spanY() == 1;
-    }
-    private static boolean matching(Item current, Item wanted) {
-        return current.type() == wanted.type() && current.profile() == wanted.profile()
-                && current.intent().equals(wanted.intent());
-    }
-    private static Item placed(Item current, Item wanted, long container) {
-        return current.at(container,wanted.screen(),wanted.x(),wanted.y(),wanted.rank());
-    }
-
-    /**
-     * Restore only known standard icon/folder positions. Existing shortcuts retain their full
-     * original database row; a missing shortcut or widget is never re-created from untrusted JSON.
-     * Ordinary installed applications and folders can be rebuilt using new, noncolliding IDs.
-     */
-    public static Result restoreJson(Context context, Target expected, String database, String json) throws Exception {
-        Backup backup = decode(json);
+    /** Replace the selected layout database with a validated SQLite backup. */
+    public static Result restoreDatabase(Context context, Target expected, String database, InputStream input) throws Exception {
         synchronized (LOCK) {
-            Target t = recheck(context,expected,database);
-            if (!backup.packageName.equals(t.packageName) || backup.versionCode != t.versionCode
-                    || backup.userId != t.userId || !backup.database.equals(database)
-                    || !backup.deviceKey.equals(deviceKey(context)))
-                throw new IOException("第一版仅支持同设备、同桌面版本、同布局库的还原");
-            long profile = profile(context);
-            try (Session s = new Session(context,t,database)) {
-                File baseline = new File(s.directory,"baseline.db");
-                copyBaseline(s,baseline);
-                int changed = 0, skipped = 0;
-                try (SQLiteDatabase db = s.open()) {
-                    List<Item> live = readRows(context,db,profile);
-                    GridInfo currentGrid = grid(s,live);
-                    if (currentGrid.confirmed && backup.confirmedGrid && !currentGrid.grid.equals(backup.grid))
-                        throw new IOException("桌面网格规格已变化，无法安全还原");
-                    Grid g = currentGrid.confirmed ? currentGrid.grid
-                            : new Grid(Math.max(currentGrid.grid.columns(),backup.grid.columns()),
-                            Math.max(currentGrid.grid.rows(),backup.grid.rows()));
-                    validate(live,g);
-                    Map<Long,Item> current = new LinkedHashMap<>();
-                    long nextId = 1;
-                    Set<Long> currentFolders = new HashSet<>(), backupFolders = new HashSet<>();
-                    for (Item row : live) {
-                        current.put(row.id(),row);
-                        if (row.folder()) currentFolders.add(row.id());
-                        nextId = Math.max(nextId,row.id()+1);
-                    }
-                    if (nextId >= Integer.MAX_VALUE - MAX_ITEMS) throw new IOException("桌面项目 ID 已接近上限");
-                    for (Item row : backup.items) if (row.folder() && row.profile() == profile
-                            && row.spanX() == 1 && row.spanY() == 1
-                            && (row.container() == DESKTOP || row.container() == HOTSEAT)) backupFolders.add(row.id());
-
-                    Map<Long,Long> folderIds = new HashMap<>();
-                    Map<Long,Item> updates = new LinkedHashMap<>(), inserts = new LinkedHashMap<>();
-                    Set<Long> claimed = new HashSet<>();
-                    for (Item wanted : backup.items) if (backupFolders.contains(wanted.id())) {
-                        Item old = current.get(wanted.id());
-                        if (old != null && old.folder() && old.profile() == profile
-                                && validContainer(old,currentFolders) && old.spanX() == 1 && old.spanY() == 1
-                                && (old.title().equals(wanted.title()) || backup.items.stream().anyMatch(
-                                child -> child.container() == wanted.id() && live.stream().anyMatch(
-                                currentChild -> currentChild.container() == old.id() && matching(currentChild,child))))) {
-                            folderIds.put(wanted.id(),old.id()); claimed.add(old.id());
-                            Item placed = placed(old,wanted,wanted.container());
-                            updates.put(old.id(),new Item(placed.id(),placed.type(),placed.profile(),placed.container(),
-                                    placed.screen(),placed.x(),placed.y(),placed.spanX(),placed.spanY(),placed.rank(),
-                                    wanted.title(),placed.intent(),placed.movable()));
-                        } else {
-                            Item fresh = wanted.withId(nextId++);
-                            folderIds.put(wanted.id(),fresh.id());
-                            inserts.put(fresh.id(),fresh);
-                        }
-                    }
-
-                    for (Item wanted : backup.items) {
-                        if (wanted.folder() || wanted.profile() != profile || !standardIcon(wanted)
-                                || !validContainer(wanted,backupFolders) || wanted.intent().isEmpty()) continue;
-                        ComponentName component = wanted.type() == 0 ? ordinaryComponent(wanted.intent()) : null;
-                        if (wanted.type() == 0 && (component == null
-                                || component.getPackageName().startsWith("com.zuoyebang."))) { skipped++; continue; }
-                        if (wanted.type() != 0 && !ordinaryExistingShortcut(context,wanted.intent())) { skipped++; continue; }
-                        // Only existing shortcuts are trusted; restore by exact original identity.
-                        Item old = current.get(wanted.id());
-                        if (old == null || !matching(old,wanted) || claimed.contains(old.id())
-                                || !standardIcon(old) || !validContainer(old,currentFolders)) {
-                            old = null;
-                            if (wanted.type() == 0) {
-                                List<Item> matches = live.stream().filter(i -> i.type() == 0 && i.profile() == profile
-                                        && standardIcon(i) && component.equals(ordinaryComponent(i.intent()))).collect(java.util.stream.Collectors.toList());
-                                List<Item> usable = matches.stream().filter(i -> !claimed.contains(i.id())
-                                        && validContainer(i,currentFolders)).collect(java.util.stream.Collectors.toList());
-                                if (usable.size() == 1) old = usable.get(0);
-                                else if (!matches.isEmpty()) { skipped++; continue; }
-                            }
-                        }
-                        long container = wanted.container();
-                        if (backupFolders.contains(container)) {
-                            Long mapped = folderIds.get(container);
-                            if (mapped == null) { skipped++; continue; }
-                            container = mapped;
-                        }
-                        if (old != null) {
-                            claimed.add(old.id());
-                            updates.put(old.id(),placed(old,wanted,container));
-                        } else if (wanted.type() == 0) {
-                            // Existing rows keep their intents. A new row needs a verified launcher activity.
-                            Intent app = ordinaryApp(context,component);
-                            if (app == null) { skipped++; continue; }
-                            Item fresh = new Item(nextId++,0,profile,container,wanted.screen(),wanted.x(),wanted.y(),
-                                    1,1,wanted.rank(),wanted.title(),app.toUri(0),true);
-                            inserts.put(fresh.id(),fresh);
-                        } else skipped++;
-                    }
-
-                    // A new empty folder cannot be loaded reliably; don't create it.
-                    Set<Long> nonEmpty = new HashSet<>();
-                    for (Item item : updates.values()) if (item.container() >= 0) nonEmpty.add(item.container());
-                    for (Item item : inserts.values()) if (item.container() >= 0) nonEmpty.add(item.container());
-                    Iterator<Item> pending = inserts.values().iterator();
-                    while (pending.hasNext()) {
-                        Item item = pending.next();
-                        if (item.folder() && !nonEmpty.contains(item.id())) { pending.remove(); skipped++; }
-                    }
-
-                    // New apps, widgets, special vendor items, and other users remain untouched.
-                    // If one occupies a restored position, reject the operation instead of deleting it.
-                    List<Item> finalRows = new ArrayList<>();
-                    for (Item old : live) finalRows.add(updates.getOrDefault(old.id(),old));
-                    finalRows.addAll(inserts.values());
-                    try {
-                        validate(finalRows,g);
-                    }
-                    catch (IllegalArgumentException conflict) {
-                        throw new IOException("还原位置与当前保留项目冲突，未修改桌面：" + conflict.getMessage());
-                    }
-
-                    db.beginTransaction();
-                    try {
-                        for (Item old : live) {
-                            Item row = updates.get(old.id());
-                            if (row != null && (!old.samePosition(row) || (old.folder() && !old.title().equals(row.title())))) {
-                                updatePosition(db,old,row); changed++;
-                            }
-                        }
-                        for (Item row : inserts.values()) {
-                            ContentValues values = positions(row);
-                            values.put("_id",row.id()); values.put("itemType",row.type());
-                            values.put("spanX",row.spanX()); values.put("spanY",row.spanY());
-                            values.put("profileId",row.profile()); values.put("title",row.title());
-                            if (row.folder()) values.putNull("intent"); else values.put("intent",row.intent());
-                            db.insertOrThrow("favorites",null,values); changed++;
-                        }
-                        if (changed > 0) {
-                            List<Item> restored = new ArrayList<>(updates.values());
-                            restored.addAll(inserts.values());
-                            restoreMissingScreens(db, restored);
-                        }
-                        db.setTransactionSuccessful();
-                    } finally { db.endTransaction(); }
+            Target target = recheck(context, expected, database);
+            try (Session session = new Session(context, target, database)) {
+                File baseline = new File(session.directory, "baseline.db");
+                copyBaseline(session, baseline);
+                int version;
+                try (SQLiteDatabase db = session.open()) {
+                    version = db.getVersion();
+                }
+                // Copy the selected document into the private staging directory.
+                try (OutputStream output = new FileOutputStream(session.copy)) {
+                    byte[] buffer = new byte[8192];
+                    int length;
+                    while ((length = input.read(buffer)) != -1) output.write(buffer, 0, length);
+                }
+                try (SQLiteDatabase db = session.open()) {
+                    requireSchema(db);
+                    checkIntegrity(db);
+                    if (db.getVersion() != version) throw new IOException("数据库版本不同，无法还原");
                     consolidate(db);
+                } catch (android.database.sqlite.SQLiteException error) {
+                    throw new IOException("备份不是有效的桌面 SQLite 数据库", error);
                 }
-                if (changed > 0) {
-                    saveRollback(s,baseline);
-                    publish(s);
-                }
-                String message = changed > 0 ? "已还原 " + changed + " 个图标或文件夹"
-                        : skipped > 0 ? "未写入布局改动" : "可还原项目的位置已与备份一致";
-                return new Result(changed,skipped,message
-                        + (skipped > 0 ? "，跳过 " + skipped + " 个不可安全还原的项目" : "")
-                        + (changed > 0 ? "，返回桌面查看" : ""));
+                saveRollback(session, baseline);
+                publish(session);
+                return new Result(0, 0, "已还原 " + database + "，返回桌面查看");
             }
         }
     }
