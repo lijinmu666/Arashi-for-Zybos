@@ -132,6 +132,7 @@ public final class LauncherLayoutTool {
         for (String line : output.split("\\R")) {
             if (line.equals("--OPEN--")) { open = true; continue; }
             String name = line.substring(line.lastIndexOf('/') + 1);
+            if (open) name = name.replaceFirst("-(?:wal|shm|journal)$", "");
             if (!DB_NAME.matcher(name).matches()) continue;
             if (!open && !available.contains(name)) available.add(name);
             if (open) opened.add(name);
@@ -252,16 +253,24 @@ public final class LauncherLayoutTool {
         checkIntegrity(db);
     }
 
-    private static Intent ordinaryApp(Context context, String raw) {
+    private static ComponentName ordinaryComponent(String raw) {
         if (raw == null || raw.isEmpty()) return null;
         try {
-            Intent intent = Intent.parseUri(raw, Intent.URI_INTENT_SCHEME);
+            // Launcher3 persists intents with toUri(0), including those without a URI scheme.
+            Intent intent = Intent.parseUri(raw, 0);
             ComponentName component = intent.getComponent();
             if (component == null || !Intent.ACTION_MAIN.equals(intent.getAction())
                     || !intent.hasCategory(Intent.CATEGORY_LAUNCHER) || intent.getData() != null
                     || intent.getSelector() != null || intent.hasExtra("fake_icon")
                     || component.getPackageName().equals(A12) || component.getPackageName().equals(A14))
                 return null;
+            return component;
+        } catch (java.net.URISyntaxException ignored) { return null; }
+    }
+
+    private static Intent ordinaryApp(Context context, ComponentName component) {
+        if (component == null || component.getPackageName().startsWith("com.zuoyebang.")) return null;
+        try {
             Intent canonical = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                     .setComponent(component).setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
             // Query the actual public LAUNCHER entry rather than trusting a component from JSON.
@@ -273,12 +282,9 @@ public final class LauncherLayoutTool {
         } catch (Exception ignored) {}
         return null;
     }
-    private static boolean vendorApp(Intent intent) {
-        return intent != null && intent.getComponent().getPackageName().startsWith("com.zuoyebang.");
-    }
     private static boolean ordinaryExistingShortcut(Context context, String raw) {
         try {
-            Intent intent = Intent.parseUri(raw,Intent.URI_INTENT_SCHEME);
+            Intent intent = Intent.parseUri(raw, 0);
             ComponentName component = intent.getComponent();
             if (component == null || intent.hasExtra("fake_icon") || intent.getSelector() != null)
                 return false;
@@ -304,9 +310,8 @@ public final class LauncherLayoutTool {
                 boolean movable = false;
                 if (user == profile && type == 2) movable = true;
                 else if (user == profile && type == 0) movable = launchable.computeIfAbsent(intent, raw -> {
-                    Intent app = ordinaryApp(context, raw);
-                    // Vendor launchable icons may be pinned/managed by the learning interface.
-                    return app != null && !vendorApp(app);
+                    ComponentName component = ordinaryComponent(raw);
+                    return component != null && !component.getPackageName().startsWith("com.zuoyebang.");
                 });
                 else if (user == profile && (type == 1 || type == 6))
                     movable = ordinaryExistingShortcut(context,intent);
@@ -316,14 +321,25 @@ public final class LauncherLayoutTool {
         }
         return rows;
     }
-    private static List<Long> screens(SQLiteDatabase db) {
-        List<Long> screens = new ArrayList<>();
-        if (columns(db, "workspaceScreens").containsAll(List.of("_id", "screenRank"))) {
-            try (Cursor c = db.rawQuery("SELECT _id FROM workspaceScreens ORDER BY screenRank", null)) {
-                while (c.moveToNext()) screens.add(c.getLong(0));
+    private static void restoreMissingScreens(SQLiteDatabase db, List<Item> restored) {
+        if (!columns(db, "workspaceScreens").containsAll(List.of("_id", "screenRank"))) return;
+        Set<Long> existing = new HashSet<>();
+        long nextRank = 0;
+        try (Cursor c = db.rawQuery("SELECT _id, screenRank FROM workspaceScreens", null)) {
+            while (c.moveToNext()) {
+                existing.add(c.getLong(0));
+                nextRank = Math.max(nextRank, c.getLong(1) + 1);
             }
         }
-        return screens;
+        // Older Launcher3 stores pages explicitly. A reset can remove the backup's pages.
+        long[] screens = restored.stream().filter(Item::workspace).mapToLong(Item::screen).distinct().sorted().toArray();
+        for (long screen : screens) {
+            if (!existing.add(screen)) continue;
+            ContentValues values = new ContentValues();
+            values.put("_id", screen);
+            values.put("screenRank", nextRank++);
+            db.insertOrThrow("workspaceScreens", null, values);
+        }
     }
     private static GridInfo grid(Session s, List<Item> items) throws Exception {
         Grid observed = observedGrid(items);
@@ -520,7 +536,7 @@ public final class LauncherLayoutTool {
                     List<Item> items = readRows(context,db,profile(context));
                     GridInfo g = grid(s,items);
                     confirmed = g.confirmed;
-                    List<Item> next = LauncherLayoutPlanner.compact(items,g.grid,screens(db));
+                    List<Item> next = LauncherLayoutPlanner.compact(items,g.grid);
                     db.beginTransaction();
                     try {
                         for (int j = 0; j < items.size(); j++) {
@@ -549,10 +565,6 @@ public final class LauncherLayoutTool {
     private static boolean matching(Item current, Item wanted) {
         return current.type() == wanted.type() && current.profile() == wanted.profile()
                 && current.intent().equals(wanted.intent());
-    }
-    private static boolean sameApplication(Context context, Item row, Intent app) {
-        Intent live = ordinaryApp(context,row.intent());
-        return live != null && app != null && app.getComponent().equals(live.getComponent());
     }
     private static Item placed(Item current, Item wanted, long container) {
         return current.at(container,wanted.screen(),wanted.x(),wanted.y(),wanted.rank());
@@ -623,8 +635,9 @@ public final class LauncherLayoutTool {
                     for (Item wanted : backup.items) {
                         if (wanted.folder() || wanted.profile() != profile || !standardIcon(wanted)
                                 || !validContainer(wanted,backupFolders) || wanted.intent().isEmpty()) continue;
-                        Intent app = wanted.type() == 0 ? ordinaryApp(context,wanted.intent()) : null;
-                        if (wanted.type() == 0 && (app == null || vendorApp(app))) { skipped++; continue; }
+                        ComponentName component = wanted.type() == 0 ? ordinaryComponent(wanted.intent()) : null;
+                        if (wanted.type() == 0 && (component == null
+                                || component.getPackageName().startsWith("com.zuoyebang."))) { skipped++; continue; }
                         if (wanted.type() != 0 && !ordinaryExistingShortcut(context,wanted.intent())) { skipped++; continue; }
                         // Only existing shortcuts are trusted; restore by exact original identity.
                         Item old = current.get(wanted.id());
@@ -633,7 +646,7 @@ public final class LauncherLayoutTool {
                             old = null;
                             if (wanted.type() == 0) {
                                 List<Item> matches = live.stream().filter(i -> i.type() == 0 && i.profile() == profile
-                                        && standardIcon(i) && sameApplication(context,i,app)).collect(java.util.stream.Collectors.toList());
+                                        && standardIcon(i) && component.equals(ordinaryComponent(i.intent()))).collect(java.util.stream.Collectors.toList());
                                 List<Item> usable = matches.stream().filter(i -> !claimed.contains(i.id())
                                         && validContainer(i,currentFolders)).collect(java.util.stream.Collectors.toList());
                                 if (usable.size() == 1) old = usable.get(0);
@@ -650,8 +663,9 @@ public final class LauncherLayoutTool {
                             claimed.add(old.id());
                             updates.put(old.id(),placed(old,wanted,container));
                         } else if (wanted.type() == 0) {
-                            // A JSON intent is never inserted verbatim. A public launcher activity
-                            // is resolved above and a fresh MAIN/LAUNCHER intent is constructed.
+                            // Existing rows keep their intents. A new row needs a verified launcher activity.
+                            Intent app = ordinaryApp(context,component);
+                            if (app == null) { skipped++; continue; }
                             Item fresh = new Item(nextId++,0,profile,container,wanted.screen(),wanted.x(),wanted.y(),
                                     1,1,wanted.rank(),wanted.title(),app.toUri(0),true);
                             inserts.put(fresh.id(),fresh);
@@ -675,10 +689,6 @@ public final class LauncherLayoutTool {
                     finalRows.addAll(inserts.values());
                     try {
                         validate(finalRows,g);
-                        List<Long> orderedScreens = screens(db);
-                        if (!orderedScreens.isEmpty() && finalRows.stream().anyMatch(i -> i.workspace()
-                                && !orderedScreens.contains(i.screen())))
-                            throw new IllegalArgumentException("旧版桌面页面记录不包含目标页面");
                     }
                     catch (IllegalArgumentException conflict) {
                         throw new IOException("还原位置与当前保留项目冲突，未修改桌面：" + conflict.getMessage());
@@ -700,6 +710,11 @@ public final class LauncherLayoutTool {
                             if (row.folder()) values.putNull("intent"); else values.put("intent",row.intent());
                             db.insertOrThrow("favorites",null,values); changed++;
                         }
+                        if (changed > 0) {
+                            List<Item> restored = new ArrayList<>(updates.values());
+                            restored.addAll(inserts.values());
+                            restoreMissingScreens(db, restored);
+                        }
                         db.setTransactionSuccessful();
                     } finally { db.endTransaction(); }
                     consolidate(db);
@@ -708,7 +723,9 @@ public final class LauncherLayoutTool {
                     saveRollback(s,baseline);
                     publish(s);
                 }
-                return new Result(changed,skipped,"已还原 " + changed + " 个图标或文件夹"
+                String message = changed > 0 ? "已还原 " + changed + " 个图标或文件夹"
+                        : skipped > 0 ? "未写入布局改动" : "可还原项目的位置已与备份一致";
+                return new Result(changed,skipped,message
                         + (skipped > 0 ? "，跳过 " + skipped + " 个不可安全还原的项目" : "")
                         + (changed > 0 ? "，返回桌面查看" : ""));
             }

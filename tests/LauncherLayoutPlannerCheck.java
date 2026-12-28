@@ -26,23 +26,22 @@ public final class LauncherLayoutPlannerCheck {
         Item child = item(5,0,4,0,0,0,1,1,0,true);
         Item hotseat = item(6,0,HOTSEAT,4,4,0,1,1,0,true);
         List<Item> before=List.of(widget,fixed,app,folder,child,hotseat);
-        List<Item> after=compact(before,grid,List.of(5L,9L));
+        List<Item> after=compact(before,grid);
         require(find(after,3).screen()==5 && find(after,3).x()==2 && find(after,3).y()==0,"app fills first free slot");
-        require(find(after,4).screen()==5 && find(after,4).x()==0 && find(after,4).y()==1,"folder moves across pages");
+        require(find(after,4).screen()==9 && find(after,4).x()==0 && find(after,4).y()==2,"folder closes a gap on its own page");
         for (long id : List.of(1L,2L,5L,6L)) require(find(after,id).equals(find(before,id)),"fixed item changed");
-        require(compact(after,grid,List.of(5L,9L)).equals(after),"compaction must be idempotent");
+        require(compact(after,grid).equals(after),"compaction must be idempotent");
         require(observedGrid(before).equals(grid),"observed bounds");
         Item qsbApp = item(10,0,DESKTOP,0,2,2,1,1,0,true);
-        Item qsbAfter = compact(List.of(qsbApp),grid,List.of()).get(0);
-        require(qsbAfter.y()==1 && qsbAfter.x()==0,"reserve empty first row");
+        Item qsbAfter = compact(List.of(qsbApp),grid).get(0);
+        require(qsbAfter.y()==2 && qsbAfter.x()==0,"leave leading empty rows alone");
         rejects(()->validate(List.of(widget,item(8,0,DESKTOP,5,1,0,1,1,0,true)),grid));
         rejects(()->validate(List.of(app,item(8,0,DESKTOP,5,4,0,1,1,0,true)),grid));
         rejects(()->validate(List.of(folder,child,item(8,0,4,0,1,0,1,1,0,true)),grid));
-        require(compact(List.of(),grid,List.of()).isEmpty(),"empty workspace");
-        List<Item> reversed=compact(List.of(item(21,0,DESKTOP,10,1,0,1,1,0,true),
-                item(22,0,DESKTOP,2,3,0,1,1,0,true)),grid,List.of(10L,2L));
-        require(find(reversed,21).screen()==10 && find(reversed,22).screen()==10
-                && find(reversed,21).x()<find(reversed,22).x(),"explicit screen order kept");
+        require(compact(List.of(),grid).isEmpty(),"empty workspace");
+        List<Item> samePage=compact(List.of(item(22,0,DESKTOP,2,3,0,1,1,0,true),
+                item(21,0,DESKTOP,2,1,0,1,1,0,true)),grid);
+        require(find(samePage,21).x()==0 && find(samePage,22).x()==1,"preserve icon order within a page");
         System.out.println("Launcher layout planner checks passed");
     }
 }

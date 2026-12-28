@@ -82,48 +82,37 @@ public final class LauncherLayoutPlanner {
         return new Grid(cols, rows);
     }
 
-    /** Stable cross-page packing, only in existing pages, preserving widgets, Dock, and folder children. */
-    public static List<Item> compact(List<Item> items, Grid grid, List<Long> pageOrder) {
+    /** Close gaps within each page, starting at its first occupied row. */
+    public static List<Item> compact(List<Item> items, Grid grid) {
         validate(items, grid);
-        Map<Long, Integer> pageRanks = new HashMap<>();
-        List<Long> pages = new ArrayList<>();
-        Set<Long> actualPages = new TreeSet<>();
-        for (Item item : items) if (item.workspace()) actualPages.add(item.screen);
-        for (Long page : pageOrder) if (actualPages.remove(page)) pages.add(page);
-        pages.addAll(actualPages);
-        for (int i = 0; i < pages.size(); i++) pageRanks.put(pages.get(i), i);
-
-        List<Item> moving = new ArrayList<>();
-        Set<Cell> blocked = new HashSet<>();
-        for (Item item : items) if (item.workspace()) {
-            if (item.movable && item.spanX == 1 && item.spanY == 1) moving.add(item);
-            else for (int y = item.y; y < item.y + item.spanY; y++)
-                for (int x = item.x; x < item.x + item.spanX; x++)
-                    blocked.add(new Cell(item.screen, x, y));
+        Map<Long, List<Item>> pages = new HashMap<>();
+        for (Item item : items) {
+            if (item.workspace()) pages.computeIfAbsent(item.screen, id -> new ArrayList<>()).add(item);
         }
-        // Some Launcher3 configurations reserve the first row for QSB/learning content.
-        // Only use it if it already contains a workspace item.
-        if (!pages.isEmpty()) {
-            long first = pages.get(0);
-            boolean rowUsed = items.stream().anyMatch(i -> i.workspace() && i.screen == first && i.y == 0);
-            if (!rowUsed) for (int x = 0; x < grid.columns; x++) blocked.add(new Cell(first, x, 0));
-        }
-        moving.sort(Comparator.comparingInt((Item i) -> pageRanks.get(i.screen))
-                .thenComparingInt(Item::y).thenComparingInt(Item::x).thenComparingLong(Item::id));
-
         Map<Long, Item> replacements = new HashMap<>();
-        int next = 0;
-        outer: for (long page : pages)
-            for (int y = 0; y < grid.rows; y++)
-                for (int x = 0; x < grid.columns; x++) {
-                    if (next == moving.size()) break outer;
-                    if (blocked.contains(new Cell(page, x, y))) continue;
-                    Item old = moving.get(next++);
-                    replacements.put(old.id, old.at(DESKTOP, page, x, y, old.rank));
+        for (List<Item> page : pages.values()) {
+            page.sort(Comparator.comparingInt(Item::y).thenComparingInt(Item::x));
+            boolean[] occupied = new boolean[grid.columns * grid.rows];
+            List<Item> moving = new ArrayList<>();
+            for (Item item : page) {
+                if (item.movable && item.spanX == 1 && item.spanY == 1) {
+                    moving.add(item);
+                } else {
+                    for (int y = item.y; y < item.y + item.spanY; y++) {
+                        Arrays.fill(occupied, y * grid.columns + item.x,
+                                y * grid.columns + item.x + item.spanX, true);
+                    }
                 }
-        if (next != moving.size()) throw new IllegalArgumentException("没有足够的安全位置");
-        List<Item> result = items.stream().map(i -> replacements.getOrDefault(i.id, i)).collect(java.util.stream.Collectors.toList());
-        validate(result, grid);
-        return result;
+            }
+            int slot = page.get(0).y * grid.columns;
+            for (Item item : moving) {
+                while (occupied[slot]) slot++;
+                replacements.put(item.id, item.at(DESKTOP, item.screen,
+                        slot % grid.columns, slot / grid.columns, item.rank));
+                slot++;
+            }
+        }
+        return items.stream().map(item -> replacements.getOrDefault(item.id, item))
+                .collect(java.util.stream.Collectors.toList());
     }
 }

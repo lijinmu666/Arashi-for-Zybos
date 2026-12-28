@@ -22,7 +22,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 private enum class LayoutAction(val title: String, val description: String) {
     Export("备份桌面布局", "将所选布局库导出为 JSON。读取时会短暂停止桌面，返回主屏幕即可重新加载。"),
     Import("还原桌面布局", "选择同设备、同桌面版本和同布局库的 JSON 备份。现有小组件和厂商项目不会被覆盖，位置冲突时将取消还原。"),
-    Compact("一键补位", "按当前页面和图标顺序填补空位，保留文件夹内部布局、小组件、Dock 及厂商特殊图标。写入前自动创建回滚快照。"),
+    Compact("一键补位", "在每一页内按原顺序填补空位，保留文件夹内部布局、小组件、Dock 及厂商特殊图标。写入前自动创建回滚快照。"),
     Undo("撤销上次修改", "使用最近一次写入前的内部数据库快照还原所选布局库。此后对该布局的修改也会被撤销。"),
     Recover("恢复中断事务", "仅恢复因写入异常中断而留下的事务。如果没有中断事务，不会修改布局。"),
 }
@@ -182,7 +182,7 @@ internal fun LauncherLayoutPage(a: ComponentActivity, back: () -> Unit) {
                 enabled = available, onClick = { pending = LayoutAction.Export })
             ArrowPreference(title = "还原桌面布局", summary = "从 JSON 文件恢复图标和文件夹",
                 enabled = available, onClick = { pending = LayoutAction.Import })
-            ArrowPreference(title = "一键补位", summary = "整理空位，保留图标相对顺序",
+            ArrowPreference(title = "一键补位", summary = "在每一页内整理空位",
                 enabled = available, onClick = { pending = LayoutAction.Compact })
         }
         Group("回滚与恢复") {
