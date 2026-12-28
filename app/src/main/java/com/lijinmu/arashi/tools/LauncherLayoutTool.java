@@ -91,9 +91,14 @@ public final class LauncherLayoutTool {
             throw new IOException("桌面数据目录异常");
         String dir = dataDir + "/databases";
         String output = checked("d=" + quote(dir) + "\n"
-                + "[ -d \"$d\" ] && [ ! -L \"$d\" ] || { echo '桌面数据目录不存在或异常'; exit 1; }\n"
+                // On newer Android releases /data/user/.../databases may be a symlink into
+                // data_mirror. Validate the resolved path instead of rejecting that layout.
+                + "[ -d \"$d\" ] || { echo '桌面数据目录不存在或异常'; exit 1; }\n"
                 + "canonical=$(readlink -f \"$d\")\n"
-                + "case \"$canonical\" in " + quote("/data/user/" + user + "/" + pkg + "/databases")
+                + "case \"$canonical\" in "
+                + quote("/data/user/" + user + "/" + pkg + "/databases")
+                + "|" + quote("/data_mirror/data_ce/null/" + user + "/" + pkg + "/databases")
+                + "|" + quote("/data_mirror/data_ce/" + user + "/" + pkg + "/databases")
                 + (user == 0 ? "|" + quote("/data/data/" + pkg + "/databases") : "") + ") ;; "
                 + "*) echo '桌面数据目录异常'; exit 1;; esac\n"
                 + "for f in \"$d\"/launcher*.db; do [ -f \"$f\" ] && [ ! -L \"$f\" ] && basename \"$f\" || :; done\n"
