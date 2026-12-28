@@ -122,7 +122,7 @@ public final class LauncherLayoutPlanner {
                     replacements.put(old.id, old.at(DESKTOP, page, x, y, old.rank));
                 }
         if (next != moving.size()) throw new IllegalArgumentException("没有足够的安全位置");
-        List<Item> result = items.stream().map(i -> replacements.getOrDefault(i.id, i)).toList();
+        List<Item> result = items.stream().map(i -> replacements.getOrDefault(i.id, i)).collect(java.util.stream.Collectors.toList());
         validate(result, grid);
         return result;
     }
