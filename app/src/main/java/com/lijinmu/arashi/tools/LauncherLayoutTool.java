@@ -115,7 +115,7 @@ public final class LauncherLayoutTool {
         if (available.isEmpty()) throw new IOException("没有找到可识别的布局数据库，请先打开一次桌面");
         String suggested = opened.size() == 1 ? opened.iterator().next() : available.size() == 1 ? available.get(0) : "";
         return new Target(pkg, selected.versionName, selected.getLongVersionCode(), user, dataDir,
-                List.copyOf(available), suggested);
+                Collections.unmodifiableList(new ArrayList<>(available)), suggested);
     }
 
     private static Target recheck(Context context, Target expected, String database) throws Exception {
@@ -143,7 +143,7 @@ public final class LauncherLayoutTool {
     }
     private static String deviceKey(Context context) throws Exception {
         String androidId = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ANDROID_ID);
-        if (androidId == null || androidId.isBlank()) throw new IOException("无法确认当前设备身份");
+        if (androidId == null || androidId.trim().isEmpty()) throw new IOException("无法确认当前设备身份");
         return hex(MessageDigest.getInstance("SHA-256").digest(
                 ("arashi-launcher-layout-v1:" + androidId).getBytes(StandardCharsets.UTF_8)));
     }
@@ -250,6 +250,19 @@ public final class LauncherLayoutTool {
     private static boolean vendorApp(Intent intent) {
         return intent != null && intent.getComponent().getPackageName().startsWith("com.zuoyebang.");
     }
+    private static boolean ordinaryExistingShortcut(Context context, String raw) {
+        try {
+            Intent intent = Intent.parseUri(raw,Intent.URI_INTENT_SCHEME);
+            ComponentName component = intent.getComponent();
+            if (component == null || intent.hasExtra("fake_icon") || intent.getSelector() != null)
+                return false;
+            String pkg = component.getPackageName();
+            if (pkg.equals(A12) || pkg.equals(A14) || pkg.startsWith("com.zuoyebang.")) return false;
+            // This only moves an existing row; it never starts or recreates a shortcut.
+            context.getPackageManager().getPackageInfo(pkg,0);
+            return true;
+        } catch (Exception ignored) { return false; }
+    }
     private static List<Item> readRows(Context context, SQLiteDatabase db, long profile) throws IOException {
         requireSchema(db);
         List<Item> rows = new ArrayList<>();
@@ -258,7 +271,7 @@ public final class LauncherLayoutTool {
             while (c.moveToNext()) {
                 if (rows.size() >= MAX_ITEMS) throw new IOException("桌面项目数量超出安全范围");
                 long id = c.getLong(0), user = c.isNull(2) ? -1 : c.getLong(2);
-                int type = c.getInt(1);
+                int type = Math.toIntExact(c.getLong(1));
                 String title = c.isNull(10) ? "" : c.getString(10), intent = c.isNull(11) ? "" : c.getString(11);
                 if (c.getLong(3) == DESKTOP)
                     for (int i = 4; i <= 8; i++) if (c.isNull(i)) throw new IOException("桌面坐标为空");
@@ -269,8 +282,10 @@ public final class LauncherLayoutTool {
                     // Vendor launchable icons may be pinned/managed by the learning interface.
                     return app != null && !vendorApp(app);
                 });
-                rows.add(new Item(id, type, user, c.getLong(3), c.getLong(4), c.getInt(5), c.getInt(6),
-                        c.getInt(7), c.getInt(8), c.getInt(9), title, intent, movable));
+                else if (user == profile && (type == 1 || type == 6))
+                    movable = ordinaryExistingShortcut(context,intent);
+                rows.add(new Item(id, type, user, c.getLong(3), c.getLong(4), Math.toIntExact(c.getLong(5)), Math.toIntExact(c.getLong(6)),
+                        Math.toIntExact(c.getLong(7)), Math.toIntExact(c.getLong(8)), Math.toIntExact(c.getLong(9)), title, intent, movable));
             }
         }
         return rows;
@@ -430,15 +445,16 @@ public final class LauncherLayoutTool {
             String path = dbPath(t,database);
             checked("target=" + quote(path) + "\ntx=\"$target.arashi-transaction\"\n"
                     + "[ -d \"$tx\" ] && [ ! -L \"$tx\" ] || { echo '没有中断的事务'; exit 1; }\n"
+                    + "[ \"$(stat -c '%u:%a' \"$tx\")\" = '0:700' ] || { echo '事务目录属主或权限异常'; exit 1; }\n"
                     + stop(t)
                     + "if [ ! -f \"$tx/committed\" ]; then\n"
                     + "  if [ -f \"$tx/replace_started\" ]; then "
-                    + "[ -f \"$tx/original\" ] || { echo '缺少原始数据库'; exit 1; }; "
+                    + "[ -f \"$tx/original\" ] && [ ! -L \"$tx/original\" ] || { echo '缺少有效原始数据库'; exit 1; }; "
                     + "if [ ! \"$target\" -ef \"$tx/original\" ]; then rm -f \"$tx/restore\"; "
                     + "ln \"$tx/original\" \"$tx/restore\"; mv -f \"$tx/restore\" \"$target\"; fi; "
                     + "rm -f \"$target-wal\" \"$target-shm\" \"$target-journal\"; fi\n"
                     + "  for suffix in -wal -shm -journal; do "
-                    + "if [ -f \"$tx/original$suffix\" ]; then rm -f \"$tx/restore$suffix\"; "
+                    + "if [ -f \"$tx/original$suffix\" ] && [ ! -L \"$tx/original$suffix\" ]; then rm -f \"$tx/restore$suffix\"; "
                     + "ln \"$tx/original$suffix\" \"$tx/restore$suffix\"; "
                     + "if [ \"$tx/restore$suffix\" -ef \"$target$suffix\" ]; then rm -f \"$tx/restore$suffix\"; "
                     + "else mv -f \"$tx/restore$suffix\" \"$target$suffix\"; fi; fi; done\n"
@@ -581,6 +597,7 @@ public final class LauncherLayoutTool {
                                 || !validContainer(wanted,backupFolders) || wanted.intent().isEmpty()) continue;
                         Intent app = wanted.type() == 0 ? ordinaryApp(context,wanted.intent()) : null;
                         if (wanted.type() == 0 && (app == null || vendorApp(app))) { skipped++; continue; }
+                        if (wanted.type() != 0 && !ordinaryExistingShortcut(context,wanted.intent())) { skipped++; continue; }
                         // Only existing shortcuts are trusted; restore by exact original identity.
                         Item old = current.get(wanted.id());
                         if (old == null || !matching(old,wanted) || claimed.contains(old.id())
@@ -588,9 +605,9 @@ public final class LauncherLayoutTool {
                             old = null;
                             if (wanted.type() == 0) {
                                 List<Item> matches = live.stream().filter(i -> i.type() == 0 && i.profile() == profile
-                                        && standardIcon(i) && sameApplication(context,i,app)).toList();
+                                        && standardIcon(i) && sameApplication(context,i,app)).collect(java.util.stream.Collectors.toList());
                                 List<Item> usable = matches.stream().filter(i -> !claimed.contains(i.id())
-                                        && validContainer(i,currentFolders)).toList();
+                                        && validContainer(i,currentFolders)).collect(java.util.stream.Collectors.toList());
                                 if (usable.size() == 1) old = usable.get(0);
                                 else if (!matches.isEmpty()) { skipped++; continue; }
                             }
