@@ -37,10 +37,10 @@ final class LauncherMaskLocator {
     record Renderer(String owner, String drawMethod, String paintField, boolean primary) {}
     record Folder(String owner, String drawMethod, String sizeField, String leftField,
                   String topField, String viewField, String scaleField, Method setup) {}
-    record IconMenu(String listenerOwner, String listenerField, String listenerType,
-                    String itemOwner, String intentMethod, String userField, String typeField,
-                    String dragOwner, String dragMethod, String dragOptionsOwner,
-                    String preDragField) {}
+    record IconMenu(String dragOwner, String dragMethod, String launcherOwner, String itemOwner,
+                    String typeField, String dragOptionsOwner, String preDragField) {}
+    private record WorkspaceDrag(Method entry, String launcher, String item, String options) {}
+    private record PopupDrag(String options, DexField preDrag) {}
     record NotificationDot(String dispatch, String infoField, String countMethod,
                            Method draw, DexField bounds, DexField scale, DexField color,
                            List<DexField> positions) {}
@@ -48,8 +48,6 @@ final class LauncherMaskLocator {
     record Features(Target mask, List<Renderer> renderers, String iconFactory,
                     Folder folder, String wallpaperSnapshot, String wallpaperCaller,
                     String itemTypeOwner, String itemTypeField, IconMenu iconMenu, NotificationDot notificationDot, FolderDot folderDot) {}
-
-    private record MenuItem(String owner, String intent, String user, String type) {}
 
     private static final class Accumulator {
         final List<String> wrappers = new ArrayList<>();
@@ -61,11 +59,11 @@ final class LauncherMaskLocator {
         final List<String> wallpaperCallers = new ArrayList<>();
         final List<DexField> itemTypes = new ArrayList<>();
         final List<DexField> workspaceListeners = new ArrayList<>();
-        final List<MenuItem> menuItems = new ArrayList<>();
-        final List<Method> dragEntries = new ArrayList<>();
+        final List<DexField> menuItemTypes = new ArrayList<>();
+        final List<WorkspaceDrag> dragEntries = new ArrayList<>();
+        final List<PopupDrag> popupDrags = new ArrayList<>();
         final List<FolderDot> folderDots = new ArrayList<>();
         final List<NotificationDot> notificationDots = new ArrayList<>();
-        final List<DexField> preDragFields = new ArrayList<>();
     }
 
     static Target find(String... apks) throws IOException {
@@ -109,15 +107,21 @@ final class LauncherMaskLocator {
         String caller = unique(out.wallpaperCallers);
         DexField item = unique(out.itemTypes);
         DexField listener = unique(out.workspaceListeners);
-        MenuItem menuItem = unique(out.menuItems);
-        Method drag = unique(out.dragEntries);
-        DexField preDrag = unique(out.preDragFields);
-        IconMenu iconMenu = listener == null || menuItem == null || drag == null || preDrag == null ? null
-                : new IconMenu(binary(listener.owner()), listener.name(), binary(listener.type()),
-                        binary(menuItem.owner()), menuItem.intent(), menuItem.user(), menuItem.type(),
-                        binary(drag.owner()), drag.name(), binary(drag.args().substring(
-                                drag.args().lastIndexOf("L") + 1, drag.args().length() - 1)),
-                        preDrag.name());
+        DexField menuItem = unique(out.menuItemTypes);
+        PopupDrag popup = unique(out.popupDrags);
+        IconMenu iconMenu = null;
+        if (listener != null && menuItem != null && popup != null) {
+            WorkspaceDrag drag = unique(out.dragEntries.stream()
+                    .filter(entry -> entry.entry().owner().equals(listener.owner())
+                            && entry.item().equals(menuItem.owner())
+                            && entry.options().equals(popup.options()))
+                    .collect(java.util.stream.Collectors.toList()));
+            if (drag != null) {
+                iconMenu = new IconMenu(binary(drag.entry().owner()), drag.entry().name(),
+                        binary(drag.launcher()), binary(menuItem.owner()), menuItem.name(),
+                        binary(drag.options()), popup.preDrag() == null ? null : popup.preDrag().name());
+            }
+        }
         return new Features(mask, renderers,
                 factory == null ? null : binary(factory), folder,
                 snapshot == null ? null : binary(snapshot),
@@ -249,7 +253,7 @@ final class LauncherMaskLocator {
                 DexField type = unique(modelFields.stream().filter(f -> f.type().equals("I"))
                         .collect(java.util.stream.Collectors.toList()));
                 if (intent != null && user != null && type != null) {
-                    out.menuItems.add(new MenuItem(m.args(), intent.name(), user.name(), type.name()));
+                    out.menuItemTypes.add(type);
                 }
             }
         }
@@ -300,7 +304,7 @@ final class LauncherMaskLocator {
                     }
                 }
             }
-            collectWorkspaceDrag(out);
+            collectIconMenuDrag(out, byName);
             // Only accept wrappers constructed and drawn by an icon factory which also
             // normalizes adaptive icons against the platform mask. Reject unrelated rounded views.
             for (Definition def : definitions) {
@@ -332,32 +336,46 @@ final class LauncherMaskLocator {
             collectItemType(out, byName);
         }
 
-        private void collectWorkspaceDrag(Accumulator out) {
-            Set<String> listenerTypes = new HashSet<>();
-            for (DexField listener : out.workspaceListeners) listenerTypes.add(listener.type());
+        private void collectIconMenuDrag(Accumulator out, Map<String, Definition> byName) {
+            String workspace = "Lcom/android/launcher3/Workspace;";
+            String popup = "Lcom/android/launcher3/popup/PopupContainerWithArrow;";
+            Definition popupClass = byName.get(popup);
+            if (popupClass != null) {
+                List<String> conditions = new ArrayList<>();
+                List<String> options = new ArrayList<>();
+                for (Body body : popupClass.bodies()) {
+                    Method method = body.method();
+                    if (method.name().equals("createPreDragCondition")
+                            && (method.args().isEmpty() || method.args().equals("Z"))
+                            && method.result().startsWith("L")) conditions.add(method.result());
+                    if (method.name().equals("onDragStart") && method.result().equals("V")) {
+                        String[] args = splitTypes(method.args());
+                        if (args.length == 2 && args[1].startsWith("L")) options.add(args[1]);
+                    }
+                }
+                String condition = unique(conditions);
+                String option = unique(options);
+                if (condition != null && option != null && byName.containsKey(option)) {
+                    Definition optionsClass = byName.get(option);
+                    List<DexField> fields = optionsClass.fields().stream()
+                            .filter(field -> field.type().equals(condition))
+                            .collect(java.util.stream.Collectors.toList());
+                    if (fields.size() <= 1) out.popupDrags.add(new PopupDrag(option, unique(fields)));
+                }
+            }
+
             for (Definition def : definitions) {
-                if (!listenerTypes.contains(def.owner())) continue;
-                // AOSP's app-icon long press sets DragOptions.preDragCondition from
-                // BubbleTextView.startLongPressAction() before calling this method.
                 for (Body body : def.bodies()) {
-                    if (!body.method().args().equals("Landroid/view/View;")
-                            || !body.method().result().equals("Z")) continue;
-                    for (Method call : calls(body)) {
-                        String[] args = splitTypes(call.args());
-                        if (args.length != 4 || !args[0].equals("Landroid/view/View;")
-                                || !args[2].startsWith("L")
-                                || !args[3].equals("Lcom/android/launcher3/dragndrop/DragOptions;")
-                                || !call.result().equals("V")) continue;
-                        out.dragEntries.add(call);
-                        Definition options = definitions.stream()
-                                .filter(d -> d.owner().equals(args[3])).findFirst().orElse(null);
-                        if (options != null) {
-                            for (DexField field : options.fields()) {
-                                if (field.type().endsWith("$PreDragCondition;")) {
-                                    out.preDragFields.add(field);
-                                }
-                            }
-                        }
+                    Method method = body.method();
+                    if (!method.args().startsWith(VIEW) || !method.result().equals("V")) continue;
+                    String[] args = splitTypes(method.args());
+                    if (args.length != 4 || !args[0].equals(VIEW) || !args[1].startsWith("L")
+                            || !args[2].startsWith("L") || !args[3].startsWith("L")) continue;
+                    boolean startsWorkspaceDrag = calls(body).stream().anyMatch(call ->
+                            call.owner().equals(workspace) && call.name().equals("startDrag")
+                                    && call.result().equals("V") && call.args().endsWith(args[3]));
+                    if (startsWorkspaceDrag) {
+                        out.dragEntries.add(new WorkspaceDrag(method, args[1], args[2], args[3]));
                     }
                 }
             }

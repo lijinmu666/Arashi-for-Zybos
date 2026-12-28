@@ -106,7 +106,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
     public static boolean isEnabled(java.util.Map<String, ?> values, String key,
                                     boolean ignoreRestrictions) {
         if (KEY_IOS_ICONS.equals(key)) return false;
-        if (KEY_LAUNCHER_ICON_MENU.equals(key) || KEY_HIDE_SHORTCUT_BADGE.equals(key)) return false;
+        if (KEY_HIDE_SHORTCUT_BADGE.equals(key)) return false;
         if (!ignoreRestrictions && !isVersionSupported(key)) return false;
         SwitchMode mode = switchMode(values, key);
         return mode == SwitchMode.DEFAULT ? defaultEnabled(key, ignoreRestrictions) : mode == SwitchMode.ENABLED;
@@ -172,7 +172,7 @@ public static final String KEY_CAPTIVE_PORTAL = "hook_captive_portal";
 
     public static String[] keys() {
         return new String[] {
-
+                KEY_LAUNCHER_ICON_MENU,
                 KEY_DISABLE_FORCED_FREEZE, KEY_DISABLE_PADMS_WATCHDOG, KEY_DISABLE_INSTALLER_AUTH, KEY_ALLOW_WIRELESS_DEBUGGING, KEY_BLOCK_APP_UNINSTALL,
                 KEY_ALLOW_ZYB_SYSTEM_API, KEY_DISABLE_SN_PACKAGE_FILTER,
                 KEY_BOOT_ANIMATION_NO_WAIT, KEY_AOSP_APP_DETAILS, KEY_BLOCK_TCP_LOGIN_FAIL, KEY_EXTERNAL_INSTALL,

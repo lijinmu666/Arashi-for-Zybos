@@ -280,6 +280,7 @@ private val hookGroups = listOf(
     HookCategory("桌面", MiuixIcons.Home, listOf(
         HookItem("恢复应用抽屉", "恢复桌面上滑打开全部应用列表，并允许移除桌面应用图标。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_DRAWER),
         HookItem("恢复桌面空白长按", "长按桌面空白处打开菜单，可添加小组件。适用于 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2", HookConfig.KEY_LAUNCHER_LONG_PRESS),
+        HookItem("恢复应用图标长按菜单", "长按主屏或底栏的应用图标打开菜单，按住继续滑动可拖拽图标", HookConfig.KEY_LAUNCHER_ICON_MENU),
         HookItem("恢复桌面移除操作", "允许将桌面快捷方式和小组件拖至移除区域删除", HookConfig.KEY_LAUNCHER_SHORTCUT_REMOVAL),
         HookItem("桌面通知数字角标", "在应用和文件夹的通知圆点中显示数量", HookConfig.KEY_LAUNCHER_NOTIFICATION_COUNT),
         HookItem("桌面图标大小", "调整主屏、底栏和文件夹的图标大小，重启桌面后生效", HookConfig.KEY_LAUNCHER_ICON_SIZE),
