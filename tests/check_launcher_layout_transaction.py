@@ -40,6 +40,25 @@ with tempfile.TemporaryDirectory(prefix="layout-tx-") as tmp:
         script.write_text("#!/bin/sh\n" + body + "\n")
         script.chmod(0o755)
 
+    candidate_dir = root / "databases"
+    candidate_dir.mkdir()
+    active_wal = candidate_dir / "launcher_6_by_5.db-wal"
+    active_wal.touch()
+    (candidate_dir / "launcher.db").touch()
+    unrelated_database = root / "launcher.db"
+    unrelated_database.touch()
+    probe = subprocess.check_output(["java", "-cp", str(classes),
+        "com.lijinmu.arashi.tools.LauncherLayoutTransactionCheck", str(candidate_dir)], text=True)
+    probe_bin = root / "probe-bin"
+    probe_bin.mkdir()
+    mock_ps = probe_bin / "ps"
+    mock_ps.write_text(f"#!/bin/sh\nprintf 'PID NAME\\n{os.getpid()} com.android.launcher3:model\\n'\n")
+    mock_ps.chmod(0o700)
+    with active_wal.open(), unrelated_database.open():
+        found = subprocess.check_output(["sh"], input=probe, text=True,
+            env=dict(os.environ, PATH=str(probe_bin) + ":" + os.environ["PATH"]))
+    assert found.splitlines() == ["launcher_6_by_5.db"], found
+
     for scenario in ("success", "failed_rename_after_write", "concurrent_change"):
         directory = root / scenario
         directory.mkdir()

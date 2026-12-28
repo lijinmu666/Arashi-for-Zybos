@@ -10,6 +10,16 @@ final class LauncherLayoutTransaction {
                 + " '$1==p || index($1,p \":\")==1 {found=1} END {exit !found}'; then "
                 + "echo '桌面仍在运行，请稍后重试'; exit 1; fi\n";
     }
+    static String openDatabases(String packageName) {
+        return "for pid in $(ps -A -o PID,NAME | awk -v p=" + quote(packageName)
+                + " '$2==p || index($2,p \":\")==1 {print $1}'); do\n"
+                + "  for fd in /proc/$pid/fd/*; do\n"
+                + "    path=$(readlink \"$fd\" 2>/dev/null) || continue\n"
+                + "    name=${path##*/}\n"
+                + "    case \"$name\" in launcher*.db|launcher*.db-wal|launcher*.db-shm|launcher*.db-journal) "
+                + "if [ \"$fd\" -ef \"$d/$name\" ]; then printf '%s\\n' \"${name%%.db*}.db\"; fi ;; esac\n"
+                + "  done\ndone\n";
+    }
     static String fingerprint() {
         return "fingerprint() {\nfor suffix in '' -wal -journal; do\n"
                 + "  f=\"$target$suffix\"; if [ -f \"$f\" ] && [ ! -L \"$f\" ]; then "

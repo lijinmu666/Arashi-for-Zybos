@@ -43,8 +43,13 @@ public final class LauncherLayoutTool {
     private LauncherLayoutTool() {}
 
     public record Target(String packageName, String versionName, long versionCode, int userId,
-                         String dataDir, List<String> databases, String suggestedDatabase,
-                         boolean globalMountNamespace) {}
+                         String dataDir, List<String> databases, Set<String> openDatabases,
+                         boolean globalMountNamespace) {
+        public String suggestedDatabase() {
+            if (openDatabases.size() == 1) return openDatabases.iterator().next();
+            return databases.size() == 1 ? databases.get(0) : "";
+        }
+    }
     public record Result(int changed, int skipped, String message) {}
     private record GridInfo(Grid grid, boolean confirmed) {}
     private record Backup(String packageName, long versionCode, int userId, String deviceKey,
@@ -107,9 +112,7 @@ public final class LauncherLayoutTool {
                 + (user == 0 ? "|" + quote("/data/data/" + pkg + "/databases") : "") + ") ;; "
                 + "*) echo '桌面数据目录异常'; exit 1;; esac\n"
                 + "for f in \"$d\"/launcher*.db; do [ -f \"$f\" ] && [ ! -L \"$f\" ] && basename \"$f\" || :; done\n"
-                + "echo --OPEN--\n"
-                + "for pid in $(pidof " + quote(pkg) + " 2>/dev/null || :); do "
-                + "for f in /proc/$pid/fd/*; do readlink \"$f\" 2>/dev/null || :; done; done";
+                + "echo --OPEN--\n" + LauncherLayoutTransaction.openDatabases(pkg);
         String output;
         boolean globalMountNamespace = false;
         try {
@@ -131,8 +134,7 @@ public final class LauncherLayoutTool {
         boolean open = false;
         for (String line : output.split("\\R")) {
             if (line.equals("--OPEN--")) { open = true; continue; }
-            String name = line.substring(line.lastIndexOf('/') + 1);
-            if (open) name = name.replaceFirst("-(?:wal|shm|journal)$", "");
+            String name = line;
             if (!DB_NAME.matcher(name).matches()) continue;
             if (!open && !available.contains(name)) available.add(name);
             if (open) opened.add(name);
@@ -140,9 +142,8 @@ public final class LauncherLayoutTool {
         Collections.sort(available);
         opened.retainAll(available);
         if (available.isEmpty()) throw new IOException("没有找到可识别的布局数据库，请先打开一次桌面");
-        String suggested = opened.size() == 1 ? opened.iterator().next() : available.size() == 1 ? available.get(0) : "";
         return new Target(pkg, selected.versionName, selected.getLongVersionCode(), user, dataDir,
-                Collections.unmodifiableList(new ArrayList<>(available)), suggested, globalMountNamespace);
+                Collections.unmodifiableList(available), Collections.unmodifiableSet(opened), globalMountNamespace);
     }
 
     private static Target recheck(Context context, Target expected, String database) throws Exception {
@@ -188,16 +189,18 @@ public final class LauncherLayoutTool {
         final File directory, copy;
         final String state;
         Session(Context context, Target target, String name) throws Exception {
+            this(context,target,name,true);
+        }
+        Session(Context context, Target target, String name, boolean stopLauncher) throws Exception {
             this.context = context; this.target = target; this.name = name; path = dbPath(target, name);
             directory = Files.createTempDirectory(context.getCacheDir().toPath(), "launcher-layout-").toFile();
             copy = new File(directory, "layout.db");
             try {
-                // Do not touch the source database with SQLite; copy the coherent raw set while
-                // the package is stopped. SQLite in Arashi performs recovery on the copy only.
+                // Writes snapshot a stopped launcher. Reload verification only reads a stable copy.
                 state = checked(target.globalMountNamespace, "target=" + quote(path) + "\n"
                         + "tx=\"$target.arashi-transaction\"\n"
                         + "[ ! -e \"$tx\" ] || { echo '存在中断的桌面写入，请先恢复中断事务'; exit 1; }\n"
-                        + stop(target) + fingerprint()
+                        + (stopLauncher ? stop(target) : "") + fingerprint()
                         + "[ -f \"$target\" ] && [ ! -L \"$target\" ]\n"
                         + "before=$(fingerprint)\n"
                         + "worklabel=$(ls -Zd " + quote(directory.getAbsolutePath()) + " | awk '{print $1}')\n"
@@ -352,7 +355,7 @@ public final class LauncherLayoutTool {
         // These preference keys occur in all three checked APKs. Read only bounded preference
         // files; if no reliable current dimensions are available, never guess unused edge cells.
         int cols = 0, rows = 0;
-        if (s.name.equals(s.target.suggestedDatabase)) {
+        if (s.name.equals(s.target.suggestedDatabase())) {
             String prefs = checked(s.target.globalMountNamespace, "for f in " + quote(s.target.dataDir + "/shared_prefs/com.android.launcher3.prefs.xml")
                     + " " + quote(s.target.dataDir + "/shared_prefs/com.android.launcher3.device.prefs.xml")
                     + "; do if [ -f \"$f\" ]; then grep -E 'name=\"grid_num_(columns|rows)\"' \"$f\" || :; fi; done");
@@ -527,33 +530,76 @@ public final class LauncherLayoutTool {
     public static Result compact(Context context, Target expected, String database) throws Exception {
         synchronized (LOCK) {
             Target t = recheck(context,expected,database);
+            if (t.databases.size() > 1 && !t.openDatabases.equals(Set.of(database))) {
+                String active = t.openDatabases.size() == 1 ? t.openDatabases.iterator().next() : "";
+                throw new IOException(active.isEmpty()
+                        ? "无法确认当前布局库。请先进入桌面，再回到 Arashi 重新检测"
+                        : "桌面当前打开的是 " + active + "，请重新检测后补位");
+            }
+            Map<Long,Item> moved = new LinkedHashMap<>();
+            long profile = profile(context);
             try (Session s = new Session(context,t,database)) {
                 File baseline = new File(s.directory,"baseline.db");
                 copyBaseline(s,baseline);
-                int moved = 0;
-                boolean confirmed;
                 try (SQLiteDatabase db = s.open()) {
-                    List<Item> items = readRows(context,db,profile(context));
+                    List<Item> items = readRows(context,db,profile);
                     GridInfo g = grid(s,items);
-                    confirmed = g.confirmed;
                     List<Item> next = LauncherLayoutPlanner.compact(items,g.grid);
                     db.beginTransaction();
                     try {
                         for (int j = 0; j < items.size(); j++) {
                             Item old = items.get(j), row = next.get(j);
-                            if (!old.samePosition(row)) { updatePosition(db,old,row); moved++; }
+                            if (!old.samePosition(row)) {
+                                updatePosition(db,old,row);
+                                moved.put(row.id(),row);
+                            }
                         }
                         db.setTransactionSuccessful();
                     } finally { db.endTransaction(); }
                     consolidate(db);
                 }
-                if (moved == 0) return new Result(0,0,"没有需要补位的普通图标");
+                if (moved.isEmpty()) return new Result(0,0,"没有需要补位的普通图标");
                 saveRollback(s,baseline);
                 publish(s);
-                return new Result(moved,0,"已补位 " + moved + " 个图标"
-                        + (confirmed ? "" : "（仅使用当前布局已知网格范围）") + "，返回桌面查看");
+            }
+            verifyCompactReload(context,t,database,profile,moved);
+            return new Result(moved.size(),0,"桌面已重新加载，已核对 " + moved.size() + " 个补位后的图标");
+        }
+    }
+
+    private static void verifyCompactReload(Context context, Target target, String database,
+                                            long profile, Map<Long,Item> moved) throws Exception {
+        String message = "已写入 " + database + "，但未确认桌面加载了该布局库";
+        try {
+            checked(target.globalMountNamespace, "am start -W --user " + target.userId
+                    + " -a android.intent.action.MAIN -c android.intent.category.HOME -p " + quote(target.packageName));
+        } catch (IOException error) {
+            throw new IOException("已写入 " + database + "，但桌面启动失败：" + error.getMessage(),error);
+        }
+        for (int attempt = 0; attempt < 5; attempt++) {
+            android.os.SystemClock.sleep(attempt == 0 ? 1000 : 500);
+            try {
+                Target current = recheck(context,target,database);
+                if (!current.openDatabases.equals(Set.of(database))) {
+                    if (current.openDatabases.size() == 1)
+                        message = "已写入 " + database + "，但桌面重新加载的是 " + current.openDatabases.iterator().next();
+                    continue;
+                }
+                try (Session s = new Session(context,current,database,false); SQLiteDatabase db = s.open()) {
+                    long kept = readRows(context,db,profile).stream().filter(row -> {
+                        Item planned = moved.get(row.id());
+                        return planned != null && planned.type() == row.type()
+                                && planned.profile() == row.profile() && planned.intent().equals(row.intent())
+                                && planned.samePosition(row);
+                    }).count();
+                    if (kept == moved.size()) return;
+                    message = "桌面重新加载后只保留了 " + kept + "/" + moved.size() + " 个补位位置（" + database + "）";
+                }
+            } catch (Exception error) {
+                message = "已写入 " + database + "，但重新读取布局失败：" + error.getMessage();
             }
         }
+        throw new IOException(message);
     }
 
     private static boolean validContainer(Item item, Set<Long> folderIds) {

@@ -22,7 +22,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 private enum class LayoutAction(val title: String, val description: String) {
     Export("备份桌面布局", "将所选布局库导出为 JSON。读取时会短暂停止桌面，返回主屏幕即可重新加载。"),
     Import("还原桌面布局", "选择同设备、同桌面版本和同布局库的 JSON 备份。现有小组件和厂商项目不会被覆盖，位置冲突时将取消还原。"),
-    Compact("一键补位", "在每一页内按原顺序填补空位，保留文件夹内部布局、小组件、Dock 及厂商特殊图标。写入前自动创建回滚快照。"),
+    Compact("一键补位", "在每一页内按原顺序填补空位。写入后会打开桌面并核对图标位置。"),
     Undo("撤销上次修改", "使用最近一次写入前的内部数据库快照还原所选布局库。此后对该布局的修改也会被撤销。"),
     Recover("恢复中断事务", "仅恢复因写入异常中断而留下的事务。如果没有中断事务，不会修改布局。"),
 }
@@ -48,7 +48,7 @@ internal fun LauncherLayoutPage(a: ComponentActivity, back: () -> Unit) {
             val result = withContext(Dispatchers.IO) { runCatching { LauncherLayoutTool.detect(app) } }
             result.onSuccess { found ->
                 val key = "${found.packageName()}/${found.versionCode()}/${found.userId()}"
-                if (targetKey != key || selected !in found.databases()) {
+                if (found.openDatabases().size == 1 || targetKey != key || selected !in found.databases()) {
                     selected = found.suggestedDatabase()
                 }
                 targetKey = key
@@ -124,8 +124,9 @@ internal fun LauncherLayoutPage(a: ComponentActivity, back: () -> Unit) {
                     ArrowPreference(
                         title = name,
                         summary = when {
+                            name == selected && target?.openDatabases()?.contains(name) == true -> "当前选择 · 桌面已打开"
                             name == selected -> "当前选择"
-                            name == target?.suggestedDatabase() -> "检测到正在使用"
+                            target?.openDatabases()?.contains(name) == true -> "桌面已打开"
                             else -> null
                         },
                         onClick = { selected = name; selecting = false; status = ""; failed = false },
