@@ -202,9 +202,9 @@ internal fun UpdateVersionDialog(
 private fun UpdateNotice(info: OnlineUpdateChecker.UpdateInfo, onClick: () -> Unit) {
     val colors = MiuixTheme.colorScheme
     val dark = colors.background.luminance() < 0.4f
-    val noticeBackground = if (dark) Color(0xFFFFE36A) else Color(0xFFFFF3B0)
-    val noticeForeground = Color(0xFF3B3000)
-    val noticeIcon = if (dark) Color(0xFFB58A00) else Color(0xFFD6AB00)
+    val noticeBackground = if (dark) Color(0xFF2E2E2E) else Color(0xFFEFEFEF)
+    val noticeForeground = if (dark) Color(0xFFFF7B72) else Color(0xFFD32F2F)
+    val noticeIcon = noticeForeground
     Card(
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick,
