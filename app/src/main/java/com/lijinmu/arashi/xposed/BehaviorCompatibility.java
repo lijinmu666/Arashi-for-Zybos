@@ -34,16 +34,6 @@ public final class BehaviorCompatibility {
         }
     }
 
-    private static final boolean LAUNCHER_LONG_PRESS_SUPPORTED =
-            supportsLauncherVersion(readOsVersion());
-
-    public static boolean supportsLauncherVersion(String version) {
-        return "V7.10.0".equals(version) || "V7.13.0".equals(version)
-                || "V9.1.2".equals(version);
-    }
-
-    public static boolean isLauncherLongPressSupported() { return LAUNCHER_LONG_PRESS_SUPPORTED; }
-
     public static boolean isPackageInstallerFreshInstallSupported() {
         return "V9.1.2".equals(readOsVersion());
     }

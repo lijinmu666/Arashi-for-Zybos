@@ -5,7 +5,6 @@ import android.content.res.ColorStateList;
 import android.util.Log;
 import android.view.View;
 import android.widget.TextView;
-import com.lijinmu.arashi.xposed.BehaviorCompatibility;
 import com.lijinmu.arashi.xposed.ConfigManager;
 import com.lijinmu.arashi.xposed.HookConfig;
 import com.lijinmu.arashi.xposed.Reflect;
@@ -22,7 +21,6 @@ public final class QuickstepOverviewHooks {
     }
 
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
-        if (!BehaviorCompatibility.isLauncherLongPressSupported()) return;
         hookAfter(module, loader, "TaskView", "onFinishInflate", QuickstepOverviewHooks::restoreTask);
         hookAfter(module, loader, "OverviewActionsView", "onFinishInflate", QuickstepOverviewHooks::restoreActions);
         try {

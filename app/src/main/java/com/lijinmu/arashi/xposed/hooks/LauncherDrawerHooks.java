@@ -8,7 +8,6 @@ import android.util.Log;
 import android.view.View;
 import android.view.ViewTreeObserver;
 
-import com.lijinmu.arashi.xposed.BehaviorCompatibility;
 import com.lijinmu.arashi.xposed.ConfigManager;
 import com.lijinmu.arashi.xposed.HookConfig;
 import com.lijinmu.arashi.xposed.Reflect;
@@ -31,7 +30,7 @@ public final class LauncherDrawerHooks {
     private LauncherDrawerHooks() {}
 
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
-        if (Build.VERSION.SDK_INT < 31 || !BehaviorCompatibility.isLauncherLongPressSupported()) return;
+        if (Build.VERSION.SDK_INT < 31) return;
         try {
             Class<?> layer = loader.loadClass("com.android.launcher3.dragndrop.DragLayer");
             Class<?> drawer = drawerClass(loader);

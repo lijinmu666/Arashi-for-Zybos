@@ -13,7 +13,6 @@ import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 
-import com.lijinmu.arashi.xposed.BehaviorCompatibility;
 import com.lijinmu.arashi.xposed.ConfigManager;
 import com.lijinmu.arashi.xposed.HookConfig;
 
@@ -29,7 +28,7 @@ public final class LauncherLongPressHooks {
     private LauncherLongPressHooks() {}
 
     public static void hookLauncher(XposedModule module, ClassLoader loader) {
-        if (Build.VERSION.SDK_INT < 31 || !BehaviorCompatibility.isLauncherLongPressSupported()) return;
+        if (Build.VERSION.SDK_INT < 31) return;
         try {
             Log.i(TAG, "Installing workspace menu hook");
             Class<?> cellLayout = loader.loadClass(PREFIX + "CellLayout");

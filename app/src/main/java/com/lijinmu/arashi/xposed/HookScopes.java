@@ -188,6 +188,40 @@ public final class HookScopes {
         return false;
     }
 
+    /** User-facing scope labels; never expose package names in availability prompts. */
+    private static String scopeName(String pkg) {
+        switch (pkg) {
+            case "system":
+                return "系统框架";
+            case "com.android.systemui":
+                return "系统界面";
+            case "com.android.packageinstaller":
+                return "软件包安装程序";
+            case "com.android.settings":
+                return "设置";
+            case "com.zuoyebang.iot.pad.launcher14":
+            case "com.android.launcher3":
+                return "桌面";
+            case "com.zuoyebang.iot.zptcpservice":
+                return "ZPTCP 服务";
+            case "com.android.captiveportallogin":
+                return "网络登录";
+            default:
+                return pkg;
+        }
+    }
+
+    private static String scopeNames(String[] packages) {
+        StringBuilder names = new StringBuilder();
+        for (String pkg : packages) {
+            String name = scopeName(pkg);
+            if (names.indexOf(name) >= 0) continue;
+            if (names.length() > 0) names.append(" 或 ");
+            names.append(name);
+        }
+        return names.toString();
+    }
+
     private static String[] applicationScopes(String key) {
         if (HookConfig.KEY_RESTORE_OVERVIEW.equals(key) || HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key)) {
             return launcherScopes();
@@ -269,7 +303,7 @@ public final class HookScopes {
 
         public boolean isAvailable(String key) {
             if ((HookConfig.KEY_RESTORE_OVERVIEW.equals(key) || HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key))
-                    && (android.os.Build.VERSION.SDK_INT < 31 || !BehaviorCompatibility.isLauncherLongPressSupported())) return false;
+                    && android.os.Build.VERSION.SDK_INT < 31) return false;
             if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return false;
             if (HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key) && !BehaviorCompatibility.isScreenRecordingSupported()) return false;
             if (HookConfig.KEY_DISABLE_FORCED_FREEZE.equals(key) && !BehaviorCompatibility.isForcedFreezeSupported()) return false;
@@ -285,8 +319,8 @@ public final class HookScopes {
 
         public String unavailableReason(String key) {
             if ((HookConfig.KEY_RESTORE_OVERVIEW.equals(key) || HookConfig.KEY_LAUNCHER_LONG_PRESS.equals(key) || HookConfig.KEY_LAUNCHER_DRAWER.equals(key))
-                    && (android.os.Build.VERSION.SDK_INT < 31 || !BehaviorCompatibility.isLauncherLongPressSupported())) {
-                return "支持 Android 12 及以上的 AIbangOS V7.10.0、P20 V7.13.0 和 V9.1.2 桌面";
+                    && android.os.Build.VERSION.SDK_INT < 31) {
+                return "支持 Android 12 及以上版本的桌面";
             }
             if (HookConfig.KEY_IOS_SYSTEM_ICON_MASK.equals(key) && android.os.Build.VERSION.SDK_INT < 34) return "系统图标遮罩需要 Android 14 或更新版本";
             if (HookConfig.KEY_RECORD_INTERNAL_AUDIO.equals(key) && !BehaviorCompatibility.isScreenRecordingSupported()) return BehaviorCompatibility.SCREEN_RECORDING_REQUIREMENT;
@@ -302,13 +336,13 @@ public final class HookScopes {
             java.util.List<String> missing = new java.util.ArrayList<>();
             if (usesSystemServer(key) && !selected.contains("system")) missing.add("系统框架");
             if (HookConfig.KEY_KEEP_NAVIGATION.equals(key)) {
-                if (!selected.contains("com.android.systemui")) missing.add("系统界面 com.android.systemui");
-                if (!hasLauncherScope(selected)) missing.add("桌面 " + String.join(" 或 ", launcherScopes()));
+                if (!selected.contains("com.android.systemui")) missing.add(scopeName("com.android.systemui"));
+                if (!hasLauncherScope(selected)) missing.add(scopeName(launcherScopes()[0]));
             } else {
                 String[] packages = applicationScopes(key);
                 boolean appSelected = packages.length == 0;
                 for (String pkg : packages) if (selected.contains(pkg)) appSelected = true;
-                if (!appSelected) missing.add(String.join(" 或 ", packages));
+                if (!appSelected) missing.add(scopeNames(packages));
             }
             if (!missing.isEmpty()) return "请勾选作用域：" + String.join("、", missing);
             if (usesSystemServer(key) && !systemActive) return "系统框架作用域已勾选，请重启设备以激活 Hook";
