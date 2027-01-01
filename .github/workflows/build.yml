@@ -32,8 +32,6 @@ jobs:
         with:
           # Allow manually built UI branches to save their own build cache.
           cache-read-only: ${{ github.event_name == 'pull_request' }}
-      - name: 验证控制台页面和静默装卸参数
-        run: python3 tests/check_zybos_console.py
       - name: 验证原厂应用抽屉手势与状态解析
         run: python3 tests/check_launcher_drawer.py
       - name: 验证旧版桌面与自由窗口兼容

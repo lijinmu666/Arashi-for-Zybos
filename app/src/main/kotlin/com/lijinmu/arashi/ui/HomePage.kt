@@ -52,7 +52,6 @@ import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.Layers
-import top.yukonga.miuix.kmp.icon.extended.Notes
 import top.yukonga.miuix.kmp.icon.extended.Ok
 import top.yukonga.miuix.kmp.icon.extended.Report
 import top.yukonga.miuix.kmp.icon.extended.Scan
@@ -381,12 +380,11 @@ internal fun FeaturesPage(a: Main, onHookSettings: () -> Unit, onUninstallSettin
     }
 
 @Composable
-internal fun ToolsPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit, onConsole: () -> Unit) =
+internal fun ToolsPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit) =
     Page(a, "工具") {
         Destinations(
             Destination("管控和云控", DEVICE_CONTROL_DESCRIPTION, ArashiSymbols.Prohibit, onDeviceControl),
             Destination("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, ArashiSymbols.Tune, onSettingsEditor),
-            Destination("控制台", "查询与调用系统接口", MiuixIcons.Notes, onConsole),
         )
     }
 
