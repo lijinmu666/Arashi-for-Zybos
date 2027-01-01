@@ -1,11 +1,16 @@
 package com.lijinmu.arashi.xposed;
 
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.provider.Settings;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -94,13 +99,14 @@ public final class HookScopes {
             } catch (RuntimeException ignored) {
             }
             try {
-                Snapshot snapshot = new Snapshot(systemActive, true, new HashSet<>(current.getScope()));
+                Snapshot snapshot = new Snapshot(context, systemActive, true,
+                        new HashSet<>(current.getScope()));
                 HookSettingsSync.publish(context, current);
                 return snapshot;
             } catch (RuntimeException ignored) {
             }
         }
-        return new Snapshot(systemActive, false, Collections.emptySet());
+        return new Snapshot(context, systemActive, false, Collections.emptySet());
     }
 
 
@@ -188,38 +194,74 @@ public final class HookScopes {
         return false;
     }
 
-    /** User-facing scope labels; never expose package names in availability prompts. */
-    private static String scopeName(String pkg) {
-        switch (pkg) {
-            case "system":
-                return "系统框架";
-            case "com.android.systemui":
-                return "系统界面";
-            case "com.android.packageinstaller":
-                return "软件包安装程序";
-            case "com.android.settings":
-                return "设置";
-            case "com.zuoyebang.iot.pad.launcher14":
-            case "com.android.launcher3":
-                return "桌面";
-            case "com.zuoyebang.iot.zptcpservice":
-                return "ZPTCP 服务";
-            case "com.android.captiveportallogin":
-                return "网络登录";
-            default:
-                return pkg;
+    private static String launcherLabel(Context context) {
+        for (String pkg : launcherScopes()) {
+            if (packageLabel(context, pkg) != null) return scopeName(context, pkg);
         }
+        return scopeName(context, launcherScopes()[0]);
     }
 
-    private static String scopeNames(String[] packages) {
-        StringBuilder names = new StringBuilder();
-        for (String pkg : packages) {
-            String name = scopeName(pkg);
-            if (names.indexOf(name) >= 0) continue;
-            if (names.length() > 0) names.append(" 或 ");
-            names.append(name);
+    private static boolean isLauncherPackage(String pkg) {
+        return LauncherTarget.ANDROID_14.equals(pkg) || LauncherTarget.LEGACY.equals(pkg);
+    }
+
+    /** Reads the application label from the system instead of keeping a hard-coded name table. */
+    private static String packageLabel(Context context, String pkg) {
+        if (context == null || pkg == null || "system".equals(pkg) || "android".equals(pkg)) return null;
+        try {
+            PackageManager manager = context.getPackageManager();
+            ApplicationInfo info = manager.getApplicationInfo(pkg, 0);
+            CharSequence label = manager.getApplicationLabel(info);
+            if (label != null) {
+                String name = label.toString().trim();
+                if (!name.isEmpty() && !name.equals(pkg)) return name;
+            }
+        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {
         }
-        return names.toString();
+        return null;
+    }
+
+    /** Fallback for a launcher package that is not installed on this device. */
+    private static String homeLabel(Context context) {
+        if (context == null) return null;
+        try {
+            PackageManager manager = context.getPackageManager();
+            ResolveInfo home = manager.resolveActivity(
+                    new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+                    PackageManager.MATCH_DEFAULT_ONLY);
+            if (home != null && home.activityInfo != null) {
+                return packageLabel(context, home.activityInfo.packageName);
+            }
+        } catch (RuntimeException ignored) {
+        }
+        return null;
+    }
+
+    /** User-facing scope label; never expose package names in availability prompts. */
+    private static String scopeName(Context context, String pkg) {
+        if ("system".equals(pkg) || "android".equals(pkg)) return "系统框架";
+        String label = packageLabel(context, pkg);
+        if (label != null) return label;
+        if (isLauncherPackage(pkg)) {
+            String home = homeLabel(context);
+            if (home != null) return home;
+        }
+        return pkg;
+    }
+
+    /** Public label lookup for UI pages that list the same scope packages. */
+    public static String scopeLabel(Context context, String[] packages) {
+        return scopeNames(context, packages);
+    }
+
+    private static String scopeNames(Context context, String[] packages) {
+        Set<String> names = new LinkedHashSet<>();
+        for (String pkg : packages) {
+            if (pkg == null) continue;
+            String name = scopeName(context, pkg);
+            if (name != null && !name.isEmpty()) names.add(name);
+        }
+        return String.join(" 或 ", names);
     }
 
     private static String[] applicationScopes(String key) {
@@ -277,9 +319,12 @@ public final class HookScopes {
     public static final class Snapshot {
         public final boolean systemActive;
         public final boolean scopeKnown;
+        private final Context context;
         private final Set<String> selected;
 
-        public Snapshot(boolean systemActive, boolean scopeKnown, Set<String> selected) {
+        public Snapshot(Context context, boolean systemActive, boolean scopeKnown, Set<String> selected) {
+            Context app = context == null ? null : context.getApplicationContext();
+            this.context = app != null ? app : context;
             this.systemActive = systemActive;
             this.scopeKnown = scopeKnown;
             this.selected = Collections.unmodifiableSet(new HashSet<>(selected));
@@ -334,18 +379,24 @@ public final class HookScopes {
                 return "无法读取 LSPosed 作用域，请确认模块已启用并返回此页面";
             }
             java.util.List<String> missing = new java.util.ArrayList<>();
-            if (usesSystemServer(key) && !selected.contains("system")) missing.add("系统框架");
+            if (usesSystemServer(key) && !selected.contains("system")) {
+                missing.add(scopeName(context, "system"));
+            }
             if (HookConfig.KEY_KEEP_NAVIGATION.equals(key)) {
-                if (!selected.contains("com.android.systemui")) missing.add(scopeName("com.android.systemui"));
-                if (!hasLauncherScope(selected)) missing.add(scopeName(launcherScopes()[0]));
+                if (!selected.contains("com.android.systemui")) {
+                    missing.add(scopeName(context, "com.android.systemui"));
+                }
+                if (!hasLauncherScope(selected)) missing.add(launcherLabel(context));
             } else {
                 String[] packages = applicationScopes(key);
                 boolean appSelected = packages.length == 0;
                 for (String pkg : packages) if (selected.contains(pkg)) appSelected = true;
-                if (!appSelected) missing.add(scopeNames(packages));
+                if (!appSelected) missing.add(scopeNames(context, packages));
             }
             if (!missing.isEmpty()) return "请勾选作用域：" + String.join("、", missing);
-            if (usesSystemServer(key) && !systemActive) return "系统框架作用域已勾选，请重启设备以激活 Hook";
+            if (usesSystemServer(key) && !systemActive) {
+                return scopeName(context, "system") + "作用域已勾选，请重启设备以激活 Hook";
+            }
             return "";
         }
     }

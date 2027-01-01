@@ -364,7 +364,7 @@ internal fun HookPage(
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     var scopes by remember {
-        mutableStateOf(HookScopes.Snapshot(isLsposedActive(a), false, emptySet<String>()))
+        mutableStateOf(HookScopes.Snapshot(a, isLsposedActive(a), false, emptySet<String>()))
     }
     LaunchedEffect(a) {
         while (true) {

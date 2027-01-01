@@ -221,16 +221,18 @@ internal fun SetupWizard(a: Main, replay: Boolean = false, finish: () -> Unit) {
                             Step.Scopes -> {
                                 Text("在 LSPosed 的 Arashi 模块页按需勾选。系统级功能需要「系统框架」，桌面功能只需勾选设备当前使用的桌面。")
                                 if (connected) {
-                                    val names = listOf(
-                                        "系统框架" to listOf("system"),
-                                        "系统界面" to listOf("com.android.systemui"),
-                                        "桌面" to listOf("com.android.launcher3", "com.zuoyebang.iot.pad.launcher14"),
-                                        "设置" to listOf("com.android.settings"),
-                                        "软件包安装程序" to listOf("com.android.packageinstaller"),
-                                        "ZPTCP 服务" to listOf("com.zuoyebang.iot.zptcpservice"),
-                                        "网络登录" to listOf("com.android.captiveportallogin"),
-                                    )
-                                    names.forEach { (name, packages) ->
+                                    val scopes = remember {
+                                        listOf(
+                                            listOf("system"),
+                                            listOf("com.android.systemui"),
+                                            listOf("com.android.launcher3", "com.zuoyebang.iot.pad.launcher14"),
+                                            listOf("com.android.settings"),
+                                            listOf("com.android.packageinstaller"),
+                                            listOf("com.zuoyebang.iot.zptcpservice"),
+                                            listOf("com.android.captiveportallogin"),
+                                        ).map { packages -> packages to HookScopes.scopeLabel(a, packages.toTypedArray()) }
+                                    }
+                                    scopes.forEach { (packages, name) ->
                                         val active = packages.any { it in selected }
                                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                             Text(name, modifier = Modifier.weight(1f))
