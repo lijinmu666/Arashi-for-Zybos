@@ -1,5 +1,6 @@
 package com.lijinmu.arashi.xposed.hooks;
 
+import android.app.WallpaperManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.os.Binder;
@@ -27,10 +28,15 @@ public final class LiveWallpaperPickerHooks {
     public static void hookSelf(XposedModule module, ClassLoader loader) {
         try {
             Class<?> bridge = Class.forName("com.lijinmu.arashi.xposed.LiveWallpaperPickerBridge", false, loader);
-            Method entry = Reflect.findMethodExact(bridge, "apply", Context.class, ComponentName.class);
+            Method entry = Reflect.findMethodExact(bridge, "apply", Context.class, ComponentName.class, int.class);
             if (entry != null) {
                 module.hook(entry).intercept(chain -> LiveWallpaperPickerBridge.invokeManager(
-                        (Context) chain.getArg(0), (ComponentName) chain.getArg(1)));
+                        (Context) chain.getArg(0), (ComponentName) chain.getArg(1), (Integer) chain.getArg(2)));
+            }
+            Method capability = Reflect.findMethodExact(bridge, "supportsIndependentLock", Context.class);
+            if (capability != null) {
+                module.hook(capability).intercept(chain ->
+                        LiveWallpaperPickerBridge.queryIndependentLock((Context) chain.getArg(0)));
             }
         } catch (Throwable error) {
             Log.w(TAG, "Fallback picker client bridge unavailable", error);
@@ -61,6 +67,7 @@ public final class LiveWallpaperPickerHooks {
             }
             final Method target = setter;
             final boolean flags = withFlags;
+            final Method independent = Reflect.findMethodExact(service, "isLockscreenLiveWallpaperEnabled");
             module.hook(checked).setPriority(XposedModule.PRIORITY_HIGHEST)
                     .setExceptionMode(XposedModule.ExceptionMode.PASSTHROUGH).intercept(chain -> {
                 if (!ARASHI.equals(chain.getArg(1))
@@ -75,10 +82,14 @@ public final class LiveWallpaperPickerHooks {
                 int which = flags ? (Integer) chain.getArg(2) : 3;
                 // Only an actual Arashi UID may request its own user's wallpaper; no global
                 // permission grant, cross-user call, or generic wallpaper-service bypass.
-                if (uid < 10000 || userId != uid / 100000 || which != 3
+                if (uid < 10000 || userId != uid / 100000 || which < 1 || which > 3
                         || !isArashiUid(context, uid)
                         || !(chain.getArg(0) instanceof ComponentName component)) {
                     return chain.proceed();
+                }
+                if (which == WallpaperManager.FLAG_LOCK
+                        && (!flags || independent == null || !Boolean.TRUE.equals(invoke(independent, owner)))) {
+                    throw new IllegalArgumentException("Independent lock-screen live wallpaper unavailable");
                 }
                 if (!validFallback(context, uid, component)) {
                     throw new SecurityException("No valid fallback live wallpaper request");

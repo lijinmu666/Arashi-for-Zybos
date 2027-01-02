@@ -69,8 +69,45 @@ public final class LiveWallpaperPickerActivity extends BasePage {
 
     public String getWallpaperLabel() { return wallpaperLabel == null ? "" : wallpaperLabel; }
 
-    /** Called only after the visible confirmation button is pressed, on an IO thread. */
-    public String applyWallpaper() {
+    /** Independent lock wallpaper is a runtime platform capability, not just an SDK version. */
+    public boolean supportsIndependentLock() {
+        return LiveWallpaperPickerBridge.supportsIndependentLock(this);
+    }
+
+    public boolean supportsHomeOnly() {
+        if (supportsIndependentLock()) return true;
+        try {
+            WallpaperManager manager = WallpaperManager.getInstance(this);
+            // Legacy Android can keep an existing lock-only image or migrate a real
+            // shared static home image. It cannot preserve a shared live wallpaper.
+            return manager.getWallpaperId(WallpaperManager.FLAG_LOCK) > 0
+                    || (manager.getWallpaperInfo() == null
+                    && manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM) > 0);
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
+    }
+
+    private boolean matches(WallpaperInfo info) {
+        return info != null && component.equals(info.getComponent());
+    }
+
+    private boolean matchesDestination(WallpaperManager manager, int which, boolean independent) {
+        if (which == WallpaperManager.FLAG_LOCK) {
+            return independent && Build.VERSION.SDK_INT >= 34
+                    && matches(manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK));
+        }
+        if (!matches(manager.getWallpaperInfo())) return false;
+        int lockId = manager.getWallpaperId(WallpaperManager.FLAG_LOCK);
+        if (which == WallpaperManager.FLAG_SYSTEM) return lockId > 0;
+        // In AOSP a shared wallpaper has no independent lock record. Some OEMs
+        // may return the same live component for an explicit lock record.
+        return lockId < 0 || (independent && Build.VERSION.SDK_INT >= 34
+                && matches(manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK)));
+    }
+
+    /** Called only after the visible destination is selected, on an IO thread. */
+    public String applyWallpaper(int which) {
         try {
             if (!LiveWallpaperPickerPolicy.enabled(this)
                     || LiveWallpaperPickerPolicy.nativePicker(this) != LiveWallpaperPickerPolicy.NativePicker.MISSING) {
@@ -81,15 +118,29 @@ public final class LiveWallpaperPickerActivity extends BasePage {
             if (!manager.isWallpaperSupported() || !manager.isSetWallpaperAllowed()) {
                 return "系统不允许设置动态壁纸，请检查「壁纸设置支持」";
             }
-            if (!LiveWallpaperPickerBridge.apply(this, component)) return "系统未接受动态壁纸设置请求";
+            boolean independent = supportsIndependentLock();
+            if (which < 1 || which > 3 || (which == WallpaperManager.FLAG_LOCK && !independent)
+                    || (which == WallpaperManager.FLAG_SYSTEM && !supportsHomeOnly())) {
+                return "系统当前不支持所选壁纸设置范围";
+            }
+            if (!LiveWallpaperPickerBridge.apply(this, component, which)) return "系统未接受动态壁纸设置请求";
             // The older void Binder setters do not report whether binding succeeded.
             // Read back the actual component rather than reporting a false success.
+            boolean clearedLegacyLock = false;
             for (int attempt = 0; attempt < 15; attempt++) {
-                WallpaperInfo active = manager.getWallpaperInfo();
-                if (active != null && component.equals(active.getComponent())) return "";
+                // Legacy platforms require clearing the separate lock image AFTER
+                // the new home component has been verified, and only for "both".
+                if (!independent && !clearedLegacyLock
+                        && which == (WallpaperManager.FLAG_SYSTEM | WallpaperManager.FLAG_LOCK)
+                        && matches(manager.getWallpaperInfo())
+                        && manager.getWallpaperId(WallpaperManager.FLAG_LOCK) > 0) {
+                    manager.clear(WallpaperManager.FLAG_LOCK);
+                    clearedLegacyLock = true;
+                }
+                if (matchesDestination(manager, which, independent)) return "";
                 Thread.sleep(200);
             }
-            return "未能确认动态壁纸已生效，请检查系统框架 Hook 是否加载";
+            return "未能确认所选范围的动态壁纸已生效，请检查系统框架 Hook 是否加载";
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
             return "设置已中断";

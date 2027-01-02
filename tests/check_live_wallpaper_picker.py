@@ -35,7 +35,7 @@ SOURCES = {
  public int getComponentEnabledSetting(ComponentName c){return alias;} public void setComponentEnabledSetting(ComponentName c,int d,int f){alias=d;}
  public String[] getPackagesForUid(int u){return u%100000==10001?new String[]{"com.lijinmu.arashi"}:new String[]{"other"};} }''',
  'android/app/WallpaperInfo.java': 'package android.app; import android.content.*; import android.content.pm.*; public class WallpaperInfo {public WallpaperInfo(Context c,ResolveInfo i){if(!i.serviceInfo.metadata)throw new IllegalArgumentException();}}',
- 'android/app/WallpaperManager.java': 'package android.app; import android.content.*; public class WallpaperManager {public static final String ACTION_CHANGE_LIVE_WALLPAPER="change"; public static WallpaperManager getInstance(Context c){return new WallpaperManager();} private boolean setWallpaperComponent(ComponentName c){return true;}}',
+ 'android/app/WallpaperManager.java': 'package android.app; import android.content.*; public class WallpaperManager {public static final String ACTION_CHANGE_LIVE_WALLPAPER="change"; public static final int FLAG_SYSTEM=1,FLAG_LOCK=2; public static int lastWhich; public static boolean independent=true; public static WallpaperManager getInstance(Context c){return new WallpaperManager();} private boolean setWallpaperComponent(ComponentName c){lastWhich=3;return true;} MODERN_API}',
  'android/app/IWallpaperManager.java': 'package android.app; public interface IWallpaperManager {public class Stub {public void onTransact(){}}}',
  'android/service/wallpaper/WallpaperService.java': 'package android.service.wallpaper; public class WallpaperService {public static final String SERVICE_INTERFACE="wallpaper";}',
  'android/os/Binder.java': 'package android.os; public class Binder {public static int uid=10001; public static int getCallingUid(){return uid;} public static long clearCallingIdentity(){int old=uid;uid=1000;return old;} public static void restoreCallingIdentity(long old){uid=(int)old;}}',
@@ -45,7 +45,7 @@ SOURCES = {
  public static final String PREF_NAME="hook",KEY_TAKEOVER_LIVE_WALLPAPER_PICKER="fallback";
  public static boolean isEnabled(Map<String,Boolean> v,String k){return Boolean.TRUE.equals(v.get(k));}}''',
  'com/lijinmu/arashi/xposed/ConfigManager.java': 'package com.lijinmu.arashi.xposed; public class ConfigManager {public static boolean enabled; public static boolean isEnabled(String k){return enabled;}}',
- 'Check.java': '''import android.content.*; import android.content.pm.*; import android.os.*;
+ 'Check.java': '''import android.content.*; import android.content.pm.*; import android.os.*; import android.app.WallpaperManager;
  import com.lijinmu.arashi.wallpaper.*; import com.lijinmu.arashi.xposed.*; import com.lijinmu.arashi.xposed.hooks.*;
  import com.android.server.wallpaper.WallpaperManagerService; import io.github.libxposed.api.XposedModule; import java.lang.reflect.*;
  public class Check {
@@ -74,7 +74,8 @@ SOURCES = {
  check(call(x,m,s,target,PKG,3,0).equals("original"));ConfigManager.enabled=true;
  check(call(x,m,s,target,"other",3,0).equals("original"));
  Binder.uid=10002;check(call(x,m,s,target,PKG,3,0).equals("original"));Binder.uid=10001;
- check(call(x,m,s,target,PKG,3,1).equals("original"));if(m.getParameterCount()==4)check(call(x,m,s,target,PKG,1,0).equals("original"));
+ check(call(x,m,s,target,PKG,3,1).equals("original"));
+ if(m.getParameterCount()==4)check(call(x,m,s,target,PKG,0,0).equals("original"));
  check(call(x,m,s,target,PKG,3,0)==null&&s.binds==1&&Binder.uid==10001);
  nativePicker.activityInfo.enabled=true;fails(SecurityException.class,()->call(x,m,s,target,PKG,3,0));nativePicker.activityInfo.enabled=false;
  pm.unknown=true;fails(SecurityException.class,()->call(x,m,s,target,PKG,3,0));pm.unknown=false;
@@ -82,8 +83,26 @@ SOURCES = {
  r.serviceInfo.permission="wrong";fails(SecurityException.class,()->call(x,m,s,target,PKG,3,0));r.serviceInfo.permission="android.permission.BIND_WALLPAPER";
  s.allowed=false;fails(SecurityException.class,()->call(x,m,s,target,PKG,3,0));s.allowed=true;
  s.fail=true;fails(IllegalStateException.class,()->call(x,m,s,target,PKG,3,0));check(s.binds==1);
- XposedModule self=new XposedModule();LiveWallpaperPickerHooks.hookSelf(self,Check.class.getClassLoader());check(self.hooks.size()==1);
- Method bridge=(Method)self.hooks.keySet().iterator().next();check(Boolean.TRUE.equals(self.call(bridge,null,new Object[]{c,target},()->false)));
+ s.fail=false;
+ boolean modern=m.getParameterCount()==4;
+ if(modern){
+  check(call(x,m,s,target,PKG,1,0)==null&&s.lastWhich==1);
+  check(call(x,m,s,target,PKG,2,0)==null&&s.lastWhich==2);
+  s.independent=false;fails(IllegalArgumentException.class,()->call(x,m,s,target,PKG,2,0));
+  check(call(x,m,s,target,PKG,3,0)==null&&s.lastWhich==3);
+ }
+ XposedModule self=new XposedModule();LiveWallpaperPickerHooks.hookSelf(self,Check.class.getClassLoader());check(self.hooks.size()==2);
+ Method bridge=LiveWallpaperPickerBridge.class.getDeclaredMethod("apply",Context.class,ComponentName.class,int.class);
+ Method capability=LiveWallpaperPickerBridge.class.getDeclaredMethod("supportsIndependentLock",Context.class);
+ check(Boolean.valueOf(modern).equals(self.call(capability,null,new Object[]{c},()->false)));
+ check(Boolean.TRUE.equals(self.call(bridge,null,new Object[]{c,target,1},()->false)));
+ check(WallpaperManager.lastWhich==(modern?1:3));
+ if(modern){
+  check(Boolean.TRUE.equals(self.call(bridge,null,new Object[]{c,target,2},()->false))&&WallpaperManager.lastWhich==2);
+  WallpaperManager.independent=false;
+ }
+ fails(IllegalArgumentException.class,()->self.call(bridge,null,new Object[]{c,target,2},()->false));
+ check(Boolean.TRUE.equals(self.call(bridge,null,new Object[]{c,target,3},()->false))&&WallpaperManager.lastWhich==3);
  System.out.println("Live wallpaper picker ("+m.getParameterCount()+" args): registration, validation, caller identity, native policy and bridge passed");
  }}''',
 }
@@ -91,15 +110,16 @@ for flags in (False, True):
     with tempfile.TemporaryDirectory() as directory:
         work=Path(directory)
         service='''package com.android.server.wallpaper; import android.content.*; import android.os.*;
-        public class WallpaperManagerService {private final Context mContext; public int binds; public boolean allowed=true,fail;
+        public class WallpaperManagerService {private final Context mContext; public int binds,lastWhich; public boolean allowed=true,fail,independent=true;
+        public boolean isLockscreenLiveWallpaperEnabled(){return independent;}
         public WallpaperManagerService(Context c){mContext=c;}
         public boolean isWallpaperSupported(String p){if(Binder.uid!=10001)throw new AssertionError();return true;}
         public boolean isSetWallpaperAllowed(String p){if(Binder.uid!=10001)throw new AssertionError();return allowed;}
         public void setWallpaperComponentChecked(ComponentName c,String p,FLAGS int u){}
-        private void setWallpaperComponent(ComponentName c,SETTER int u){if(Binder.uid!=1000)throw new AssertionError();if(fail)throw new IllegalStateException();binds++;}
-        }'''.replace('FLAGS ', 'int which,' if flags else '').replace('SETTER ', 'String p,int which,' if flags else '')
+        private void setWallpaperComponent(ComponentName c,SETTER int u){if(Binder.uid!=1000)throw new AssertionError();if(fail)throw new IllegalStateException();binds++;lastWhich=WHICH;}
+        }'''.replace('FLAGS ', 'int which,' if flags else '').replace('SETTER ', 'String p,int which,' if flags else '').replace('WHICH', 'which' if flags else '3')
         for name,source in {**SOURCES,'com/android/server/wallpaper/WallpaperManagerService.java':service}.items():
-            p=work/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(source)
+            p=work/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(source.replace('MODERN_API', 'private boolean isLockscreenLiveWallpaperEnabled(){return independent;} private boolean setWallpaperComponentWithFlags(ComponentName c,int w){lastWhich=w;return true;}' if flags else ''))
         root=ROOT/'app/src/main/java/com/lijinmu/arashi'
         sources=list(work.rglob('*.java'))+[root/'xposed/Reflect.java',root/'wallpaper/LiveWallpaperPickerPolicy.java',root/'xposed/hooks/LiveWallpaperPickerHooks.java',root/'xposed/LiveWallpaperPickerBridge.java']
         compiler=['javac'] if shutil.which('javac') else ['java','com.sun.tools.javac.Main']
