@@ -15,10 +15,16 @@ assert "SystemBrandCheck.isSupported()" in (JAVA / "com/lijinmu/arashi/Main.java
 sources = {
     "android/os/SystemProperties.java": """package android.os;
 public class SystemProperties {
- public static String brand;
- public static boolean fail;
+ public static String brand, flag;
+ public static boolean fail, flagFail;
+ public static int brandReads;
  public static String get(String key) {
+  if("persist.sys.lijinmu_flag".equals(key)) {
+   if(flagFail) throw new SecurityException("Flag inaccessible");
+   return flag;
+  }
   if(!"ro.product.system.brand".equals(key)) throw new AssertionError(key);
+  brandReads++;
   if(fail) throw new SecurityException("Property inaccessible");
   return brand;
  }
@@ -113,6 +119,19 @@ public class BrandGateTest {
   rejected("ZYB",true);
   rejected("mumu_win",false);
   accepted("ZYB");accepted(" ZYB ");
+  for(String flag:new String[]{"","no","true","1","YES"," yes "}) {
+   SystemProperties.flag=flag;
+   rejected("mumu_win",false);
+   accepted("ZYB");
+  }
+  SystemProperties.flag="yes";
+  SystemProperties.brandReads=0;
+  accepted("mumu_win");accepted(null);accepted("google");
+  check(SystemProperties.brandReads==0,"Override must skip brand reads");
+  SystemProperties.fail=true;
+  check(SystemBrandCheck.isSupported(),"Override must work independently of brand");
+  SystemProperties.flagFail=true;
+  rejected("mumu_win",false);accepted("ZYB");
  }
 }""",
 }
@@ -143,4 +162,4 @@ with tempfile.TemporaryDirectory(prefix="arashi-brand-check-") as directory:
     subprocess.run(compiler + ["-d", str(temp)] + [str(p) for p in temp.rglob("*.java")] +
                    [str(ENTRY), str(CHECK)], check=True)
     subprocess.run(["java", "-cp", str(temp), "com.lijinmu.arashi.xposed.BrandGateTest"], check=True)
-print("Brand gate: ZYB only, every hook entrypoint, invalid/missing property and read failure passed")
+print("Brand gate: ZYB default, exact yes override, every hook entrypoint and property read failures passed")
