@@ -55,10 +55,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
@@ -74,7 +76,6 @@ import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
-import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Observe the initial pass so a row's switch does not swallow long presses. */
@@ -470,30 +471,62 @@ internal fun HookPage(
             }
         }
         if (entry.key == HookConfig.KEY_LAUNCHER_ICON_SIZE) {
-            val size = when {
-                !HookConfig.isEnabled(hookValues, entry.key) -> 0
-                HookConfig.isEnabled(hookValues, HookConfig.KEY_LAUNCHER_ICON_SIZE_SMALL) -> 2
+            val sizes = listOf("默认", "中", "小")
+            fun readSize(values: Map<String, *>): Int = when {
+                !HookConfig.isEnabled(values, entry.key) -> 0
+                HookConfig.isEnabled(values, HookConfig.KEY_LAUNCHER_ICON_SIZE_SMALL) -> 2
                 else -> 1
             }
-            OverlayDropdownPreference(
-                items = listOf("默认", "中", "小"),
-                selectedIndex = size,
-                title = entry.title,
-                summary = if (available) null else scopes.unavailableReason(entry.key),
-                enabled = available,
-                onSelectedIndexChange = { index ->
-                    if (available && index != size) {
-                        prefs.edit()
-                            .putBoolean(entry.key, index != 0)
-                            .putBoolean(HookConfig.KEY_LAUNCHER_ICON_SIZE_SMALL, index == 2)
-                            .apply()
-                        coroutineScope.launch {
-                            snackbar.newestSnackbarData()?.dismiss()
-                            snackbar.showSnackbar("重启桌面后生效")
+            val size = readSize(hookValues)
+            Column {
+                BasicComponent(
+                    title = entry.title,
+                    summary = if (available) null else scopes.unavailableReason(entry.key),
+                    enabled = available,
+                )
+                Slider(
+                    value = size.toFloat(),
+                    onValueChange = { value ->
+                        val index = kotlin.math.round(value).toInt().coerceIn(sizes.indices)
+                        if (available && index != readSize(prefs.all)) {
+                            prefs.edit()
+                                .putBoolean(entry.key, index != 0)
+                                .putBoolean(HookConfig.KEY_LAUNCHER_ICON_SIZE_SMALL, index == 2)
+                                .apply()
+                            coroutineScope.launch {
+                                snackbar.newestSnackbarData()?.dismiss()
+                                snackbar.showSnackbar("重启桌面后生效")
+                            }
                         }
+                    },
+                    enabled = available,
+                    valueRange = 0f..sizes.lastIndex.toFloat(),
+                    steps = sizes.size - 2,
+                    showKeyPoints = true,
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = 16.dp)
+                        .semantics { contentDescription = "${entry.title}，${sizes[size]}" },
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    sizes.forEachIndexed { index, label ->
+                        Text(
+                            text = label,
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = when {
+                                !available -> MiuixTheme.colorScheme.disabledOnSurface
+                                index == size -> MiuixTheme.colorScheme.primary
+                                else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            },
+                        )
                     }
-                },
-            )
+                }
+            }
             return@render
         }
         val hasHelp = hookDescription(entry.key) != null
