@@ -26,7 +26,7 @@ internal enum class ArashiRoute : NavKey {
     Main, HookSettings, BackgroundWhitelist, TcpHistory, UninstallSettings,
     UninstallWhitelist, UninstallBlacklist, UninstallBlockedTargets, UninstallUnmanagedTargets,
     UninstallHistory, Notifications, About, ZybosEnv, DeviceControl, FreezeApps,
-    SettingsEditor, WorkModeSettings, FreezeModeSettings, SetupWizard,
+    SettingsEditor, WorkModeSettings, FreezeModeSettings, SetupWizard, LauncherLayout,
     HookFramework, HookInstaller, HookSettingsApp, HookSystemUi, HookLauncher, HookOther, HookSearch,
 }
 
@@ -110,6 +110,7 @@ internal fun MainNavigationPage(a: Main) {
                 ArashiRoute.Notifications -> NotificationSettingsPage(a, back)
                 ArashiRoute.About -> AboutPage(a, back)
                 ArashiRoute.SetupWizard -> SetupWizard(a, replay = true, finish = back)
+                ArashiRoute.LauncherLayout -> LauncherLayoutPage(a, back)
                 ArashiRoute.Main -> ArashiNavigation(a) { tab ->
                     when (tab) {
                         ArashiTab.Home -> HomePage(a, onAbout = { open(ArashiRoute.About) })
@@ -118,7 +119,8 @@ internal fun MainNavigationPage(a: Main) {
                             onUninstallSettings = { open(ArashiRoute.UninstallSettings) })
                         ArashiTab.Tools -> ToolsPage(a,
                             onDeviceControl = { open(ArashiRoute.DeviceControl) },
-                            onSettingsEditor = { open(ArashiRoute.SettingsEditor) })
+                            onSettingsEditor = { open(ArashiRoute.SettingsEditor) },
+                            onLauncherLayout = { open(ArashiRoute.LauncherLayout) })
                         ArashiTab.Settings -> SettingsPage(a,
                             onWorkMode = { open(ArashiRoute.WorkModeSettings) },
                             onFreezeMode = { open(ArashiRoute.FreezeModeSettings) },

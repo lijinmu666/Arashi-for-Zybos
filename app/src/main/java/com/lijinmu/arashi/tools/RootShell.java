@@ -26,10 +26,14 @@ final class RootShell {
         return runProcess("su", "-c", command);
     }
 
-    static Result runProcess(String executable, String option, String command) {
+    static Result runInGlobalMountNamespace(String command) {
+        return runProcess("su", "-M", "-c", command);
+    }
+
+    static Result runProcess(String... arguments) {
         Process process = null;
         try {
-            process = new ProcessBuilder(executable, option, command).redirectErrorStream(true).start();
+            process = new ProcessBuilder(arguments).redirectErrorStream(true).start();
             InputStream stream = process.getInputStream();
             FutureTask<String> output = new FutureTask<>(() -> {
                 try (stream) {
@@ -53,9 +57,10 @@ final class RootShell {
             return code == 0 ? new Result(true, body) : new Result(false, "退出码 " + code + "\n" + body);
         } catch (Exception error) {
             if (error instanceof InterruptedException) Thread.currentThread().interrupt();
-            return new Result(false, "无法执行 " + executable + "：" + error);
+            return new Result(false, "无法执行 " + arguments[0] + "：" + error);
         } finally {
             if (process != null) process.destroyForcibly();
         }
     }
 }
+

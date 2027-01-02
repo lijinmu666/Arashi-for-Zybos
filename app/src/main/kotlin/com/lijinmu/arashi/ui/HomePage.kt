@@ -380,11 +380,13 @@ internal fun FeaturesPage(a: Main, onHookSettings: () -> Unit, onUninstallSettin
     }
 
 @Composable
-internal fun ToolsPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit) =
+internal fun ToolsPage(a: Main, onDeviceControl: () -> Unit, onSettingsEditor: () -> Unit,
+                       onLauncherLayout: () -> Unit) =
     Page(a, "工具") {
         Destinations(
             Destination("管控和云控", DEVICE_CONTROL_DESCRIPTION, ArashiSymbols.Prohibit, onDeviceControl),
             Destination("设置编辑器", SETTINGS_EDITOR_DESCRIPTION, ArashiSymbols.Tune, onSettingsEditor),
+            Destination("桌面图标工具", "备份、还原与整理桌面布局", ArashiSymbols.HomeScreen, onLauncherLayout),
         )
     }
 
