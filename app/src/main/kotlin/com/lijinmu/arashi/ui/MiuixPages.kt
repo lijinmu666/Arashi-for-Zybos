@@ -225,6 +225,8 @@ object MiuixPages {
     private val messages = WeakHashMap<Activity, MutableState<Message?>>()
 
     @JvmStatic fun renderHome(a: Main) = render(a) { LaunchPage(a) }
+    @JvmStatic fun renderLiveWallpaperPicker(a: com.lijinmu.arashi.wallpaper.LiveWallpaperPickerActivity) =
+        render(a) { LiveWallpaperPickerPage(a) }
     @JvmStatic fun renderHookSettings(a: HookSettings) = render(a) { HookPage(a) }
     @JvmStatic fun renderBackgroundWhitelist(a: BackgroundWhitelistActivity) =
         render(a) { BackgroundWhitelistPage(a) }

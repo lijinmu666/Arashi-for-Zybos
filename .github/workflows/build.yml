@@ -89,6 +89,8 @@ jobs:
         run: python3 tests/check_behavior_hooks.py
       - name: 验证 3.4.0 旧版静态与动态壁纸设置
         run: python3 tests/check_legacy_wallpaper.py
+      - name: 验证缺失动态壁纸选择器接管逻辑
+        run: python3 tests/check_live_wallpaper_picker.py
       - name: 验证壁纸桌面兼容与异常隔离
         run: python3 tests/check_launcher_wallpaper.py
       - name: 验证系统框架限制入口与可选目标

@@ -78,6 +78,7 @@ public final class HookEntry extends XposedModule {
         UninstallHooks.hookSystemServer(this, cl);
         com.lijinmu.arashi.xposed.hooks.LockscreenLiveWallpaperHooks.hookSystemServer(this, cl);
         RestrictionHooks.hookSystemServer(this, cl);
+        com.lijinmu.arashi.xposed.hooks.LiveWallpaperPickerHooks.hookSystemServer(this, cl);
         com.lijinmu.arashi.xposed.hooks.LegacyWallpaperHooks.hookSystemServer(this, cl);
         com.lijinmu.arashi.xposed.hooks.VendorFrameworkHooks.hookSystemServer(this, cl);
         ControlHooks.hookSystemServer(this, cl);
@@ -102,6 +103,7 @@ public final class HookEntry extends XposedModule {
         log("onPackageReady: " + pkg);
         if (PKG_SELF.equals(pkg)) {
             hookSelfActivation(param.getClassLoader());
+            com.lijinmu.arashi.xposed.hooks.LiveWallpaperPickerHooks.hookSelf(this, param.getClassLoader());
         } else if (PKG_INSTALLER.equals(pkg)) {
             ConfigManager.init(pkg);
             InstallHooks.hookPackageInstaller(this, param.getClassLoader());

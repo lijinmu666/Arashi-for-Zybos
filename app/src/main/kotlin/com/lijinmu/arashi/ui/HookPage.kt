@@ -49,6 +49,7 @@ import androidx.lifecycle.Lifecycle
 import com.lijinmu.arashi.settings.BackgroundWhitelistActivity
 import com.lijinmu.arashi.tcp.TcpHistoryActivity
 import com.lijinmu.arashi.tools.ScopedAppStopper
+import com.lijinmu.arashi.wallpaper.LiveWallpaperPickerPolicy
 import com.lijinmu.arashi.xposed.HookConfig
 import com.lijinmu.arashi.xposed.HookScopes
 import kotlinx.coroutines.Dispatchers
@@ -295,7 +296,8 @@ private val hookGroups = listOf(
         HookItem("阻止禁用下拉面板和导航栏", "拦截返回、主页、最近任务及下拉面板的禁用限制。需要系统框架、系统界面和桌面的作用域", HookConfig.KEY_KEEP_NAVIGATION),
         HookItem("解除应用详情页限制", "允许打开 WebView、 ZpReport 和 PadMs 的应用设置详情页", HookConfig.KEY_CLEAR_DETAIL_BLACK),
         HookItem("iOS 样式图标遮罩", "修改系统全局自适应图标遮罩，需要 Android 14 及更新版本", HookConfig.KEY_IOS_SYSTEM_ICON_MASK),
-        HookItem("壁纸设置支持", "解除应用设置壁纸的限制，让桌面显示系统壁纸，并启用 Android 14 锁屏动态壁纸支持。动态壁纸需系统提供壁纸选择器", HookConfig.KEY_ALLOW_WALLPAPER),
+        HookItem("壁纸设置支持", "解除应用设置壁纸的限制，让桌面显示系统壁纸，并启用 Android 14 锁屏动态壁纸支持。动态壁纸需可用的壁纸选择器", HookConfig.KEY_ALLOW_WALLPAPER),
+        HookItem("接管系统 LiveWallpaperPicker", "仅在没有可用的动态壁纸选择器时，补齐应用调用系统壁纸服务的入口", HookConfig.KEY_TAKEOVER_LIVE_WALLPAPER_PICKER),
         HookItem("状态栏显示日期", "仿 iPadOS 在状态栏左侧时间后显示月日与星期，如 16:40  10月17日周六", HookConfig.KEY_STATUS_BAR_DATE),
         HookItem("原版状态栏图标", "将电池、WLAN、蓝牙图标恢复为 AOSP 原版样式", HookConfig.KEY_AOSP_STATUS_ICONS),
     )),
@@ -347,10 +349,12 @@ internal fun HookPage(
     var scopes by remember {
         mutableStateOf(HookScopes.Snapshot(a, isLsposedActive(a), false, emptySet<String>()))
     }
+    var nativePicker by remember { mutableStateOf(LiveWallpaperPickerPolicy.NativePicker.UNKNOWN) }
     LaunchedEffect(a) {
         while (true) {
             if (a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                 scopes = withContext(Dispatchers.IO) { HookScopes.read(a) }
+                nativePicker = withContext(Dispatchers.IO) { LiveWallpaperPickerPolicy.syncRegistration(a) }
             }
             delay(1000)
         }
@@ -431,7 +435,16 @@ internal fun HookPage(
             if (matching.isEmpty()) null else group to matching
         }
 
-    fun isAvailable(entry: HookItem) = ignoreHookRestrictions || scopes.isAvailable(entry.key)
+    fun isAvailable(entry: HookItem) =
+        (entry.key != HookConfig.KEY_TAKEOVER_LIVE_WALLPAPER_PICKER ||
+            nativePicker == LiveWallpaperPickerPolicy.NativePicker.MISSING) &&
+            (ignoreHookRestrictions || scopes.isAvailable(entry.key))
+    fun unavailableReason(entry: HookItem): String =
+        if (entry.key == HookConfig.KEY_TAKEOVER_LIVE_WALLPAPER_PICKER &&
+            nativePicker != LiveWallpaperPickerPolicy.NativePicker.MISSING) {
+            if (nativePicker == LiveWallpaperPickerPolicy.NativePicker.AVAILABLE) "系统已有动态壁纸选择器"
+            else "暂时无法确认系统动态壁纸选择器状态"
+        } else scopes.unavailableReason(entry.key)
     fun isChecked(entry: HookItem) =
         isAvailable(entry) && HookConfig.isEnabled(hookValues, entry.key, ignoreHookRestrictions)
 
@@ -440,6 +453,11 @@ internal fun HookPage(
         val checked = isChecked(entry)
         fun saveHook(enabled: Boolean) {
             prefs.edit().putBoolean(entry.key, enabled).apply()
+            if (entry.key == HookConfig.KEY_TAKEOVER_LIVE_WALLPAPER_PICKER) {
+                coroutineScope.launch {
+                    nativePicker = withContext(Dispatchers.IO) { LiveWallpaperPickerPolicy.syncRegistration(a) }
+                }
+            }
             val effectMessage = when (entry.key) {
                 HookConfig.KEY_NOTIFICATION_LONG_PRESS,
                 HookConfig.KEY_SYSTEMUI_MONET,
@@ -566,6 +584,9 @@ internal fun HookPage(
                     }
                 },
                 title = entry.title,
+                summary = if (entry.key == HookConfig.KEY_TAKEOVER_LIVE_WALLPAPER_PICKER) {
+                    if (available) entry.summary else unavailableReason(entry)
+                } else null,
                 enabled = available,
             )
             if (!available && !hasHelp) {
@@ -575,7 +596,7 @@ internal fun HookPage(
                         .clickable {
                             coroutineScope.launch {
                                 snackbar.newestSnackbarData()?.dismiss()
-                                snackbar.showSnackbar(scopes.unavailableReason(entry.key))
+                                snackbar.showSnackbar(unavailableReason(entry))
                             }
                         },
                 )

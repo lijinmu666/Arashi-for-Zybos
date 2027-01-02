@@ -14,6 +14,11 @@ public final class Main extends BasePage {
         verifySignatureOnLaunch = state == null;
         new Thread(() -> {
             boolean supported = SystemBrandCheck.isSupported();
+            if (supported) {
+                try {
+                    com.lijinmu.arashi.wallpaper.LiveWallpaperPickerPolicy.syncRegistration(this);
+                } catch (RuntimeException ignored) { }
+            }
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (supported) {
