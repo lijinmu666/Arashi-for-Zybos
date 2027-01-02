@@ -492,10 +492,10 @@ internal fun HookPage(
             }
         }
         if (entry.key == HookConfig.KEY_LAUNCHER_ICON_SIZE) {
-            val sizes = listOf("默认", "中", "小")
+            val sizes = listOf("小", "中", "默认")
             fun readSize(values: Map<String, *>): Int = when {
-                !HookConfig.isEnabled(values, entry.key) -> 0
-                HookConfig.isEnabled(values, HookConfig.KEY_LAUNCHER_ICON_SIZE_SMALL) -> 2
+                !HookConfig.isEnabled(values, entry.key) -> sizes.lastIndex
+                HookConfig.isEnabled(values, HookConfig.KEY_LAUNCHER_ICON_SIZE_SMALL) -> 0
                 else -> 1
             }
             val size = readSize(hookValues)
@@ -511,8 +511,8 @@ internal fun HookPage(
                         val index = kotlin.math.round(value).toInt().coerceIn(sizes.indices)
                         if (available && index != readSize(prefs.all)) {
                             prefs.edit()
-                                .putBoolean(entry.key, index != 0)
-                                .putBoolean(HookConfig.KEY_LAUNCHER_ICON_SIZE_SMALL, index == 2)
+                                .putBoolean(entry.key, index != sizes.lastIndex)
+                                .putBoolean(HookConfig.KEY_LAUNCHER_ICON_SIZE_SMALL, index == 0)
                                 .apply()
                             coroutineScope.launch {
                                 snackbar.newestSnackbarData()?.dismiss()
@@ -529,15 +529,19 @@ internal fun HookPage(
                         .padding(bottom = 16.dp)
                         .semantics { contentDescription = "${entry.title}，${sizes[size]}" },
                 )
-                Row(
+                Box(
                     modifier = Modifier.fillMaxWidth()
                         .padding(horizontal = 24.dp)
                         .padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     sizes.forEachIndexed { index, label ->
                         Text(
                             text = label,
+                            modifier = Modifier.align(when (index) {
+                                0 -> Alignment.CenterStart
+                                sizes.lastIndex -> Alignment.CenterEnd
+                                else -> Alignment.Center
+                            }),
                             style = MiuixTheme.textStyles.footnote1,
                             color = when {
                                 !available -> MiuixTheme.colorScheme.disabledOnSurface
