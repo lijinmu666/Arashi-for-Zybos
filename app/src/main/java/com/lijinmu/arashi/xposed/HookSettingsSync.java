@@ -30,6 +30,16 @@ public final class HookSettingsSync {
             if (local.getBoolean(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES, false) != bothLaunchers) {
                 local.edit().putBoolean(ConfigManager.KEY_BOTH_LAUNCHER_SCOPES, bothLaunchers).apply();
             }
+            boolean ignore = HookConflictPolicy.ignored(context);
+            if (!Boolean.valueOf(ignore).equals(saved.get(HookConflictPolicy.IGNORE_KEY))) {
+                editor.putBoolean(HookConflictPolicy.IGNORE_KEY, ignore);
+                changed = true;
+            }
+            Boolean conflict = HookConflictPolicy.installed(context);
+            if (conflict != null && !conflict.equals(saved.get(HookConflictPolicy.PRESENT_KEY))) {
+                editor.putBoolean(HookConflictPolicy.PRESENT_KEY, conflict);
+                changed = true;
+            }
             Map<String, ?> values = local.getAll();
             for (String key : HookConfig.keys()) {
                 HookConfig.SwitchMode mode = HookConfig.switchMode(values, key);

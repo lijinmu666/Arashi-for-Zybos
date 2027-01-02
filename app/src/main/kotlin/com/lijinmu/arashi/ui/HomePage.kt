@@ -14,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -36,11 +37,15 @@ import com.lijinmu.arashi.BuildConfig
 import com.lijinmu.arashi.Main
 import com.lijinmu.arashi.R
 import com.lijinmu.arashi.xposed.ModuleRuntimeStatus
+import com.lijinmu.arashi.xposed.HookConflictPolicy
+import com.lijinmu.arashi.xposed.HookScopes
+import androidx.lifecycle.Lifecycle
 import com.lijinmu.arashi.tools.DeviceOverview
 import com.lijinmu.arashi.tools.OnlineUpdateChecker
 import com.lijinmu.arashi.tools.OnlineUpdateInstaller
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,10 +82,40 @@ internal fun HomePage(a: Main, onAbout: () -> Unit) {
     var showUpdate by remember { mutableStateOf(false) }
     val info = update
     LaunchedEffect(info?.versionCode) { showUpdate = false }
+    val ignoreHookRestrictions by rememberIgnoreHookRestrictions(a)
+    val conflictInstalled by produceState<Boolean?>(null, a) {
+        while (true) {
+            if (a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                val installed = withContext(Dispatchers.IO) { HookConflictPolicy.installed(a) }
+                if (installed != null && installed != value) {
+                    value = installed
+                    HookScopes.refreshConflictSettings(a)
+                }
+            }
+            delay(1500)
+        }
+    }
+    var conflictAcknowledged by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(conflictInstalled, ignoreHookRestrictions) {
+        if (conflictInstalled == false || ignoreHookRestrictions) conflictAcknowledged = false
+    }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Page(a, "Arashi", contentWidth = if (landscape) 1120.dp else 880.dp, overlay = {
         if (info != null) {
             UpdateVersionDialog(a, info, showUpdate) { showUpdate = false }
+        }
+        OverlayDialog(
+            show = conflictInstalled == true && !ignoreHookRestrictions && !conflictAcknowledged,
+            title = "Hook 兼容性提示",
+            summary = "该设备当前可能已安装 Arashi 的其它版本，当前 Arashi 不会加载系统框架、系统界面和桌面的 Hook。如果需要解除限制，请打开「关闭 Hook 版本限制」",
+            onDismissRequest = { conflictAcknowledged = true },
+        ) {
+            TextButton(
+                "知道了",
+                { conflictAcknowledged = true },
+                Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
         }
     }) {
         val moduleStatus by rememberModuleRuntimeStatus(a)

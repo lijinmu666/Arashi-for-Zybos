@@ -60,6 +60,10 @@ public final class HookEntry extends XposedModule {
     @Override
     public void onSystemServerStarting(SystemServerStartingParam param) {
         if (!supportedDevice) return;
+        if (HookConflictRuntime.shouldBlock(this, "android")) {
+            log("Skipping system_server hooks: conflicting Arashi package installed");
+            return;
+        }
         installSystemServerHooks(param);
     }
 
@@ -85,6 +89,10 @@ public final class HookEntry extends XposedModule {
     @Override
     public void onPackageReady(PackageReadyParam param) {
         if (!supportedDevice) return;
+        if (HookConflictRuntime.shouldBlock(this, param.getPackageName())) {
+            log("Skipping hooks for " + param.getPackageName() + ": conflicting Arashi package installed");
+            return;
+        }
         installPackageHooks(param);
         log("onPackageReady complete: " + param.getPackageName());
     }

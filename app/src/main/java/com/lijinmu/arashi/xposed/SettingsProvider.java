@@ -24,6 +24,7 @@ public final class SettingsProvider extends ContentProvider {
     public static final String AUTHORITY = "com.lijinmu.arashi.settings";
     public static final Uri URI = Uri.parse("content://" + AUTHORITY);
     public static final String METHOD_GET_ALL = "get_all_settings";
+    public static final String METHOD_GET_CONFLICT = "get_hook_conflict";
     public static final String METHOD_GET_UNINSTALL = "get_uninstall_validation";
     public static final String METHOD_ADD_UNINSTALL_RECORD = "add_uninstall_record";
     public static final String METHOD_ADD_TCP_RECORD = "add_tcp_login_record";
@@ -79,6 +80,20 @@ private static final Map<Integer, Boolean> TRUSTED_UID_CACHE = new ConcurrentHas
             } catch (RuntimeException error) {
                 Log.w(TAG, "Uninstall record unavailable", error);
                 return null;
+            }
+        }
+        if (METHOD_GET_CONFLICT.equals(method)) {
+            Context context = getContext();
+            if (context == null || !isTrustedCaller()) return null;
+            long identity = Binder.clearCallingIdentity();
+            try {
+                Bundle result = new Bundle();
+                result.putBoolean(HookConflictPolicy.IGNORE_KEY, HookConflictPolicy.ignored(context));
+                Boolean present = HookConflictPolicy.installed(context);
+                if (present != null) result.putBoolean(HookConflictPolicy.PRESENT_KEY, present);
+                return result;
+            } finally {
+                Binder.restoreCallingIdentity(identity);
             }
         }
         if (!METHOD_GET_ALL.equals(method) && !METHOD_GET_UNINSTALL.equals(method)) {

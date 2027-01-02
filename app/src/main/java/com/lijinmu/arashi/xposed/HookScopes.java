@@ -40,12 +40,17 @@ public final class HookScopes {
         if (initialized) return;
         initialized = true;
         Context app = context.getApplicationContext();
-        settingsListener = (prefs, key) -> SYNC_WORKER.execute(() -> {
-            XposedService current = service;
-            if (current != null) HookSettingsSync.publish(app, current);
-        });
+        SharedPreferences uiPrefs = app.getSharedPreferences(HookConflictPolicy.UI_PREF_NAME, Context.MODE_PRIVATE);
+        settingsListener = (prefs, key) -> {
+            if (prefs == uiPrefs && key != null && !HookConflictPolicy.IGNORE_KEY.equals(key)) return;
+            SYNC_WORKER.execute(() -> {
+                XposedService current = service;
+                if (current != null) HookSettingsSync.publish(app, current);
+            });
+        };
         app.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE)
                 .registerOnSharedPreferenceChangeListener(settingsListener);
+        uiPrefs.registerOnSharedPreferenceChangeListener(settingsListener);
         XposedServiceHelper.registerListener(new XposedServiceHelper.OnServiceListener() {
             @Override public void onServiceBind(XposedService bound) {
                 service = bound;
@@ -55,6 +60,15 @@ public final class HookScopes {
             @Override public void onServiceDied(XposedService dead) {
                 if (service == dead) service = null;
             }
+        });
+    }
+
+    public static void refreshConflictSettings(Context context) {
+        initialize(context);
+        Context app = context.getApplicationContext();
+        SYNC_WORKER.execute(() -> {
+            XposedService current = service;
+            if (current != null) HookSettingsSync.publish(app, current);
         });
     }
 

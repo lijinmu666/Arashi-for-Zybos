@@ -60,7 +60,7 @@ internal fun rememberModuleRuntimeStatus(a: ComponentActivity): State<ModuleRunt
     return status
 }
 
-internal const val IGNORE_HOOK_VERSION_LIMITS = "ignore_hook_version_limits"
+internal const val IGNORE_HOOK_VERSION_LIMITS = com.lijinmu.arashi.xposed.HookConflictPolicy.IGNORE_KEY
 
 @Composable
 internal fun rememberIgnoreHookRestrictions(a: Activity): MutableState<Boolean> {

@@ -24,8 +24,19 @@ public interface SharedPreferences {
  interface Editor { Editor remove(String k); Editor putBoolean(String k, boolean v);
  Editor putStringSet(String k, Set<String> v); void apply(); }
 }''',
+    'android/content/pm/PackageManager.java': '''package android.content.pm;
+public class PackageManager {
+ public static boolean installed;
+ public static class NameNotFoundException extends Exception {}
+ public Object getPackageInfo(String name,int flags)throws NameNotFoundException {
+  if(!"io.Haomiao.arash.fork".equals(name))throw new AssertionError(name);
+  if(!installed)throw new NameNotFoundException();
+  return new Object();
+ }
+}''',
     'android/content/Context.java': '''package android.content;
 public abstract class Context { public static final int MODE_PRIVATE = 0;
+ public android.content.pm.PackageManager getPackageManager(){return new android.content.pm.PackageManager();}
  public abstract SharedPreferences getSharedPreferences(String n, int m); }''',
     'io/github/libxposed/service/XposedService.java': '''package io.github.libxposed.service;
 import android.content.SharedPreferences; import java.util.*;
@@ -54,9 +65,9 @@ public class ModeCheck {
  }
  static void check(boolean ok) { if (!ok) throw new AssertionError(); }
  public static void main(String[] args) {
-  Prefs local = new Prefs(), remote = new Prefs();
+  Prefs local = new Prefs(), remote = new Prefs(), ui = new Prefs();
   Context context = new Context() {
-   public SharedPreferences getSharedPreferences(String n, int m) { return local; }
+   public SharedPreferences getSharedPreferences(String n, int m) { return n.equals("ui") ? ui : local; }
   };
   XposedService service = new XposedService() {
    public SharedPreferences getRemotePreferences(String n) { return remote; }
@@ -76,6 +87,20 @@ public class ModeCheck {
      == BehaviorCompatibility.supportsVersion(System.getProperty("test.os.version"), 14));
    return;
   }
+  // Conflict override and package state are kept separate from the user's Hook choices.
+  HookSettingsSync.publish(context, service);
+  check(!remote.getBoolean(HookConflictPolicy.IGNORE_KEY,true));
+  check(!remote.getBoolean(HookConflictPolicy.PRESENT_KEY,true));
+  android.content.pm.PackageManager.installed=true;
+  ui.data.put(HookConflictPolicy.IGNORE_KEY,true);
+  HookSettingsSync.publish(context, service);
+  check(remote.getBoolean(HookConflictPolicy.IGNORE_KEY,false));
+  check(remote.getBoolean(HookConflictPolicy.PRESENT_KEY,false));
+  android.content.pm.PackageManager.installed=false;
+  ui.data.put(HookConflictPolicy.IGNORE_KEY,false);
+  HookSettingsSync.publish(context, service);
+  check(!remote.getBoolean(HookConflictPolicy.IGNORE_KEY,true));
+  check(!remote.getBoolean(HookConflictPolicy.PRESENT_KEY,true));
   // Settings override bypasses version guards without changing saved intent or runtime defaults.
   for (String key : HookConfig.keys()) {
    Map<String,Boolean> enabled = Map.of(key, true), disabled = Map.of(key, false);
@@ -150,7 +175,7 @@ with tempfile.TemporaryDirectory(prefix='arashi-modes-') as directory:
     compiler = [shutil.which('javac')] if shutil.which('javac') else ['java', 'com.sun.tools.javac.Main']
     subprocess.run(compiler + ['-d', directory, *files,
                     *[str(ACTUAL / name) for name in
-                      ('HookConfig.java', 'BehaviorCompatibility.java', 'HookSettingsSync.java', 'LauncherTarget.java')]], check=True)
+                      ('HookConfig.java', 'BehaviorCompatibility.java', 'HookSettingsSync.java', 'LauncherTarget.java', 'HookConflictPolicy.java')]], check=True)
     subprocess.run(['java', '-Dtest.os.version=V7.10.0', '-cp', directory, 'ModeCheck'],
                    cwd=directory, check=True)
     for version in ('V7.13.0', 'V7.14.0', 'V9.1.2'):
