@@ -324,30 +324,9 @@ internal fun HookPage(
     var showHookHelp by rememberSaveable { mutableStateOf(false) }
     var featureNotice by rememberSaveable { mutableStateOf<FeatureNotice?>(null) }
     var hookHelpKey by rememberSaveable { mutableStateOf(HookConfig.KEY_DISABLE_PADMS_WATCHDOG) }
-    var showRestartScopes by rememberSaveable { mutableStateOf(false) }
     val rootAvailable = rememberRootAvailable(a)
-    var stoppingScopes by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    fun restartScopes(restartSystemUi: Boolean) {
-        showRestartScopes = false
-        if (stoppingScopes || !rootAvailable) return
-        stoppingScopes = true
-        coroutineScope.launch {
-            try {
-                val result = withContext(Dispatchers.IO) {
-                    ScopedAppStopper.stop(a, restartSystemUi)
-                }
-                if (result.ok) {
-                    MiuixPages.showMessage(a, "已快速重启作用域")
-                } else {
-                    MiuixPages.showMessage(a, "重启作用域失败", result.output)
-                }
-            } finally {
-                stoppingScopes = false
-            }
-        }
-    }
 
     val prefs = a.getSharedPreferences(HookConfig.PREF_NAME, Context.MODE_PRIVATE)
     var hookValues by remember(prefs) { mutableStateOf(prefs.all) }
@@ -404,6 +383,36 @@ internal fun HookPage(
         hookGroups.associateWith { hookCategoryAppearance(manager, it, locale, homePackage) }
     }
     val category = hookGroups.find { it.title == (categoryKey ?: selectedCategory) }
+    val restartTarget = if (searchPage) null else category?.let {
+        if (it.packages == listOf("android")) "android"
+        else appearances.getValue(it).packageName
+    }
+    val restartLabel = category?.let { appearances.getValue(it).label }.orEmpty()
+    val restartSystem = restartTarget == "android"
+    val restartTitle = if (restartSystem) "软重启系统" else "重启$restartLabel"
+    var showRestartScope by rememberSaveable(restartTarget) { mutableStateOf(false) }
+    var restartingScope by remember { mutableStateOf<String?>(null) }
+
+    fun restartScope() {
+        val target = restartTarget ?: return
+        showRestartScope = false
+        if (restartingScope != null || !rootAvailable) return
+        restartingScope = restartTitle
+        coroutineScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    ScopedAppStopper.stop(a, target)
+                }
+                if (result.ok) {
+                    MiuixPages.showMessage(a, if (restartSystem) "已请求软重启系统" else "已重启$restartLabel")
+                } else {
+                    MiuixPages.showMessage(a, "${restartTitle}失败", result.output)
+                }
+            } finally {
+                restartingScope = null
+            }
+        }
+    }
     val visibleGroups = hookGroups.filter { category == null || it.title == category.title }
         .mapNotNull { group ->
             val matching = group.entries.filter { entry ->
@@ -573,32 +582,34 @@ internal fun HookPage(
         overlay = {
             FeatureNoticeDialog(a, featureNotice) { featureNotice = null }
             OverlayDialog(
-                show = showRestartScopes && rootAvailable,
-                title = "重启作用域应用",
-                summary = "立即杀死作用域应用的后台进程。会短暂黑屏几秒，后台应用不受影响",
-                onDismissRequest = { showRestartScopes = false },
+                show = showRestartScope && rootAvailable && restartTarget != null,
+                title = restartTitle,
+                summary = if (restartSystem) "将软重启 Android 系统，当前运行的应用会被关闭。请先保存未完成的工作"
+                    else "将结束${restartLabel}的进程，使其下次启动时重新加载 Hook" +
+                        (if (restartTarget == "com.android.systemui") "，期间可能短暂黑屏" else ""),
+                onDismissRequest = { showRestartScope = false },
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TextButton(
-                        "不重启 SystemUI",
-                        { restartScopes(false) },
+                        "取消",
+                        { showRestartScope = false },
                         Modifier.weight(1f),
                     )
                     TextButton(
                         "确定",
-                        { restartScopes(true) },
+                        { restartScope() },
                         Modifier.weight(1f),
                         colors = ButtonDefaults.textButtonColorsPrimary(),
                     )
                 }
             }
             OverlayDialog(
-                show = stoppingScopes,
-                title = "正在重启作用域应用",
+                show = restartingScope != null,
+                title = "正在${restartingScope.orEmpty()}",
                 onDismissRequest = {},
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("正在重启作用域应用，请稍候…")
+                    Text("请稍候…")
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth(),
                         height = 6.dp,
@@ -642,14 +653,14 @@ internal fun HookPage(
                         tint = MiuixTheme.colorScheme.onSurface)
                 }
             }
-            if (rootAvailable && category == null && !searchPage) {
+            if (rootAvailable && restartTarget != null) {
                 IconButton(
-                    onClick = { if (!stoppingScopes) showRestartScopes = true },
-                    modifier = Modifier.semantics { contentDescription = "快速重启作用域" },
+                    onClick = { if (restartingScope == null) showRestartScope = true },
+                    modifier = Modifier.semantics { contentDescription = restartTitle },
                 ) {
                     Icon(
-                        imageVector = ArashiSymbols.Play,
-                        contentDescription = "快速重启作用域",
+                        imageVector = ArashiSymbols.Power,
+                        contentDescription = restartTitle,
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
                 }

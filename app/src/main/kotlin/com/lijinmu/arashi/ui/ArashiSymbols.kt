@@ -15,7 +15,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Security1
 import top.yukonga.miuix.kmp.icon.symbol.Prohibit
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Power
 import top.yukonga.miuix.kmp.icon.symbol.Help
 
 internal object ArashiSymbols {
@@ -32,6 +32,6 @@ internal object ArashiSymbols {
     val Prohibit by lazy { MiuixIcons.Symbol.Prohibit.toImageVector() }
     val Tune by lazy { MiuixIcons.Symbol.Tune.toImageVector() }
     val Search by lazy { MiuixIcons.Symbol.Search.toImageVector() }
-    val Play by lazy { MiuixIcons.Symbol.Play.toImageVector() }
+    val Power by lazy { MiuixIcons.Symbol.Power.toImageVector() }
     val Help by lazy { MiuixIcons.Symbol.Help.toImageVector() }
 }
