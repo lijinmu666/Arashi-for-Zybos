@@ -543,11 +543,8 @@ internal fun HookPage(
                                 else -> Alignment.Center
                             }),
                             style = MiuixTheme.textStyles.footnote1,
-                            color = when {
-                                !available -> MiuixTheme.colorScheme.disabledOnSurface
-                                index == size -> MiuixTheme.colorScheme.primary
-                                else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-                            },
+                            color = if (available) MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                else MiuixTheme.colorScheme.disabledOnSurface,
                         )
                     }
                 }
