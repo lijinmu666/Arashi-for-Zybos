@@ -744,6 +744,8 @@ internal fun HookPage(
             if (rootAvailable && restartTarget != null) {
                 IconButton(
                     onClick = { if (restartingScope == null) showRestartScope = true },
+                    minWidth = 32.dp,
+                    minHeight = 32.dp,
                     modifier = Modifier.semantics { contentDescription = restartTitle },
                 ) {
                     Icon(
