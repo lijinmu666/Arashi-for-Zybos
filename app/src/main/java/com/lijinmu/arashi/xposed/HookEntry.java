@@ -5,6 +5,7 @@ import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam;
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam;
 import io.github.libxposed.api.XposedModuleInterface.SystemServerStartingParam;
 
+import com.lijinmu.arashi.security.SystemBrandCheck;
 import com.lijinmu.arashi.xposed.hooks.CaptivePortalHooks;
 import com.lijinmu.arashi.xposed.hooks.ControlHooks;
 import com.lijinmu.arashi.xposed.hooks.DevOptionsHooks;
@@ -37,10 +38,16 @@ public final class HookEntry extends XposedModule {
     private static final String PKG_CAPTIVE = "com.android.captiveportallogin";
     private static final String PKG_SETTINGS = "com.android.settings";
     private static final String PKG_SYSTEMUI = "com.android.systemui";
+    private volatile boolean supportedDevice;
 
     @Override
     public void onModuleLoaded(ModuleLoadedParam param) {
         log("=== libxposed102 BUILD " + BUILD_TAG + " ===");
+        supportedDevice = SystemBrandCheck.isSupported();
+        if (!supportedDevice) {
+            log("Unsupported system brand; all hooks disabled");
+            return;
+        }
         ConfigManager.attach(this, param.isSystemServer());
         try {
             log("module loaded, process=" + param.getProcessName()
@@ -52,6 +59,7 @@ public final class HookEntry extends XposedModule {
 
     @Override
     public void onSystemServerStarting(SystemServerStartingParam param) {
+        if (!supportedDevice) return;
         installSystemServerHooks(param);
     }
 
@@ -76,6 +84,7 @@ public final class HookEntry extends XposedModule {
 
     @Override
     public void onPackageReady(PackageReadyParam param) {
+        if (!supportedDevice) return;
         installPackageHooks(param);
         log("onPackageReady complete: " + param.getPackageName());
     }

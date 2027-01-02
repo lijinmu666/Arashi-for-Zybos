@@ -1,12 +1,9 @@
 package com.lijinmu.arashi;
 
 import com.lijinmu.arashi.security.SignatureVerifier;
+import com.lijinmu.arashi.security.SystemBrandCheck;
 import com.lijinmu.arashi.ui.BasePage;
 import com.lijinmu.arashi.ui.MiuixPages;
-
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.util.concurrent.TimeUnit;
 
 public final class Main extends BasePage {
     private boolean verifySignatureOnLaunch;
@@ -16,9 +13,7 @@ public final class Main extends BasePage {
         // Verify new launches, not a restored page or a return from the background.
         verifySignatureOnLaunch = state == null;
         new Thread(() -> {
-            String brand = readSystemBrand();
-            // Allow MuMu for emulator-based UI testing.
-            boolean supported = "ZYB".equals(brand) || "mumu_win".equals(brand);
+            boolean supported = SystemBrandCheck.isSupported();
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 if (supported) {
@@ -28,23 +23,6 @@ public final class Main extends BasePage {
                 }
             });
         }, "Arashi-BrandCheck").start();
-    }
-
-    private static String readSystemBrand() {
-        Process process = null;
-        try {
-            process = new ProcessBuilder("/system/bin/getprop", "ro.product.system.brand").start();
-            if (!process.waitFor(2, TimeUnit.SECONDS) || process.exitValue() != 0) return "";
-            try (BufferedReader reader = new BufferedReader(
-                    new InputStreamReader(process.getInputStream()))) {
-                String value = reader.readLine();
-                return value == null ? "" : value.trim();
-            }
-        } catch (Exception ignored) {
-            return "";
-        } finally {
-            if (process != null) process.destroy();
-        }
     }
 
     @Override protected void populate() {

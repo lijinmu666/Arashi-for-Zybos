@@ -67,6 +67,8 @@ jobs:
         run: python3 tests/check_hook_settings_provider.py
       - name: 验证 Hook 三态与 OTA 默认值
         run: python3 tests/check_hook_switch_modes.py
+      - name: 验证系统品牌与 Hook 加载限制
+        run: python3 tests/check_system_brand.py
       - name: 验证更新包安装请求
         run: python3 tests/check_update_package_installer.py
       - name: 验证自动检查更新
