@@ -40,9 +40,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -64,6 +66,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SnackbarHost
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -548,17 +551,52 @@ internal fun HookPage(
             return@render
         }
         val hasHelp = hookDescription(entry.key) != null
-        Box(if (hasHelp) Modifier.hookHelpLongPress {
+        val showHelp = {
             hookHelpKey = entry.key
             showHookHelp = true
-        } else Modifier) {
-            SwitchPreference(
-                endActions = {
-                    if (hasHelp) {
-                        IconButton(onClick = {
-                            hookHelpKey = entry.key
-                            showHookHelp = true
-                        }) {
+        }
+        val onCheckedChange: (Boolean) -> Unit = { enabled ->
+            if (available) {
+                saveHook(enabled)
+                if (enabled) {
+                    val notice = when (entry.key) {
+                        HookConfig.KEY_DEV_OPTIONS -> FeatureNotice.RESTRICTED_SETTINGS
+                        HookConfig.KEY_FIX_FREEFORM -> FeatureNotice.FREEFORM
+                        HookConfig.KEY_LAUNCHER_NOTIFICATION_COUNT -> FeatureNotice.NOTIFICATION_DOTS
+                        else -> null
+                    }
+                    featureNotice = notice?.takeUnless { it.isSuppressed(a) }
+                }
+            }
+        }
+        val summary = if (entry.key == HookConfig.KEY_TAKEOVER_LIVE_WALLPAPER_PICKER) {
+            if (available) entry.summary else unavailableReason(entry)
+        } else null
+        Box(if (hasHelp) Modifier.hookHelpLongPress(showHelp) else Modifier) {
+            if (hasHelp) {
+                BasicComponent(
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                    endActions = {
+                        Switch(
+                            checked = checked,
+                            onCheckedChange = onCheckedChange,
+                            enabled = available,
+                        )
+                    },
+                    onClick = { onCheckedChange(!checked) },
+                    role = Role.Switch,
+                    enabled = available,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = entry.title,
+                            modifier = Modifier.weight(1f, fill = false),
+                            fontSize = MiuixTheme.textStyles.headline1.fontSize,
+                            fontWeight = FontWeight.Medium,
+                            color = if (available) MiuixTheme.colorScheme.onBackground
+                                else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+                        )
+                        IconButton(onClick = showHelp) {
                             Icon(
                                 imageVector = MiuixIcons.Help,
                                 contentDescription = "查看${entry.title}说明",
@@ -567,28 +605,24 @@ internal fun HookPage(
                             )
                         }
                     }
-                },
-                checked = checked,
-                onCheckedChange = { enabled ->
-                    if (available) {
-                        saveHook(enabled)
-                        if (enabled) {
-                            val notice = when (entry.key) {
-                                HookConfig.KEY_DEV_OPTIONS -> FeatureNotice.RESTRICTED_SETTINGS
-                                HookConfig.KEY_FIX_FREEFORM -> FeatureNotice.FREEFORM
-                                HookConfig.KEY_LAUNCHER_NOTIFICATION_COUNT -> FeatureNotice.NOTIFICATION_DOTS
-                                else -> null
-                            }
-                            featureNotice = notice?.takeUnless { it.isSuppressed(a) }
-                        }
+                    if (summary != null) {
+                        Text(
+                            text = summary,
+                            fontSize = MiuixTheme.textStyles.body2.fontSize,
+                            color = if (available) MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+                        )
                     }
-                },
-                title = entry.title,
-                summary = if (entry.key == HookConfig.KEY_TAKEOVER_LIVE_WALLPAPER_PICKER) {
-                    if (available) entry.summary else unavailableReason(entry)
-                } else null,
-                enabled = available,
-            )
+                }
+            } else {
+                SwitchPreference(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    title = entry.title,
+                    summary = summary,
+                    enabled = available,
+                )
+            }
             if (!available && !hasHelp) {
                 Box(
                     Modifier.matchParentSize()
