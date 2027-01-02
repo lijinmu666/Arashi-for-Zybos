@@ -6,6 +6,7 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.UserManager;
+import com.lijinmu.arashi.security.SystemBrandCheck;
 import io.github.libxposed.api.XposedModule;
 
 import java.io.File;
@@ -20,7 +21,7 @@ final class HookConflictRuntime {
     }
 
     static boolean shouldBlock(XposedModule module, String pkg, File bootPackageList) {
-        if (!HookConflictPolicy.isRestrictedScope(pkg)) return false;
+        if (!HookConflictPolicy.isRestrictedScope(pkg) || SystemBrandCheck.isOverrideEnabled()) return false;
         SharedPreferences remote = null;
         try {
             remote = module.getRemotePreferences(HookConfig.PREF_NAME);

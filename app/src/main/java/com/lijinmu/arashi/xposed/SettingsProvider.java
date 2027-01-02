@@ -88,6 +88,10 @@ private static final Map<Integer, Boolean> TRUSTED_UID_CACHE = new ConcurrentHas
             long identity = Binder.clearCallingIdentity();
             try {
                 Bundle result = new Bundle();
+                if (com.lijinmu.arashi.security.SystemBrandCheck.isOverrideEnabled()) {
+                    result.putBoolean(HookConflictPolicy.IGNORE_KEY, true);
+                    return result;
+                }
                 result.putBoolean(HookConflictPolicy.IGNORE_KEY, HookConflictPolicy.ignored(context));
                 Boolean present = HookConflictPolicy.installed(context);
                 if (present != null) result.putBoolean(HookConflictPolicy.PRESENT_KEY, present);

@@ -11,8 +11,12 @@ public final class SystemBrandCheck {
 
     private SystemBrandCheck() {}
 
+    public static boolean isOverrideEnabled() {
+        return "yes".equals(readProperty(OVERRIDE_PROPERTY));
+    }
+
     public static boolean isSupported() {
-        if ("yes".equals(readProperty(OVERRIDE_PROPERTY))) return true;
+        if (isOverrideEnabled()) return true;
         return isSupportedBrand(readProperty(BRAND_PROPERTY));
     }
 

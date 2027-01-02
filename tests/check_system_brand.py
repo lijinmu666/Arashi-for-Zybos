@@ -198,7 +198,16 @@ public class BrandGateTest {
     "Independent hooks were disabled");
   XposedModule.ignore=true;
   accepted("ZYB");
-  XposedModule.ignore=false;XposedModule.conflict=false;android.content.pm.PackageManager.installed=false;
+  XposedModule.ignore=false;
+  SystemProperties.flag="yes";
+  accepted("mumu_win"); // Personal marker bypasses both brand and conflict checks.
+  SystemProperties.flag="no";
+  reset();entry=new HookEntry();
+  SystemProperties.brand="ZYB";
+  entry.onModuleLoaded(new ModuleLoadedParam());callbacks(entry);
+  check(ConfigManager.initialized==4,"Non-yes marker must preserve the conflict restriction");
+  SystemProperties.flag=null;
+  XposedModule.conflict=false;android.content.pm.PackageManager.installed=false;
   accepted("ZYB");
   // If the host cannot see all packages, use the authoritative provider response.
   android.os.Process.uid=10001;android.content.Context.canSeeAll=false;

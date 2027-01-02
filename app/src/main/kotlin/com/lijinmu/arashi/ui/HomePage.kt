@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.lijinmu.arashi.BuildConfig
 import com.lijinmu.arashi.Main
 import com.lijinmu.arashi.R
+import com.lijinmu.arashi.security.SystemBrandCheck
 import com.lijinmu.arashi.xposed.ModuleRuntimeStatus
 import com.lijinmu.arashi.xposed.HookConflictPolicy
 import com.lijinmu.arashi.xposed.HookScopes
@@ -83,21 +84,29 @@ internal fun HomePage(a: Main, onAbout: () -> Unit) {
     val info = update
     LaunchedEffect(info?.versionCode) { showUpdate = false }
     val ignoreHookRestrictions by rememberIgnoreHookRestrictions(a)
-    val conflictInstalled by produceState<Boolean?>(null, a) {
+    val conflictStatus by produceState<Pair<Boolean?, Boolean>>(null to false, a) {
         while (true) {
             if (a.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                val installed = withContext(Dispatchers.IO) { HookConflictPolicy.installed(a) }
-                if (installed != null && installed != value) {
-                    value = installed
-                    HookScopes.refreshConflictSettings(a)
+                val detected = withContext(Dispatchers.IO) {
+                    if (SystemBrandCheck.isOverrideEnabled()) null to true
+                    else HookConflictPolicy.installed(a) to false
+                }
+                if (detected != value) {
+                    if (detected.second || detected.first != null || value.second) {
+                        value = detected
+                        if (!detected.second && detected.first != null) {
+                            HookScopes.refreshConflictSettings(a)
+                        }
+                    }
                 }
             }
             delay(1500)
         }
     }
+    val (conflictInstalled, personalOverride) = conflictStatus
     var conflictAcknowledged by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(conflictInstalled, ignoreHookRestrictions) {
-        if (conflictInstalled == false || ignoreHookRestrictions) conflictAcknowledged = false
+    LaunchedEffect(conflictInstalled, ignoreHookRestrictions, personalOverride) {
+        if (conflictInstalled == false || ignoreHookRestrictions || personalOverride) conflictAcknowledged = false
     }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     Page(a, "Arashi", contentWidth = if (landscape) 1120.dp else 880.dp, overlay = {
@@ -105,7 +114,7 @@ internal fun HomePage(a: Main, onAbout: () -> Unit) {
             UpdateVersionDialog(a, info, showUpdate) { showUpdate = false }
         }
         OverlayDialog(
-            show = conflictInstalled == true && !ignoreHookRestrictions && !conflictAcknowledged,
+            show = conflictInstalled == true && !personalOverride && !ignoreHookRestrictions && !conflictAcknowledged,
             title = "Hook 兼容性提示",
             summary = "该设备当前可能已安装 Arashi 的其它版本，当前 Arashi 不会加载系统框架、系统界面和桌面的 Hook。如果需要解除限制，请打开「关闭 Hook 版本限制」",
             onDismissRequest = { conflictAcknowledged = true },
