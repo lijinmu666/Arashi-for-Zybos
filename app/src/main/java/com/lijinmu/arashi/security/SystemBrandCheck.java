@@ -15,10 +15,9 @@ public final class SystemBrandCheck {
     }
 
     static boolean isSupportedBrand(String brand) {
-        // Preserve the existing MuMu exception for emulator-based UI testing.
         if (brand == null) return false;
         String value = brand.trim();
-        return "ZYB".equals(value) || "mumu_win".equals(value);
+        return "ZYB".equals(value);
     }
 
     private static String readBrand() {

@@ -111,7 +111,8 @@ public class BrandGateTest {
   rejected("google",false);rejected("zyb",false);rejected("",false);
   rejected("  ",false);rejected(null,false);rejected("ZYB-other",false);
   rejected("ZYB",true);
-  accepted("ZYB");accepted("mumu_win");accepted(" ZYB ");
+  rejected("mumu_win",false);
+  accepted("ZYB");accepted(" ZYB ");
  }
 }""",
 }
@@ -142,4 +143,4 @@ with tempfile.TemporaryDirectory(prefix="arashi-brand-check-") as directory:
     subprocess.run(compiler + ["-d", str(temp)] + [str(p) for p in temp.rglob("*.java")] +
                    [str(ENTRY), str(CHECK)], check=True)
     subprocess.run(["java", "-cp", str(temp), "com.lijinmu.arashi.xposed.BrandGateTest"], check=True)
-print("Brand gate: both supported brands, every hook entrypoint, invalid/missing property and read failure passed")
+print("Brand gate: ZYB only, every hook entrypoint, invalid/missing property and read failure passed")
