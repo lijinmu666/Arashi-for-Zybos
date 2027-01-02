@@ -113,6 +113,7 @@ private fun hookDescription(key: String): String? = when (key) {
     HookConfig.KEY_DISABLE_INSTALLER_AUTH -> "特权安装者的定义是安装方为系统应用，或UID1000、UID0，UID2000 需要构建类型为非 user 的系统才能判定为特权安装者；无特权的安装者仅允许更新自身。(终止安装: Non-privileged caller can only self-update)；即便被判定为特权安装者，系统还会再查一遍安装者包名。安装者包名为null时 (空字符串\"\"与\"null\"有区别)，或安装者是系统应用会通过检查。如果根据安装来源包名找不到对应应用或不为系统应用，则该检查系统不予通过。(终止安装: Installer package not authorized)\n\n如果遇到上述错误，可尝试打开该 Hook 以禁用验证"
     HookConfig.KEY_DISABLE_FORCED_FREEZE -> "禁止系统框架 (system_server) 强制冻结应用。系统框架会尝试冻结黑名单应用，并且拒绝解冻它们，冻结状态不会随卸载后解除。该冻结与 PadMs 是有区别的，PadMs 在新版本中也会冻结应用，两者不能混为一谈。该 Hook 不会干预其它冻结"
     HookConfig.KEY_CLEAR_BLACKLIST -> "系统框架无条件禁止以下包名安装，名单因系统版本而异。系统框架仅作包名检查，如果更换包名，不绕过该限制同样也可以安装\n\nbin.mt.plus\ncom.modosa.apkinstaller\ncom.tencent.jkchess\ncom.tencent.tmgp.pubgmhd\ncom.guoshi.httpcanary\n\n它们分别对应为 MT管理器正式版、安装狮、金铲铲之战、和平精英、HttpCanary"
+    HookConfig.KEY_TAKEOVER_LIVE_WALLPAPER_PICKER -> "高版本系统中作业帮移除了 LiveWallpaperPicker，导致动态壁纸无法正常设置。如果壁纸引擎提示「您的设备无法应用壁纸，可能不支持 Android 动态壁纸。」时，可以尝试打开这个功能，建议同时打开「壁纸设置支持」。"
     else -> null
 }
 
